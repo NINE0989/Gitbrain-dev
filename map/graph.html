@@ -1,0 +1,97 @@
+<style>
+body{display:flex;height:100dvh;flex-direction:column}
+header{background:#fff;color:#132f4e;border-bottom:1px solid #d9e3ef;min-height:60px;padding:9px 19px}
+header button,header small{color:#294a6b;border-color:#d2dce9}
+header button:hover{background:#ecf4ff}
+header svg{fill:#226fe1;stroke:#226fe1}header svg circle{fill:white}
+.layout{height:auto;flex:1;min-height:0}
+body.canvas .layout,body:not(.canvas) #board{display:none}
+#board{display:flex;flex:1;min-height:0;flex-direction:column;color:#19354f;--accent:#126ce5}
+#bar,.foot,.tray{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bar{padding:11px 19px;background:white;border-bottom:1px solid #dfe7ef;font-size:14px}
+#bar button,#bar select,#bar input,.foot button,.tray button{font-size:14px;line-height:22px;border-color:#d8e2ef;background:white;border-radius:7px}
+#bar button:hover,#bar button.chosen,.foot button:hover,.tray button:hover{color:#045bc2;background:#eaf3ff;border-color:#a2c7fc}
+#bar select{width:auto;max-width:100%;padding:5px 9px}
+#bar input{padding:5px 10px;width:220px;background:#f5f7fa}
+#bar label{margin:0}
+#pickBox{margin-left:auto;position:relative}
+#suggest{position:absolute;z-index:5;top:40px;right:0;background:white;box-shadow:0 10px 26px #132f4e23;max-height:46vh;overflow:auto;width:min(355px,89vw)}
+#suggest button{width:100%;border-radius:0;border:none;border-bottom:1px solid #dbe3ed}
+#space{flex:1;min-height:0;position:relative;overflow:hidden;background-color:#f5f8fc;background-image:radial-gradient(#ccdaeb .95px,transparent 1px);cursor:grab;touch-action:none;user-select:none;outline-offset:-3px}
+#surface{position:absolute;transform-origin:0 0}
+#wires{position:absolute;overflow:visible;pointer-events:none;left:0;top:0}
+.node,.lane{position:absolute;width:307px;color:#183451}
+.node{height:172px;border:1px solid color-mix(in srgb,var(--color) 66%,#c7d0da);border-radius:15px;background:white;box-shadow:0 3px 8px #1b416209;line-height:1.55;display:flex;flex-direction:column;justify-content:flex-start;padding:12px 17px;cursor:pointer;gap:5px}
+.node:hover,.node.hot{background:white;color:#16304e;box-shadow:0 0 0 3px color-mix(in srgb,var(--color) 18%,transparent),0 4px 14px #26476713;border-color:var(--color)}
+.node.hot{border-width:2px;padding:11px 16px}
+.node:before,.node:after{content:'';width:10px;height:10px;position:absolute;border-radius:100%;border:2px solid var(--color);background:white;top:calc(50% - 7px)}
+.node:before{left:-8px}.node:after{right:-8px}
+.node small,.lane,.meta{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.node small{color:var(--color);font-weight:600;letter-spacing:.3px}
+.node strong,.clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.node strong{font-size:16px;line-height:23px}.clip{font-size:14px;color:#506682;line-height:21px}
+.meta{border-top:1px solid #edf1f6;margin-top:auto;padding-top:6px;color:#546b84}
+.meta em{font-style:normal;color:var(--color)}
+.lane{border-bottom:1px solid #cad8e6;padding:0 3px 8px;font-size:15px;font-weight:bold}
+.lane b{font:600 13px/1.6 monospace;padding:0 9px;background:#e5ecf6;border-radius:12px}
+.lane i{display:inline-block;background:var(--color);width:10px;height:10px;border-radius:3px;margin-right:9px}
+.foot{padding:8px 18px;justify-content:space-between;border-top:1px solid #d8e2ef;background:white;font-size:13px;color:#51647c}
+.tray{position:absolute;bottom:15px;left:18px;padding:5px 9px;border-radius:11px;box-shadow:0 2px 12px #1d3e6018;border:1px solid #d6e2ed;background:white;cursor:auto;font:600 13px system-ui}
+.tray button{border:none;padding:3px 7px}
+#mapBtn{background:#126ce5;color:white;border-color:#126ce5}
+@media(max-width:1080px){body:not(.canvas){display:block;height:auto}#pickBox{margin-left:0}.layout{min-height:calc(100dvh - 70px)}}
+@media(max-width:760px){header{gap:5px;min-height:auto;padding:6px 10px}header .brand small,.foot .help,#bar label{display:none}
+#bar{gap:5px;padding:6px 10px}#bar select,#bar input{width:165px;max-width:43vw}#bar button,#bar select,#bar input,header button,.foot button{font-size:13px;padding:4px 7px}
+#suggest{right:auto;left:0}.foot{padding:6px 10px}.tray{bottom:8px;left:8px}#bar #pickBox{order:-1}#theme{order:-2}#bar .compact{display:none}}
+#walk{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 22px;background:#fff;border-bottom:1px solid #e2eaf3}
+#walk strong{font-size:18px;letter-spacing:.3px}
+#steps{display:flex;gap:5px;align-items:center}
+#steps button,#walk .row button{font-size:14px;color:#445c78;border:0;padding:4px 10px}
+#steps button{background:white;border-radius:20px}
+#steps button.current{background:#e6f0ff;color:#075cc5;font-weight:bold}
+#steps button:hover,#walk .row button:hover{background:#f1f6fd}
+#walk .row button{background:#eaf3ff;color:#165bb3}
+#steps button:not(:last-child):after{content:'';display:inline-block;height:4px;width:4px;border-radius:5px;background:#aac0de;vertical-align:middle;position:relative;right:-15px}
+#bar{border:none;padding-bottom:4px}
+#theme{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='m2 2 5 5 5-5' stroke='%23587793' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") right 12px center/12px no-repeat!important;padding-right:30px!important}
+.node{box-shadow:0 4px 10px #20395809}
+@media(min-width:1080px){.tray{bottom:10px;left:9px;flex-direction:column;gap:2px;padding:6px 4px}.tray button{font-size:13px}.tray span{font-size:12px}}
+.node strong{letter-spacing:.1px;text-wrap:pretty}
+.node small span{font-family:Consolas,monospace;letter-spacing:.5px}
+#surface{will-change:transform}
+@media(max-width:1150px){#walk strong{display:none}}
+@media(max-width:1010px){#walk{flex-wrap:wrap;gap:4px}}
+@media(max-width:760px){#walk{padding:6px 8px;overflow:auto}#steps button{padding:5px 7px;white-space:nowrap}#steps{gap:2px}#steps button:not(:last-child):after{display:none}}
+main:focus{outline:none}
+@media(max-width:1350px) and (min-width:1080px){.tray{flex-direction:row;left:12px;bottom:7px;padding:3px 6px}}
+@media(max-width:760px){
+ header{display:block}header .brand{margin-bottom:4px}header .row{gap:4px;justify-content:space-between}
+ header .row small{order:5;width:auto;font-size:12px}
+ header .row button{font-size:12px;padding:3px 5px}
+ header .row #state{width:auto;white-space:nowrap}
+ header .brand strong.logo{font-size:20px}
+ header .brand svg{width:23px;height:25px}
+ #walk{flex-wrap:wrap;gap:4px}
+ #walk .row{display:flex;gap:2px}
+ #walk .row button{font-size:13px;padding:3px 8px}
+ #bar{gap:5px}#bar #pickBox{flex:1;min-width:100px}#locate{width:100%!important}
+ #suggest{left:auto;right:0}.foot{flex-wrap:nowrap;font-size:12px}
+ .foot .row{min-width:104px;flex-wrap:nowrap}
+ .foot button{font-size:12px}
+ #steps{width:100%;justify-content:space-between}
+ #steps button{padding:3px}
+ .tray{gap:2px;padding:2px 5px;left:6px;bottom:5px}
+ #space{min-height:220px}
+}
+</style>
+<section id="board" aria-label="工程地图">
+<div id="bar"><label for="theme">研究路径</label><select id="theme" aria-label="选择研究路径"></select>
+<button id="neighbors">相邻连线</button><button id="anc">回溯依据</button><button id="desc">查看影响</button>
+<button class="compact" id="linkBtn">＋ 关联提案</button>
+<div id="pickBox"><input id="locate" type="search" placeholder="定位节点或问题　Ctrl K" aria-label="定位节点"><div id="suggest"></div></div></div>
+<div id="walk"><strong>追问怎样写回学习笔记？</strong><div id="steps"></div><div class="row"><button id="plan">开题原案</button><button id="brief">研究结论</button><button id="demo">笔记演示</button><button id="spec">功能总览</button></div></div>
+<div id="space" tabindex="0" aria-label="拖动空白平移，滚轮缩放，单击选中，双击阅读。方向键平移。">
+<div id="surface"><svg id="wires" width="1" height="1" aria-hidden="true"></svg><div id="cards"></div></div>
+<div class="tray"><button id="minus" aria-label="缩小">−</button><span id="zoom"></span><button id="plus" aria-label="放大">＋</button><button id="fit">总览</button><button id="reset">复位</button></div></div>
+<div class="foot"><span id="stats"></span><span class="help">双击阅读 · 拖动平移 · 滚轮缩放 · 虚线为提议</span><div class="row"><span id="selected"></span><button id="readBtn">阅读全文</button></div></div>
+</section>

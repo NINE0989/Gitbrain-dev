@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>GitBrain · 研究与需求地图</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1b3436;--blue:#116760;--quiet:#516967;--line:#d7e0da;--paper:#fffefa;--wash:#eff3ef}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.8 "Microsoft YaHei",system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue);text-underline-offset:3px}button{cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:5px 12px;line-height:1.6;text-align:left}
+button:hover,.jump:hover{background:#dceee7;color:var(--ink)}
+:focus-visible{outline:3px solid #cd7627;outline-offset:2px}
+header,.row,.tools,.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{min-height:68px;padding:12px 2.3vw;background:#143d3b;color:#fff;justify-content:space-between}
+header button{background:transparent;border-color:#6f9691;color:white;font-size:14px}
+header small{color:#c0d9d5}
+strong.logo{font:600 25px Georgia,serif;letter-spacing:-1px;margin-right:6px}
+.layout{display:grid;grid-template-columns:258px minmax(0,1fr) 264px;height:calc(100dvh - 68px)}
+nav,main,aside{overflow:auto;scrollbar-width:thin}
+nav{background:var(--wash);border-right:1px solid var(--line);padding:19px 14px}
+aside{padding:26px 19px;border-left:1px solid var(--line)}
+main{padding:26px clamp(20px,3vw,60px) 70px}
+.read{max-width:890px;margin:auto}
+input,select,textarea{background:white;padding:7px 9px;border-radius:5px;border:1px solid #b4c7bf;width:100%;min-width:0}
+small,.hint,.tag{font-size:13px;color:var(--quiet)}
+.tag,.ref{font-family:ui-monospace,Consolas,monospace;font-weight:600;color:var(--blue)}
+h1,h2,h3,p{margin:0 0 16px}
+h1{font:600 clamp(25px,2.1vw,37px)/1.5 Georgia,"Songti SC",SimSun,serif;letter-spacing:-.5px}
+h2{font-size:17px}h3{font-size:14px;margin:18px 0 8px}
+nav button,aside button{display:block;width:100%;background:transparent;border:0;font-size:14px}
+nav button{padding:8px}
+nav .active,.primary{background:var(--blue);color:white}
+.active .tag{color:#d6f4eb}
+nav summary{font-weight:600;cursor:pointer;padding:9px 4px}
+nav details{border-bottom:1px solid var(--line)}
+nav input{margin-bottom:10px}
+.jump{display:block;color:var(--ink);padding:7px 4px;text-decoration:none;font-size:14px;border-bottom:1px solid var(--line)}
+.jump .tag{margin-right:7px}
+.ref{padding:0 3px;font-size:.9em}
+.tools{margin:22px 0;padding-top:18px;border-top:1px solid var(--line)}
+.tools button{font-size:14px}
+.eyebrow{letter-spacing:1px;font-size:13px;color:var(--blue);font-weight:600;margin-bottom:13px}
+#body{font-size:16px;line-height:1.95;overflow-wrap:anywhere}
+#body p{margin:0 0 17px}
+#body b{color:var(--blue)}
+.table{overflow:auto;margin:16px 0 24px}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.7}
+th,td{border-bottom:1px solid var(--line);padding:10px;text-align:left;vertical-align:top;min-width:92px}
+th{background:var(--wash)}td:first-child{color:var(--blue);font-weight:bold}
+li{margin:0 0 10px}
+ul{padding-left:1.3em}
+.path{background:#edf4ee;padding:16px 18px;border-radius:6px;margin:18px 0 25px}
+.flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:10px 0}
+.flow a{background:var(--paper);border:1px solid #b4cec1;padding:10px;font-size:14px;flex:1 1 100px;text-decoration:none;line-height:1.55;border-radius:5px}
+.flow a:hover{border-color:var(--blue)}
+.flow small{display:block;font:600 12px/2 monospace;color:#9a521c}
+.flow a:not(:last-child) small:after{content:' ⟶';float:right}
+.flow a.here{border:2px solid var(--blue)}
+.trail{border-left:2px solid #b8cec7;margin-left:6px;padding-left:13px}
+.trail a{position:relative}
+.trail a:before{content:'';position:absolute;top:15px;left:-18px;width:8px;height:8px;border-radius:50%;background:#49857c}
+.note{border-left:3px solid #c87c38;padding:10px 15px;background:#f7f3ea;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+dialog{width:min(650px,95vw);border:1px solid #b6c9be;background:var(--paper);color:inherit;padding:24px;border-radius:10px}
+dialog::backdrop{background:#12353277}
+textarea{resize:vertical;min-height:150px}
+label{display:block;font-weight:bold;margin:8px 0}
+#notice:not(:empty){padding:9px;background:#fff1cf;color:#513511;position:fixed;bottom:16px;right:18px;z-index:4;max-width:80vw;box-shadow:0 2px 12px #0002}
+@media(max-width:1080px){.layout{grid-template-columns:227px minmax(0,1fr);height:auto}nav{grid-row:span 2;position:sticky;top:0;max-height:100dvh}aside{grid-column:2;border-top:1px solid var(--line)}main{padding-bottom:22px}}
+@media(max-width:720px){.layout{display:block}nav{position:static;max-height:220px;padding:12px 15px}main{padding:20px 16px}aside{border-left:none}header{padding:12px 16px}header small{width:100%}.flow a{flex:1 1 110px}.row{gap:6px}#body{font-size:15px}}
+.exercise [aria-pressed=true]{color:white;background:var(--blue)}
+.exercise label{display:flex;gap:10px;align-items:center;background:white;border-radius:6px;padding:9px 13px;font-weight:400;cursor:pointer}
+.exercise input{width:18px;height:18px;accent-color:var(--blue)}
+.exercise .paper,.exercise .response{background:white;border-radius:8px;padding:12px 15px;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.exercise .paper{border-left:3px solid #14766c;font-size:17px}
+.exercise .response{border-left:3px solid #4779bf}
+.exercise .removed{padding:8px 12px;color:#8c3335;background:#fff1ec}
+.exercise mark{background:#d3e7ff;border-bottom:2px solid #377ece;color:#124b87}
+.exercise p{margin:10px 0}
+.exercise label{margin:4px 0}
+.exercise textarea{margin:0;border:1px solid #348675;background:#fbfffc}
+.scope{border-left:3px solid #397ac4;background:#edf5ff;padding:10px 15px;font-size:14px;margin:0 0 18px}
+.scope b{color:#184580}
+.exercise .row{margin-top:14px}
+</style>
+<header><div class="brand"><svg aria-hidden="true" width="28" height="32" viewBox="0 0 28 32" stroke="#91d8be" stroke-width="2" fill="#143d3b"><path d="M5 5V27M5 23C5 14 23 20 23 9"/><circle cx="5" cy="5" r="3"/><circle cx="5" cy="27" r="3"/><circle cx="23" cy="8" r="3"/></svg><strong class="logo">GitBrain</strong>研究与需求地图 <small>0.3　小组评审稿</small></div>
+<div class="row"><button id="mapBtn">阅读模式</button><small id="state"></small><button id="list">评议记录</button><button id="out">导出评议</button><button id="into">导入</button><input hidden type="file" accept=".json" id="file"></div></header>
+<!--BOARD-->
+<div class="layout">
+<nav aria-label="研究索引"><input type="search" id="search" aria-label="检索所有条目" placeholder="查找问题、功能或编号"><div id="catalog"></div></nav>
+<main tabindex="-1"><div class="read"><div id="crumb" class="eyebrow"></div><h1 id="title"></h1><div id="tour"></div><div id="body"></div>
+<div class="tools"><button class="primary" data-act="质询">提出质询</button><button data-act="补充">补充证据</button><button data-act="改稿">编辑提案</button><button data-act="评价">评价</button></div>
+<div id="notes"></div><small id="origin"></small></div></main>
+<aside><div id="near"></div><h3>评审方式</h3><p class="hint">点击编号可沿依据来回查看。编辑形成提案，原文不变。评议保存在本机，请导出 JSON 交给同伴或附在经脱敏的评审中。</p><button data-act="质询">质询当前条目</button></aside></div>
+<dialog id="editor"><form id="review"><h2 id="modalTitle"></h2>
+<label for="author">署名或代号</label><input id="author" required maxlength="40">
+<label id="why" for="msg"></label><textarea id="msg" required maxlength="30000"></textarea>
+<label for="reason">依据、相关条目或改动原因</label><input id="reason" maxlength="500">
+<p class="hint">不要写入私人聊天、身份信息或密钥。并行意见会并列保存，不会合并到正文。</p>
+<div class="row"><button type="submit" class="primary">保存至本机</button><button type="button" id="cancel">取消</button></div></form></dialog>
+<dialog id="log"><button style="float:right" id="closeLog">关闭</button><h2>评议记录</h2><div id="allNotes"></div></dialog>
+<div id="notice" role="status"></div>
+<script type="application/json" id="source"><!--SOURCE--></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const rows=JSON.parse($('source').textContent), byId=new Map(rows.map(n=>[n.id,n]));
+const kinds={Q:'研究范围',E:'证据与反例',C:'竞品与载体',I:'推论',N:'用户需求',D:'产品取舍与案例',F:'功能规格',S:'工程契约',R:'风险',T:'验证与验收'};
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let current,mode,target,notes=[],persist=true,timer;
+const key='gitbrain.reviews.03',actions=['质询','评价','补充','改稿','关联'];
+const valid=n=>n && ['id','item','time','author','action','msg','reason','base'].every(k=>typeof n[k]==='string') &&
+  byId.has(n.item) && (n.action!=='关联'||byId.has(n.reason)) && n.author.trim() && n.msg.trim() && actions.includes(n.action) && /^[a-f0-9-]{8,64}$/.test(n.id) &&
+  n.msg.length<=30000 && n.reason.length<=500 && n.author.length<=40 && n.time.length<=40 && n.base.length<=32;
+function toast(t){$('notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',5500)}
+function readLocal(){
+  try{const a=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(a)||!a.every(valid))throw Error();return a}
+  catch{persist=false;return []}
+}
+notes=readLocal();
+function addNotes(a){
+  const merged=[...notes];
+  for(const n of [...readLocal(),...a]){
+    const old=merged.find(x=>x.id===n.id);
+    if(!old)merged.push(n);
+    else if(JSON.stringify(old)!==JSON.stringify(n))throw Error('相同编号内容不一致，未导入');
+  }
+  notes=merged;
+  try{if(persist)localStorage.setItem(key,JSON.stringify(notes))}catch{persist=false}
+  renderNotes();
+}
+function jump(id){return '<a class="jump" href="#'+id+'"><span class="tag">'+id+'</span>'+esc(byId.get(id).title)+'</a>'}
+function inline(s){
+  return s.split(/(\[[^\]]+\]\(https:\/\/[^\s)]+\))/g).map((part,i)=>{
+    if(i%2){const k=part.indexOf('](');return '<a target="_blank" rel="noopener noreferrer" href="'+esc(part.slice(k+2,-1))+'">'+esc(part.slice(1,k))+'</a>'}
+    return esc(part).replace(/\b([QECINDFSRT]\d\d)\b/g,id=>byId.has(id)?'<a class="ref" href="#'+id+'">'+id+'</a>':id)
+      .replace(/^(场景与入口|状态与数据|异常与验收|验收)　/,'<b>$1</b>　')
+  }).join('')
+}
+function markdown(s){
+  return s.split(/\n\n+/).map(p=>{
+    const lines=p.split('\n');
+    if(p.startsWith('|'))return '<div class="table" tabindex="0"><table>'+lines.filter((_,i)=>i!==1).map((r,i)=>{
+      const t=i?'td':'th';return '<tr>'+r.slice(1,-1).split('|').map(c=>'<'+t+'>'+inline(c)+'</'+t+'>').join('')+'</tr>'
+    }).join('')+'</table></div>';
+    if(/^(- |\d+\. )/.test(p)){let tag=p.startsWith('-')?'ul':'ol';return '<'+tag+'>'+lines.map(l=>'<li>'+inline(l.replace(/^(- |\d+\. )/,''))+'</li>').join('')+'</'+tag+'>'}
+    return '<p>'+inline(p)+'</p>'
+  }).join('')
+}
+function catalog(){
+ const q=$('search').value.trim().toLowerCase();
+ const matched=rows.filter(n=>(n.id+' '+n.title+' '+n.body).toLowerCase().includes(q));
+ $('catalog').innerHTML=(q?'':'<button data-go="D00">阅读起点　·　开题原案</button><button data-go="S06">20 项功能　·　出处对照</button>')+
+ Object.entries(kinds).map(([k,v])=>{
+   const group=matched.filter(n=>n.id[0]===k);if(!group.length)return '';
+   return '<details '+(q||current.id[0]===k?'open':'')+'><summary>'+v+' <small>'+group.length+'</small></summary>'+
+     group.map(n=>'<button data-go="'+n.id+'" class="'+(n===current?'active':'')+'"><span class="tag">'+n.id+'</span> '+esc(n.title)+'</button>').join('')+'</details>'
+ }).join('')+(matched.length?'':'<p>没有匹配项。试试“取材”或 F07。</p>')
+}
+function flow(label,steps){
+ return '<div class="path"><b>'+label+'</b><div class="flow">'+steps.map(([id,name])=>'<a href="#'+id+'" class="'+(current.id===id?'here':'')+'"><small>'+id+'</small>'+name+'</a>').join('')+'</div></div>'
+}
+function show(){
+ current=byId.get(location.hash.slice(1))||byId.get('D00');
+ const n=current;
+ $('crumb').textContent='GITBRAIN　 /　'+kinds[n.id[0]]+'　 /　'+n.id;
+ $('title').textContent=n.title;
+ const origin=byId.get('S06').body.split('\n').find(l=>l.startsWith('|'+n.id+'|'))?.split('|');
+ const intro=flow('从开题原案到本轮建议',[['D00','开题原案'],['D82','笔记演示'],['C01','竞品对照'],['D80','研究结论'],['S06','逐项出处']]);
+ $('tour').innerHTML=['D00','D80','D03','S06'].includes(n.id)?intro+
+ '<p class="hint">另读 <a href="#D02">插件与 Web 的取舍</a>、<a href="#S01">产品需求</a>、<a href="#T05">验收用例</a>。研究者另拟的测试用例见 <a href="#D04">概率题</a>、<a href="#D05">改变算例条件</a>。</p>':
+ n.id==='S01'?flow('从问题到笔记',[['F04','选原文'],['F06','分开问'],['F07','取材料'],['F09','确认写入'],['F11','查版本']]):
+ origin?'<div class="scope"><b>'+esc(origin[2])+'</b>　'+esc(origin[3])+'　<a href="#S06">查看全部出处</a></div>':
+ n.id==='E01'?intro:'';
+ if(n.id==='D82')exercise();
+ $('body').innerHTML=markdown(n.body);
+ $('origin').textContent='研究原稿　research/'+n.file+'　·　'+n.revision;
+ const next=rows.filter(r=>r.refs.includes(n.id)).map(r=>r.id);
+ $('near').innerHTML='<h2>依据与影响</h2><h3>从哪里得出　↑ '+n.refs.length+'</h3><div class="trail">'+(n.refs.map(jump).join('')||'研究起点')+'</div><h3>当前条目</h3><b class="tag">'+n.id+'</b> '+esc(n.title)+'<h3>影响哪些条目　↓ '+next.length+'</h3><div class="trail">'+(next.map(jump).join('')||'尚无后续条目')+'</div>';
+ catalog();renderNotes();
+ const main=document.querySelector('main');main.scrollTop=0;document.querySelector('aside').scrollTop=0;
+ if(location.hash && location.hash!=='#map' && innerWidth<=720)main.scrollIntoView();else window.scrollTo(0,0);
+ if(location.hash&&location.hash!=='#map')main.focus({preventScroll:true})
+}
+function entries(list){
+ return list.length?list.slice().reverse().map(n=>'<div class="note"><a href="#'+n.item+'">'+n.item+'</a>　<b>'+n.action+'</b> · '+esc(n.author)+'　<small>'+esc(n.time.slice(0,16))+' UTC'+(n.base===byId.get(n.item).revision?'':' · 原稿已变，需复核')+'</small><br>'+esc(n.msg)+(n.reason?'<br><small>依据　'+esc(n.reason)+'</small>':'')+'</div>').join(''):'<p class="hint">还没有评议。可以添加反例、给出评价或改写一段。</p>'
+}
+function renderNotes(){
+ $('state').textContent=(persist?'本机未同步 ':'仅本次，请导出 ')+notes.length+' 条';
+ $('notes').innerHTML=entries(notes.filter(n=>n.item===current.id));
+ $('allNotes').innerHTML=entries(notes)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(e.target.closest('#allNotes a'))$('log').close();
+ if(!b)return;
+ if(b.dataset.go){$('search').value='';if(location.hash==='#'+b.dataset.go)show();else location.hash=b.dataset.go}
+ if(b.dataset.act)edit(b.dataset.act,current);
+});
+function edit(action,record){
+   target=record;mode=action;$('reason').readOnly=false;
+   $('modalTitle').textContent=mode+'　'+target.id+'　'+target.title;
+   $('why').textContent=({质询:'哪一点可能不成立？如何验证？',改稿:'编辑建议稿，保存后与原文并列',补充:'补充事实及可核对的原始出处',评价:'认可、保留或反对的理由'})[mode];
+   $('msg').value=mode==='改稿'?target.body:'';$('reason').value='';$('editor').showModal()
+}
+$('cancel').onclick=()=>$('editor').close();
+$('list').onclick=()=>$('log').showModal();
+$('closeLog').onclick=()=>$('log').close();
+$('review').onsubmit=e=>{
+ e.preventDefault();
+ const n={id:crypto.randomUUID(),item:target.id,time:new Date().toISOString(),author:$('author').value.trim(),action:mode,msg:$('msg').value.trim(),reason:$('reason').value.trim(),base:target.revision};
+ if(!valid(n)||mode==='改稿'&&n.msg===target.body){alert('请填写署名和有效的意见或修改内容');return}
+ addNotes([n]);$('editor').close();if(document.body.classList.contains('canvas'))layout();toast(persist?'已记录，尚未同步。':'本机存储不可用，请立即导出。')
+};
+$('out').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'gitbrain-review-1',notes},null,2)],{type:'application/json'}));
+ a.download='gitbrain-reviews.local.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+};
+$('into').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{
+   if(f.size>5000000)throw Error();
+   const data=JSON.parse(await f.text());
+   if(data.format!=='gitbrain-review-1'||!Array.isArray(data.notes)||data.notes.length>2000||!data.notes.every(valid))throw Error();
+   const count=notes.length;
+   addNotes(data.notes);if(document.body.classList.contains('canvas'))layout();toast('新增 '+(notes.length-count)+' 条，重复项已跳过。'+(persist?'':'请马上导出。'))
+ }catch{toast('导入失败。请检查格式、编号冲突和大小（最多 5 MB / 2000 条）。原意见保留。')}
+ $('file').value=''
+};
+$('search').oninput=catalog;
+/*GRAPH*/
+window.onhashchange=()=>{show();updateMap()};
+show();updateMap();
+</script></html>
