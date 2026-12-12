@@ -6,7 +6,7 @@
 
 组长的 GitBrain-IKB.html 第 1 页把 GitBrain 定义为面向分支探索与知识沉淀的 AI Notebook。一个人正在读自己的笔记，选中看不懂的词，可以从同一个解释往不同方向问。觉得其中几句有用，就在原文旁看修改建议，自己改、拒绝或接受。以后能从这段笔记回到当时的问题和版本。
 
-[开题原稿的公开快照](https://github.com/NINE0989/GitBrain--/blob/258d3feadc80afaa9cc3d056f0481a58702d119c/index.html) 与团队文件内容相同，核对信息见 E01。以下页码包含封面，讲稿见文件内的 SPEAKER_NOTES。开题自称 PRD v0.2 摘要。本研究的编号、验收细则和 0.3 版均为讨论稿，未经团队定案。
+[开题原稿的公开快照](https://github.com/NINE0989/GitBrain--/blob/258d3feadc80afaa9cc3d056f0481a58702d119c/index.html) 与团队文件内容相同，核对信息见 E01。以下页码包含封面，讲稿见文件内的 SPEAKER_NOTES。开题自称 PRD v0.2 摘要。本研究的编号、验收细则和 0.4 版均为讨论稿，未经团队定案。
 
 |原案页码|开题明确提出|本轮处理|
 |---|---|---|
