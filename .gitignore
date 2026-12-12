@@ -1,0 +1,6 @@
+# Local reference material and unpublished research
+/参考内容/
+/private/
+*.local.json
+.DS_Store
+Thumbs.db
