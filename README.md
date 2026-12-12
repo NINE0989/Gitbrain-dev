@@ -1,23 +1,24 @@
-# GitBrain · 产品研究与需求评审稿
+# GitBrain · 产品研究与功能定义
 
-**[打开研究地图](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/)　[开题原案逐页对照](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#D00)　[试一次笔记演示](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#D82)　[20 项功能的出处](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#S06)**
+**[打开完整工程地图](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html)**　[核对组长原案](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D00)　[试一次笔记演示](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D82)　[看哪项功能来自哪里](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#S06)　[原型走查](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T13)
 
-本分支是个人提交给小组讨论的研究稿。基线为 GitBrain-IKB.html 所示 PRD v0.2，研究稿为 0.3。没有变更小组的产品决定，也没有实现正式应用。无需安装即可查看地图。也可下载 [GitBrain.html](./GitBrain.html) 后用浏览器离线打开，外部文献链接需要联网。
+这是个人提交给四人小组的 **0.4 研究评审稿**，基线为 GitBrain-IKB.html 中的 PRD v0.2。产品定位、优先级、插件形态和效果均待团队验证。当前工作为调研、需求与功能定义，尚未开发正式产品。
 
-## 第一次看，先从一段学习笔记开始
+上方链接用 GitHub HTML Preview 加载本分支固定提交中的单文件，无需安装。网络不便时可[下载同版 HTML](https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html)后用浏览器打开。也可在本分支 [GitBrain.html](./GitBrain.html) 页面选择 Download raw file。外部文献须联网查看。旧版展示站仍为旧稿，本轮请转发上方链接。
 
-学习 Transformer 时选中“缩放点积注意力”，从同一解释分别问为什么要缩放、softmax 有什么用。可以读完就关，也可以把有用的句子改成自己想写的解释。接受之前，笔记还是原来的版本。接受之后，能从新版本找到当时的问题。
+## 建议先讨论的产品问题
 
-这条路径来自开题第 2、7–10 页和讲稿。演示文字是固定示例。把两条回答摘句后合写、改变前提时复核相关段落，是研究提出的建议。每张功能卡顶部都说明和原案是什么关系。地图中的研究节点、连线和小组评议服务于本次评审，独立于产品里的探索图谱。
+学习 Transformer 时，读者选中「缩放点积注意力」，可能只想看懂后继续读，也可能分别追问缩放原因和 softmax 的作用。真正值得验证的是，作者能否把自己认可的内容写回正确位置，过几天还能说清这句话依据哪一次回答、哪份资料，前提变了又该检查哪里。
 
-## 本轮建议
+1. [D00 开题对照](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D00) 和 [D82 同一篇笔记](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D82) 还原第 2、7–10 页的目标与路径。固定的解释和操作是研究演示。另列的算例属于合成测试材料。地图上的研究连线和评议仅供组内评审，产品内的探索图单列为 F16。
+2. [C01 竞品矩阵](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#C01) 和 [D87 四条竞争路线](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D87) 比较普通复制加旁注、单条回答直接改写、跨支择句、自己先写再补出处。建议短任务随时结束，仅当使用者主动选择第二条材料才扩大取材区。用 [T11](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T11) 隔离多选效果。
+3. [F07 多支取舍](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#F07) → [P07 勾选材料](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#P07) → [P08 选择目标](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#P08) → [P09 审核](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#P09) → [P37 写入](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#P37)。用 [K05 固定内容](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#K05) 走一遍。故意撤回一条材料、删除原句或丢掉回执，再分别检查下一步。
+4. [D90 插件选择](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#D90) 先查用户最终维护哪一份稿，把个人 Web 笔记作为验证基线。ChatGPT、dsh 与 Obsidian 分别比较授权、搬运、重复使用和隔天重开。dsh 暂按 DeepSeek Harness 研究，具体宿主与版本待核。
+5. [R03 取舍记录](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#R03) 和 [T14 回找任务](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T14) 保留可能更简单的解法。若置顶、搜索和人工修改已经满足需要，就没有充分理由增加图谱、跨段提醒或新插件。另用 [T15](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T15) 检查更快写成是否伴随更好的理解。
 
-- **先验证原位学习。** 让同一位学习者用日常工具和候选方案完成提问、局部改写、拒绝与来源回看。记录误改、漏项、时间和第二天能否解释。单次问完即可离开。
-- **把“收束”拆开比较。** 回到主对话、得到一个摘要、写进指定位置、改意后复核已有结论是四种结果。[竞品矩阵](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#C01) 和 [替代方案](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#D81) 按任务终点比较。能画树或合并不足以证明有独立价值。
-- **先比较入口。** 以个人 Web 笔记作为对照基线，另测 ChatGPT、dsh 或 Obsidian 哪种入口真正省去操作。核实宿主、权限、版本与课程交付条件后才选定。详见 [D02](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#D02) 和 [T04](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#T04)。
-- **把额外工作算进成本。** 手动标记依赖如果比重看笔记费力，就退回普通修订与来源回看。与强替代同场比较，保留不值得做的结论。
+## 这份稿件覆盖什么
 
-## 阅读和复核
+所有底稿在同一张画布上有固定位置。307 个节点包括 23 个研究问题、58 个证据节点、16 个竞品分析节点、40 个推论、13 个需求假设、61 个设计与取舍节点，另有 20 项功能、46 个界面状态、6 个组件与内容约束、6 个跨功能约束、15 个验证节点和 3 个评审与风险节点。一个证据节点可能涉及多份材料，同一份来源也可能被多次引用。节点数不能代表样本量或市场强度。
 
 |想解决的问题|研究底稿|
 |---|---|
@@ -26,21 +27,26 @@
 |怎么设计、实现和验收|[04 PRD 与 F01–F18](research/04-prd.md) · [05 工程约束与风险](research/05-contracts.md) · [06 访谈、测试与分工](research/06-validation.md)|
 |为什么要质疑重开聊天、学习效果与作者判断|[07 重开实验 F19](research/07-restart.md) · [08 上下文研究](research/08-context.md) · [09 学习与来源](research/09-learning.md) · [10 写作与决策](research/10-writing.md)|
 |市场依据与下一轮取舍|[11 用户行为与探索界面](research/11-exploration.md) · [12 结论、演示与 F20](research/12-synthesis.md) · [13 评审与修正](research/13-review.md)|
+|阅读、选材、对照机制的证据与备选|[14 阅读研究](research/14-reading.md) · [15 替代路径与实验](research/15-alternatives.md) · [16 分支、比较和回查](research/16-branches.md)|
+|画稿时要呈现哪些动作和退路|[17 主路径 P01–P20](research/17-screens.md) · [18 边界 P21–P44](research/18-exceptions.md) · [19 需求与反驳](research/19-findings.md)|
+|高保真交接与跨日回找|[20 组件、固定文案与走查](research/20-handoff.md) · [21 中文产品、公开评价、P45–P46 与验证](research/21-return.md)|
 
-可从 [S01 功能架构](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#S01) 或 [T05 验收表](https://gitbrain-discovery-map.early-crown-8975.chatgpt.site/#T05) 逆向检查。F01–F12 与 F15 为建议首期，F16–F18 为后续候选，F13、F14、F19、F20 为可单独取消的实验。各项都应结合 S02–S05 阅读。27 个验收场景是待执行的产品测试，前 13 项对应第 14 页讲稿。
+[S01 功能架构](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#S01) 将 F01–F12 与 F15 列入首轮原型，其中 F07 只在多支组启用。F16–F18 为后续候选，F13、F14、F19、F20 为独立实验。S02–S05 适用于全部功能。[T05 验收表](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T05) 前 13 项对应原案第 14 页讲稿，共列 27 个待执行用例。[T13](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/fc034a58982edabf02b3693d0eb37f626d2af60c/GitBrain.html#T13) 的 11 条路径供组员核对画面与操作，界面框图是位置说明。
 
-本轮证据来自开题、公开研究、产品资料、公开实现、个案和合成反例。没有开展独立目标用户访谈、全量竞品实机横评或真实模型效果对照。不能由此估计市场份额、支付意愿或长期学习收益。研究里用到的其他算例是测试材料。
+证据来自开题、公开论文、产品文档、公开实现、评价个案与合成反例。本轮未做独立目标用户访谈、全量竞品实机横评、真实模型效果或纵向学习实验。市场规模、迁移意愿、收益和付费均未知。
 
-## 怎样一起评审
+## 在图上一起评审
 
-1. 在地图中单击选中，双击阅读。拖空白平移，滚轮缩放，使用顶部阶段导航或 Ctrl / ⌘ + K 搜索。点“回溯依据”看由来，点“查看影响”找受影响的规格。图上只显示当前视图能容纳的关系，详情保留完整关联。
-2. 对具体条目写质询、补充、评价或编辑提案。也可单击一个节点后选“关联提案”，再选目标并说明理由。评议保存在当前浏览器，**不会实时同步**。换设备或清除浏览数据前导出 JSON，交给同伴导入。离线文件和在线站点的本地记录各自独立。
-3. 只交换脱敏内容。不要把个人聊天、学号、密钥、原始访谈或未获许可的资料放进公开仓库。导入会跳过相同记录，原稿改变时重新复核。评议不会替换研究原文。
-4. 经讨论后在自己的分支改对应 Markdown，补充依据和反例，保留条目编号，重新生成地图。更新在线展示需要另行发布。当前链接是一个经核对的静态版本。
+- 单击任一节点就地展开详情，点“钉住对照”再选另一节点。点编号沿依据或影响跳转。上个节点恢复前一处，关闭回到原画布。直接复制地址栏可分享当前原稿节点。
+- 拖空白平移，滚轮或双指缩放，拖节点临时整理。总览放大分区，回起点重排。按 Ctrl / ⌘ + K 搜编号、词句或竞品。实线表示论证依据，虚线表示界面动作，“转场”可单看画面之间的关系。远距离线条弱化，详情列出直接关系。
+- 质询、补充、评价、编辑与关联提案单独记录，**不会实时同步，也不改写底稿**。用导出与导入 JSON 交换，共同复核后在个人分支改底稿。重复记录跳过，原稿变化会提醒复核。个人拖放位置不写入研究数据。
+- 在线预览使用第三方共享站点，仅适合查看公开稿或试用脱敏评议。正式讨论建议下载本地版。在线、离线和不同浏览器的记录相互独立，清除浏览数据前先导出。请勿输入或提交个人聊天、学号、密钥和原始访谈。
 
-## 维护与复验
+## 维护与验证
 
-使用近期 Node.js 即可，无第三方依赖。在仓库根目录执行。
+保留原条目编号。每个二级标题以唯一编号开头，下一段的“依据”列直接上游。新增节点在 map/areas.json 中安排一次位置。P 类条目写清画面、交互、验收与转场，在 map/inspector.js 中补示意文案。
+
+在根目录用近期 Node.js 执行，无运行时第三方依赖。
 
 ```sh
 node map/build.mjs
@@ -48,4 +54,4 @@ node map/build.mjs --check
 node checks/counterexamples.mjs
 ```
 
-每个二级标题以唯一编号开头，下一段的“依据”列出直接上游，Q01 为研究起点。构建会检查引用存在、无环、每项功能能追到问题、事实、推论、需求、原案对照与测试表。反例脚本分别检查重复文本定位、摘要截断和条件变化下的错漏。脚本验证的是构造规则。真实用户、产品性能、模型输入和权限仍需按测试计划独立验证。
+构建检查引用、循环、地图覆盖、每项功能的研究链和验收、界面可达性、返回正文及 T13 相邻步骤。反例脚本检验同句误定位、摘要截断和条件变化。它们不能证明产品达到用户体验或工程指标。更新时先提交新版 GitBrain.html，再把本页链接中的固定提交号替换为已验证的新版本。
