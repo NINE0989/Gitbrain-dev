@@ -1,0 +1,32 @@
+{
+  "name": "dsh-gitbrain-prototype",
+  "version": "0.3.0",
+  "private": true,
+  "description": "GitBrain · 个人笔记交互原型（演示数据）",
+  "type": "module",
+  "main": "./host.js",
+  "engines": {
+    "dsh": "0.2.1-rc.3 || 0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  }
+}

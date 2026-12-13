@@ -1,0 +1,27 @@
+:host{container-type:inline-size;position:relative;isolation:isolate;display:block;height:100%;font-family:inherit}
+#app,.login{height:100%;width:100%}
+.asideOn .center,#resize{display:none}
+#explore{position:static;border-radius:0;box-shadow:none;border:none;width:100%}
+.paperbar{height:46px;padding:0 14px}
+.identity{font-size:0;gap:4px}
+.identity:before{content:"笔记库";font-size:14px;font-weight:500}
+.identity>svg:first-child{display:none}
+article{padding:22px clamp(29px,7cqw,76px) 60px}
+h1{font-size:clamp(24px,5cqw,34px)}
+.edit{font-size:16px}
+#fly,#nav,#snack:not(:empty){position:absolute}
+#fly .float{max-width:min(378px,96cqw)}
+#dialog{font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+#snack:not(:empty){bottom:auto;top:8px}
+#tray .tlist{max-height:32vh}
+#app.slim .factor{display:none}
+#app.tiny .seg .btn{min-width:24px;padding-inline:5px}
+#app{--paper:var(--dsw-alias-bg-base,#fff);--ink:var(--dsw-alias-label-primary,#10141c);--gray:var(--dsw-alias-label-secondary,#61666b);--line:var(--dsw-alias-border-l2,#0000001a);--muted:var(--dsw-alias-bg-layer-2,#f5f6f8);color:var(--ink)}
+#app .paperbar .btn,#app .returnbar .btn,#app .edit.lead{color:var(--gray)}
+#app .profile,#app .section,#app .search,#app .navbottom .btn{color:var(--gray)}
+#app .btn:not(.primary):hover,#app .question,.docitem:hover,#app mark,.docitem.selected{background:#e6efff;color:#1e4899}
+#app .material.on{color:#0f1115}
+#app .figfoot{color:var(--gray)}
+#app .endline .btn,.handle{opacity:0}
+#app .endline:hover .btn,#app .endline .btn:focus-visible,.handle:focus-visible,.block:hover .handle{opacity:1}
+@media(pointer:coarse){.handle,#app .endline .btn{opacity:.7}}

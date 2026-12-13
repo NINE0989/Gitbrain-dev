@@ -4,3 +4,5 @@
 *.local.json
 .DS_Store
 Thumbs.db
+/output/
+/node_modules/
