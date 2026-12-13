@@ -587,7 +587,7 @@ function nav(d){
  btn('search',host?'搜索笔记':'搜索笔记<kbd>Ctrl K</kbd>','search','search')+
  '<div class="nscroll"><div class="section">我的笔记<span>'+recent.length+'</span></div>'+recent.map(item).join('')+
  (d?'<div class="line"></div><button class="section historytitle" data-do="history">'+icon('history')+'版本历史'+icon(u.history?'chevron-down':'chevron-right',14)+'</button><div class="timeline">'+d.versions.slice().reverse().slice(0,u.history?50:3).map((v,i)=>'<button data-do="version:'+v.n+'"><i></i><span><em>v'+v.n+'</em> '+E(v.label)+(i===0?'<small>当前</small>':'')+'<time>'+fmt(v.time)+'</time></span></button>').join('')+'</div>':'')+'</div>'+
- '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'保存与恢复':'演示设置','settings')+'</div></div></aside>'
+ '<div class="navbottom">'+(host?btn('gbLocal','本机副本','hard-drive'):'')+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'保存与恢复':'演示设置','settings')+'</div></div></aside>'
 }
 function paperbar(d){
  return '<div class="paperbar"><button data-do="left" title="打开笔记库" class="identity">'+logo+'GitBrain '+icon('chevron-down',14)+'</button><div class="grow"></div>'+

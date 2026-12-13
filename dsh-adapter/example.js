@@ -21,7 +21,7 @@ function decisionExample(container,options={}){
     '<div class="gb-scene">'+
       '<header><div class="gb-small">'+(local?'离线体验':'交互示例')+'</div>'+
       '<h1>把聊天里的新决定记下来</h1>'+
-      '<p>你们原本打算做网站，刚刚改了主意。更新笔记，明天就不用翻聊天记录了。</p></header>'+
+      '<p>你们原本打算做网站，刚刚改了主意。把旧计划换成今天的决定，看看笔记怎么变。</p></header>'+
       '<div class="gb-scenes">'+
         '<section class="gb-discuss"><h2>'+glyph('chat')+'小组讨论 <small>虚构示例</small></h2>'+
           '<div class="gb-moment" data-turn="old"><b>昨天</b><p>'+before+'</p></div>'+

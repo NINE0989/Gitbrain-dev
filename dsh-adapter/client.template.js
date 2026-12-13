@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     function open(sessionId,item){
       const view=frames.get(sessionId);
       if(item)pending.set(sessionId,item);
-      if(view){view.bind(sessionId);view.mode(item?'pair':'paper')}
+      if(view){view.bind(sessionId);view.mode(item||view.blank===false?'pair':'paper')}
       else api.sidebarRight.openTab(kind);
       const surface=mounted.get(sessionId);
       if(item&&surface){pending.delete(sessionId);surface.receive(item)}
@@ -186,7 +186,8 @@ window.__ModuleLoader__.load({
       leave.type='button';
       leave.className='gb-return';
       leave.title='返回 dsh，会保留本窗口中的编辑';
-      leave.innerHTML=icon('x',16)+'返回会话';
+      leave.setAttribute('aria-label','关闭笔记，回到对话');
+      leave.innerHTML=icon('x',19);
       function returnToChat(){
         host.flush();
         if(host.frame){
@@ -207,6 +208,7 @@ window.__ModuleLoader__.load({
       root.addEventListener('keydown',e=>{
         if(e.key!=='Escape'||e.isComposing||composing||e.repeat||e.defaultPrevented)return;
         // Dialogs and local layers have their own Escape behavior.
+        if(u.capture&&!$('dialog').open){e.preventDefault();e.stopPropagation();act('gbCancel');return}
         if($('gb-demo-slot')?.querySelector('.editing')||$('dialog').open||u.chatOnly||u.left||u.fly||u.proposalOpen||u.graph||u.panel)return;
         e.preventDefault();e.stopPropagation();returnToChat()
       },{capture:true,signal:controller.signal});

@@ -50,18 +50,23 @@ try{
   await demo('undo');
   assert((await at('.gb-previous').innerText()).includes('网站'));
   await demo('own');
-  await cmd('gbPaste');
+  await cmd('menu');await cmd('gbPaste');
   const quote=at('#gbQuote');
   await quote.fill('第一版先做网站。');
   await cmd('gbSave');
-  await cmd('gbPaste');
+  await cmd('menu');await cmd('gbPaste');
   await quote.fill('先试用插件，网站暂缓。');
   await cmd('gbReplace');
   await cmd('gbSave');
   assert.equal(await at('.edit').innerText(),'先试用插件，网站暂缓。');
+  await cmd('menu');await cmd('gbStore');await cmd('gbCommitLocal');
+  assert(!await view.locator('.gb-foot').count());
   await cmd('gbUndo');
   assert.equal(await at('.edit').innerText(),'第一版先做网站。');
   assert.equal((await composer.innerText()).trim(),'请根据以下笔记出三道练习题。');
+  await cmd('left');await cmd('gbLocal');await click(at('[data-do^="gbLoad:"]'));
+  assert.equal(await at('.edit').innerText(),'先试用插件，网站暂缓。');
+  await snap('simple');
   // The multi-answer sample remains a separate note.
   await cmd('left');await click(view.locator('#nav .docitem').filter({hasText:'Transformer'}).first().locator('[data-do^="doc:"]'));
   await snap('choose');
@@ -78,7 +83,7 @@ try{
     await click(nav,690);
     assert(await page.locator('[data-gb-library]').isVisible());
     await snap('library');
-    await cmd('gbNav',630)
+    await snap('expanded')
   }
   await click(at('.gb-return'),630);
   assert(!await view.isVisible());
