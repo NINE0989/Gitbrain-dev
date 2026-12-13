@@ -1,25 +1,27 @@
-# GitBrain 在 dsh 中的运行方式
+# GitBrain 笔记版 0.6.0
 
-这是独立的交互原型。无需安装即可打开上一级的 `index.html`。如果需要复现宿主联调，使用下面的临时 Web 配置。正式使用前需要另做真实存储、授权和模型服务。
+[先试一次更新笔记](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [下载插件包](https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/dsh-adapter/dist/dsh-gitbrain-prototype-0.6.0.tgz)
 
-## 原生接入
+## 安装与退出
 
-- 插件使用 dsh 的侧栏标签和会话扩展点。页面与浏览器演示共用编辑逻辑。React 挂载到独立的 Shadow DOM 中，尺寸取决于侧栏宽度。
-- 0.3.0-rc.1 提供 `conversation.chat.selection-actions`。仅在用户按下「摘到笔记」后读取选文，先预览再放进候选区。此项只做过桌面程序接口核对和注册检查，未用真实桌面会话验证。
-- `conversation.chat.assistant-actions` 为回答下方的兼容入口，打开粘贴预览。没有拉取整条回答或历史消息。Web 0.2.1-rc.3 联调未配置模型，没有生成真实回合来检查这两个按钮。
-- 「带回会话」只追加已确认的净稿，保留原输入。操作使用 `requestDraftInitialization` 的 append 选项，不调用发送。宿主返回不可用时可手工复制。
-- 每个挂载实例只在内存里保存内容。刷新、关掉标签或终止宿主都会失去这次试写。切勿在这里保存唯一一份作业。独立网页版使用浏览器存储。
+验证环境为 Windows 的 DeepSeek Harness 0.3.0-rc.1 自带 Web 客户端和独立测试配置。请先核对版本。已安装旧版时先备份、停用、卸载。打开「插件 → 添加插件」，粘贴下面一整行，点「安装 → 立即启用」。
 
-## 复现隔离联调
+~~~
+https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/dsh-adapter/dist/dsh-gitbrain-prototype-0.6.0.tgz
+~~~
 
-已用 Node 24 和本机 dsh CLI 0.2.1-rc.3 在新建的临时目录中运行。以下均在独立测试环境操作，无需登录。新建空工作目录，将当前进程的 `DSH_HOME` 指向另一个全新目录。不要使用日常 desktop 配置。
+若无法在线下载，将 tgz 传给同伴，对方在同一输入框粘贴其电脑上文件的完整路径，不用解压。仓库首页和分支页不能当作此插件的包地址。只安装可信代码。[dsh 插件管理说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-plugin-manager/README.zh.md)
 
-1. 在仓库根目录依次运行 `node build.mjs` 和 `node dsh-adapter/build.mjs`。分支也已附带构建好的 `package/`。
-2. 在空工作目录执行 `dsh --profile web --help` 初始化临时 Web profile。将构建好的目录复制到临时 `DSH_HOME/profiles/web/node_modules/dsh-gitbrain-prototype`。插件的 `package.json` 应直接位于此目录下。
-3. 仅编辑临时 Web profile 的 `package.json`。在 `dependencies` 中加入 `"dsh-gitbrain-prototype": "file:指向构建目录的绝对路径"`，在原有 `dsh.profile.bundles` 数组末尾追加包名 `"dsh-gitbrain-prototype"`。直接把绝对路径当作数组项会在该版本被跳过。
-4. 在同一个终端运行 `dsh --profile web --no-open --host 127.0.0.1 --port 0`。用程序显示的本机地址打开页面，勿分享含登录信息的地址。新会话右上角打开右侧边栏，选择 GitBrain。查看本稿问题，摘句并写入。可先在 dsh 输入框打一行占位文字，确认带回净稿后原行仍在。
-5. 结束测试时停止这个临时进程。重新构建后应重新复制包并重启隔离实例。生成目录不手工编辑。
+点右上角 × 关闭笔记。要停用，到「插件 → 已安装」关闭 dsh-gitbrain-prototype。进入详情可卸载。
 
-`node dsh-adapter/build.mjs --check` 检查产物一致性、注册和清理回调。真实 Web 侧栏验证结果见根目录说明。
+## 用一段真实对话试试
 
-依据为本机同版本的 `dsh-client-ui-sidebar-files/lib/client.js` 与 `dsh-client-ui-sidebar-right/lib/types/client/tab-registry.d.ts`。公开参考包括[右侧栏席位](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-sidebar-right/README.zh.md)、[客户端模块](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/modules/README.zh.md)与[组合包清单](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/util/package-manifest/README.zh.md)。主干文档可能与预发布版不同。
+1. 在回答下点「摘到笔记」。较长的回答可先挑一句。也能选中一段文字再摘录。直接输入正文，回车另起一段。
+2. 又改主意时，从新回答选择「更新已有内容」，检查被替换的一段，再「保存修改」。可以查看出处或撤销。整条回答有时可跳回原答，选区仅保留文字。
+3. 要合并两处回答，分别收藏原句，点「整理」，勾选后「合成一段」。此处先拼接，检查或改写后再接受。另选「请 dsh 起草」才会准备模型问题。
+4. 右上角「…」可以复制正文，查看历史，切换到并排视图或分享。放入 dsh 草稿要再次确认，保留原有输入。发送由你决定。dsh 可能按任务执行你发出的内容，别把私密资料或操作指令当测试文本。
+5. 默认在本窗口的当前会话中暂存。关闭前选「… → 在本机保留副本」。下次打开「笔记 → 本机副本」可以继续写。副本保留当时的版本，不会跟随修改。使用同一设备和浏览器配置的人可能访问。副本需单独删除。重要资料在「保存与恢复」另存文件，清理网站数据、地址变化或换电脑时用文件恢复。副本和文件含来源与历史，排除未确认提案，别公开分享。
+
+## 复验
+
+仓库根目录运行 node build.mjs --check 与 node dsh-adapter/build.mjs --check。设置 PLAYWRIGHT_MODULE 为 Playwright 的模块路径，GITBRAIN_TEST_LOG 指向仅本机可读的隔离 dsh Web 空会话启动日志。运行 node checks/dsh.mjs 及 node checks/dsh.mjs --light。不要公开含访问凭证的日志。该检查使用合成文本，不验证付费推理、身份或云端同步。安装包 SHA256 为 1445466df7917b0a3b3e28bec9c8297fd8563fec7e6fcc511a6fe3e691c0f343。

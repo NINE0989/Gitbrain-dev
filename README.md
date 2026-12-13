@@ -1,29 +1,16 @@
-# GitBrain · 在会话里改好一句笔记
+# GitBrain · 把聊天里的新决定记下来
 
-[在线试用固定版本](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/f08f82f33a4e4ff795a9015c94ca59a20c58251c/index.html)　·　[27 秒操作录像](preview/GitBrain.webm)　·　[dsh 适配器](dsh-adapter/README.md)
+[直接试一次](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [安装 dsh 笔记版](dsh-adapter/README.md) · [小组研究与功能稿](https://github.com/NINE0989/Gitbrain-dev/tree/codex/product-discovery)
 
-这是个人交互探索稿，独立存放在 `codex/notebook-prototype`。小组研究见 [研究分支](https://github.com/NINE0989/Gitbrain-dev/tree/codex/product-discovery)，本稿依据[功能说明](https://github.com/NINE0989/Gitbrain-dev/blob/2cb1f98f51d3185ed302d16958bfd7acb1a44ca9/research/04-prd.md)和[原型走查情境](https://github.com/NINE0989/Gitbrain-dev/blob/2cb1f98f51d3185ed302d16958bfd7acb1a44ca9/research/20-handoff.md)。选择 dsh 是设计试验，尚未经过组员表决或正式用户对照验证。
+昨天想做网站，今天决定先试插件。原来的话还在聊天里，笔记里要留下哪一句？用虚构例子试试「用这句更新笔记」，保存后可以查看出处或撤销。示例没有连接模型，刷新会重置。预览服务打不开时下载 [单文件](preview/first-try.html) 双击打开。
 
-在线试用由第三方 HTML Preview 加载公开代码。网页使用示例问答，修改保存在浏览器中，建议只试用合成材料。站点不可用时下载本分支的 [index.html](index.html) 后直接双击即可，不依赖服务器或密钥。切勿在公开预览中填写私人素材。
+[![跟着一次讨论更新笔记](preview/first-look.png)](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html)
 
-## 为什么把摘句放在回答旁边
+这是个人试验分支 codex/notebook-prototype。真实 dsh 插件从回答和选中文字开始。右上 × 关闭，手动保存本机副本后可在其他对话打开。插件不会自动发送。可对照 [上一版 20 秒过程录像](preview/gitbrain-dsh.webm) 查看真实宿主内的两条示例消息。录像使用 0.5.0，0.6.0 收起了底栏，常用操作在正文与右上角的更多菜单里。
 
-原问题是「如何理解缩放点积注意力」。一支回答说明除以什么，另一支解释 softmax。作者需要把它们合成一句自己的话。两个来源可以同时出现在原句旁，但只有作者确认后，这句话才算写完。
+## 早期独立网页的走查路径
 
-[![示例会话，两条原句正在合写同一个段落](preview/selection.png)](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/f08f82f33a4e4ff795a9015c94ca59a20c58251c/index.html)
-
-1. 点两次「摘到笔记」，每条回答取一句。还可以先选中回答里的几个字，或将「摘到笔记」直接拖到指定段落。窄屏点「再摘一句」返回会话。
-2. 在原段下勾选两句。编号标明顺序，连线显示出处。若想改变范围，点「替换整段」选择原词、整段或追加。摘句行末可以移除、排序。
-3. 点「合写 2 句」。在绿色区域补写自己的理由，试试「稍后」与「拒绝」。只有点「确认替换此句」才会把这次提案写成 v4。
-4. 点句尾「已写入 v4 · 2 条来源」看原答和手改。点「带回会话」把已确认的净稿放进输入框，保留原有文字。发送由本人决定。
-
-## 真实宿主能做什么
-
-![在隔离的 dsh Web 中追加笔记并保留用户原有的输入草稿](preview/dsh.png)
-
-上图取自隔离的 dsh Web 0.2.1-rc.3。右侧是实际加载的标签。已在里面试过全屏、示例摘句、合写和确认，左侧原有的草稿成功保留。实际引用入口依赖宿主版本。未在日常桌面配置中安装，未通过真实会话验证 0.3.0-rc.1 的划词菜单。侧栏试写只在当前实例内存保留。详见[接入方式与限制](dsh-adapter/README.md)。
-
-## 从其他任务进入
+下表保留 [独立试验页](index.html) 的功能对照，供设计复盘。它含有模拟场景，和上面的插件分开使用。范围依据 [PRD](https://github.com/NINE0989/Gitbrain-dev/blob/2cb1f98f51d3185ed302d16958bfd7acb1a44ca9/research/04-prd.md)。
 
 | 研究范围 | 试用入口与观察点 |
 |---|---|
