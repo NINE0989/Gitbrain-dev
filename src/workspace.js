@@ -6,7 +6,7 @@ function nav(d){
  btn('search',host?'搜索笔记':'搜索笔记<kbd>Ctrl K</kbd>','search','search')+
  '<div class="nscroll"><div class="section">我的笔记<span>'+recent.length+'</span></div>'+recent.map(item).join('')+
  (d?'<div class="line"></div><button class="section historytitle" data-do="history">'+icon('history')+'版本历史'+icon(u.history?'chevron-down':'chevron-right',14)+'</button><div class="timeline">'+d.versions.slice().reverse().slice(0,u.history?50:3).map((v,i)=>'<button data-do="version:'+v.n+'"><i></i><span><em>v'+v.n+'</em> '+E(v.label)+(i===0?'<small>当前</small>':'')+'<time>'+fmt(v.time)+'</time></span></button>').join('')+'</div>':'')+'</div>'+
- '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'体验版设置':'演示设置','settings')+'</div></div></aside>'
+ '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'保存与恢复':'演示设置','settings')+'</div></div></aside>'
 }
 function paperbar(d){
  return '<div class="paperbar"><button data-do="left" title="打开笔记库" class="identity">'+logo+'GitBrain '+icon('chevron-down',14)+'</button><div class="grow"></div>'+
@@ -21,15 +21,16 @@ function paragraph(d,b,i){
  const matches=mark&&b.t.slice(mark.from,mark.from+mark.text.length)===mark.text;
  const html=matches&&mark.text?E(b.t.slice(0,mark.from))+'<mark class="'+(active?'target':'')+'">'+E(mark.text)+'</mark>'+E(b.t.slice(mark.from+mark.text.length)):E(b.t);
  const source=originOf(d,b),links=pending(d).filter(l=>l.target===b.id);
- const badge=source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
+ const badge=source&&host?host.byline(source):source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
  const ref=links.length?btn('conditions','待查','circle-alert','source amber'):'';
- const art=d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
+ const art=!host&&d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
  return '<div class="block" id="b'+b.id+'">'+ib('selectBlock:'+b.id,'grip-vertical','选择整段或更多操作','handle')+
  '<div class="edit '+(d.kind==='attention'&&i===0?'lead':'')+'" role="textbox" aria-label="第 '+(i+1)+' 段" data-b="'+b.id+'" data-place="输入正文，或选中文字提问…" contenteditable="plaintext-only" spellcheck="false">'+html+'</div>'+badge+ref+
- (area?tray(d):'')+
+ (!host&&area?tray(d):'')+
  (active?proposal(p):'')+(art?figure():'')+'</div>'
 }
 function workspace(d){
+ if(host)return host.sheet(d);
  const p=d.proposal;
  return '<section class="center">'+
  paperbar(d)+(u.graph?graph(d):'')+'<div id="sheet"><article><div class="dochead"><h1 data-do="rename" tabindex="0" role="button">'+E(d.title)+'</h1></div>'+
@@ -72,7 +73,7 @@ function render(reset=false){
  if(anchor&&block(anchor)&&!reset)focusEdit(anchor,offset);
  if(writing&&$('prompt')&&!reset){$('prompt').focus({preventScroll:true});$('prompt').setSelectionRange(...writing)}
  if(u.fly&&!reset&&u.fly!=='selection')placeFly();
- entrance();if(host)syncPane();scheduleLinks()
+ entrance();if(host){syncPane();host.draw()}scheduleLinks()
 
 }
 function focusEdit(id,offset){

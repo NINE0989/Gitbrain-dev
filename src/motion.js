@@ -72,6 +72,7 @@ function takeToHost(){
 }
 
 function reviewHost(value=''){
+ if(host)return host.receive({text:value,source:'手动粘贴'});
 
  modal('摘到笔记',note('只把本次选中的文字放进当前笔记的候选区。可先删去不需要的部分。')+
  '<textarea rows="5" id="hostExcerpt" placeholder="粘贴想保留的原句">'+E(value)+'</textarea>'+box(E(current()?.title||'新笔记')),foot('clipHere','放入候选区'))

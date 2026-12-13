@@ -1,6 +1,7 @@
 function act(cmd){
  const [k,v,w]=cmd.split(':'),i=Number(v),d=current(),n=nd(u.focus),a=getA(n),p=d?.proposal,x=db.docs.find(y=>y.id===v)||d;
  if(!db.logged&&k!=='login')return;
+ if(host&&host.act(k,v,w))return;
  switch(k){
  case 'close':return closeDialog();
  case 'left':u.left=!u.left;if(mobile()&&u.left)u.panel='';break;
@@ -119,7 +120,7 @@ function act(cmd){
  case 'method':u.plan.method=v;return planForm();
  case 'make':return make();
  case 'expanded':closeDialog();return plan('tray');
- case 'accept':return confirmPatch();
+ case 'accept':if(p)return confirmPatch();return;
  case 'receipt':return confirmPatch(true);
  case 'peek':u.peek=!u.peek;break;
  case 'later':p.parked=true;u.proposalOpen=false;break;
@@ -144,7 +145,7 @@ function act(cmd){
  }
  case 'copyDownload':return download('笔记.txt',$('manualCopy').value);
  case 'pack':return pack();
- case 'packDownload':{const doc=clone(d);doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
+ case 'packDownload':{const doc=clone(d);delete doc.sentQuestions;delete doc.request;doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
  case 'host':if(!d)return toast('请先新建笔记');return host?reviewHost():hostClips();
  case 'grant':{
   const texts=all('[data-host]:checked').map(el=>$('frag'+el.dataset.host).value).filter(t=>t.trim());if(!texts.length)return toast('请指定片段');
@@ -206,6 +207,7 @@ root.addEventListener('compositionend',e=>{composing=false;if(e.target.dataset.b
 root.addEventListener('input',e=>{
  const t=e.target,d=current();
  if(t.dataset.b&&!composing){
+  if(host)host.edited(t);
   u.hideTools=true;const b=block(t.dataset.b);b.t=t.innerText.replace(/\r\n?/g,'\n');u.sel={bid:b.id,text:b.t,from:0};closeFly();
   schedule()
  }
@@ -239,7 +241,7 @@ function detectSelection(){
 root.addEventListener('pointerup',e=>{if(e.target.closest('.edit,[data-answer]'))setTimeout(detectSelection,0)});
 root.addEventListener('keydown',e=>{
  if(e.isComposing||composing)return;
- if($('dialog').open){if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
+ if($('dialog').open){if(host&&e.key==='Escape'){closeDialog();return}if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
  if(!db.logged)return;
  const mod=e.ctrlKey||e.metaKey;
  if(e.key==='Escape'){if(u.chatOnly)act('showBoth');else if(u.left)act('left');else if(u.fly==='selection'){closeFly();u.take=null}else if(u.fly)act('clearSel');else if(u.proposalOpen&&!current().proposal?.waiting)act('later');else if(u.graph)act('graph');else if(u.tray)act('tray');else if(u.panel)act('ask');return}

@@ -1,12 +1,12 @@
 {
   "name": "dsh-gitbrain-prototype",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "GitBrain · 个人笔记交互原型（演示数据）",
+  "description": "GitBrain · 摘录会话、整理笔记和追问（小组体验版）",
   "type": "module",
   "main": "./host.js",
   "engines": {
-    "dsh": "0.2.1-rc.3 || 0.3.0-rc.1"
+    "dsh": "0.3.0-rc.1"
   },
   "exports": {
     ".": "./host.js",

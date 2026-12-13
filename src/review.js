@@ -64,6 +64,7 @@ function reason(p,d=current()){
  return ''
 }
 function proposal(p){
+ if(host&&!p.waiting&&!p.stale&&block(p.bid)&&!reason(p).startsWith('原文'))return host.revise(p);
  const r=reason(p),b=block(p.bid);
  const conflict=p.stale||!b||r.startsWith('原文')||r.startsWith('材料');
  const chosen=p.after?'确认新增一段':p.before===original?'确认替换此句':'确认写入此处';
@@ -90,6 +91,7 @@ function confirmPatch(recovered=false){
  if(p.bind&&block(p.bind))d.links.push({id:uid(),source:p.bind,target:newB.id,base:block(p.bind).t});
  if(p.condition){const l=d.links.find(l=>l.id===p.condition);l.base=p.observed}
  d.proposal=null;u.proposalOpen=false;u.tray=false;u.hideTools=true;u.sel={bid:newB.id,from:0,text:newB.t};
+ if(host)host.beforeCommit(p,newB);
  append(d,'确认写入',{target:newB.id,items:p.items,generated:p.generated,hand:p.generated!==p.text,before:p.before,after:p.text});
  render();spotlight(newB.id)
 }
@@ -103,7 +105,7 @@ function realign(){
 function historyModal(n=0,source=false){
  const d=current(),v=d.versions.find(v=>v.n===+n)||version(d),r=v.record,items=r.items||[];
  const strip='<div class="chips">'+d.versions.slice().reverse().map(x=>btn('version:'+x.n,'v'+x.n,'',x.n===v.n?'active':'')).join('')+'</div>';
- const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p></div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
+ const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p>'+(host?host.original(t):'')+'</div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
  '<h4>可核查依据</h4>'+note('问题和回答说明写作过程，不能证明结论正确。'+(d.kind==='attention'?'公式可另查 <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1706.03762">Attention Is All You Need §3.2.1</a>。':'暂未记录外部依据。'));
  modal((source?'为何这样写':'版本历史')+' · v'+v.n,strip+note(fmt(v.time,true)+'　'+E(v.label)+' · 本人确认')+
  (r.before?box('− '+E(r.before)+'<br>＋ '+E(r.after)):'')+

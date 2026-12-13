@@ -50,16 +50,18 @@ function initial(){
 const key='gitbrain.prototype.note.3';
 let storage=true,saved,db;
 try{if(host)throw Error();saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch{storage=false}
-db=db||initial();
 const current=()=>db.docs.find(d=>d.id===db.open&&!d.trash);
 const version=d=>d.versions.at(-1);
 const nd=id=>current()?.nodes.find(n=>n.id===id);
 const block=id=>current()?.blocks.find(b=>b.id===id);
 const getA=n=>n?.answers[n.at],checked=()=>current().tray.filter(x=>x.on);
+db=db||host?.restore()||initial();
+if(host)host.start(db);
 function dirty(d){const v=version(d);return d.title!==v.title||JSON.stringify(d.blocks)!==JSON.stringify(v.blocks)}
 function pending(d){return d.links.filter(l=>d.blocks.find(b=>b.id===l.source)?.t!==l.base||!d.blocks.some(b=>b.id===l.target))}
 function persist(){
  try{if(host)throw Error();localStorage.setItem(key,JSON.stringify(db));storage=true}catch{storage=false}
+ if(host)host.save();
  if($('sync'))$('sync').innerHTML=syncLabel()
 }
 function fresh(d,opening=false){
@@ -78,7 +80,7 @@ function closeDialog(){if($('dialog').open)$('dialog').close();scene=''}
 function modal(title,body,footer='',name='',size=''){
  const m=$('dialog');scene=name;m.className=size;
  m.innerHTML='<div class="mhead"><h2>'+E(title)+'</h2>'+ib('close','x','关闭')+'</div><div class="mbody">'+body+'</div><div id="dialogNotice" role="status"></div>'+(footer?'<div class="mfoot">'+footer+'</div>':'');
- if(!m.open)m.showModal();q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
+ if(!m.open){if(host){m.show();$('app').inert=true}else m.showModal()}q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
 }
 const foot=(act,l,dis=false,back='close',bk='取消')=>btn(back,bk,'','outline')+btn(act,l,'','primary','',dis);
 const note=t=>'<p class="hint">'+t+'</p>', box=(t,cls='')=>'<div class="box '+cls+'">'+t+'</div>';
@@ -108,6 +110,7 @@ function switchTo(d,opening=false){
  persist();render(true)
 }
 function syncLabel(){
+ if(host&&current())return (dirty(current())?'编辑中 · ':'')+'v'+version(current()).n+icon('history',14);
  const d=current();if(!d)return '';
  return (!storage?icon('cloud-off')+'本次会话':dirty(d)?icon('clock')+(online?'本机已存':'等待同步'):icon('check-check')+'已保存')+'<span class="sep"></span>v'+version(d).n
 }

@@ -23,6 +23,7 @@ function trash(){
  modal('回收站',note('本地演示 · 保留 30 天，到期后在下次打开原型时清理。')+db.docs.filter(d=>d.trash).map(d=>box('<b>'+E(d.title)+'</b>'+note('到期 '+fmt(d.trash+30*864e5,true))+btn('undoDelete:'+d.id,'还原','undo-2')+btn('purge:'+d.id,'永久删除','trash-2','danger'))).join('')+(!db.docs.some(d=>d.trash)?box('回收站为空'):''))
 }
 function exportView(){
+ if(host)return host.handoff();
  const d=current();if(!sync())return;const v=version(d),needs=!!(d.proposal||pending(d).length);
  cache.exportN=v.n;
  modal('已确认的正文 · v'+v.n,'<label><input type="checkbox" id="withTitle" checked>包含标题</label>'+
@@ -99,7 +100,7 @@ function demo(){
  [['stream','回答中断'],['empty','空提案'],['receipt','回执丢失'],['clipboard','复制受阻'],['expire','身份过期'],['disk','存储已满']].map(([k,t])=>btn('fault:'+k,t,'','outline')).join('')+btn('offline',online?'模拟断网':'恢复连接','cloud-off','outline')+'</div>',btn('close','关闭'),'demo')
 }
 function sample(k){
- const d=initial().docs[k==='formula'?1:0];db.docs.unshift(d);online=true;fault='';
+ const d=initial().docs[k==='formula'?1:0];if(host)d.example=true;db.docs.unshift(d);online=true;fault='';
  switchTo(d,k==='fresh');
  if(['missing','withdraw','lost'].includes(k)){
   const items=d.nodes.slice(1).map(n=>({id:uid(),title:n.title,text:getA(n).extract,nid:n.id,aid:getA(n).id,condition:'',on:true}));

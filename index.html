@@ -464,16 +464,18 @@ function initial(){
 const key='gitbrain.prototype.note.3';
 let storage=true,saved,db;
 try{if(host)throw Error();saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch{storage=false}
-db=db||initial();
 const current=()=>db.docs.find(d=>d.id===db.open&&!d.trash);
 const version=d=>d.versions.at(-1);
 const nd=id=>current()?.nodes.find(n=>n.id===id);
 const block=id=>current()?.blocks.find(b=>b.id===id);
 const getA=n=>n?.answers[n.at],checked=()=>current().tray.filter(x=>x.on);
+db=db||host?.restore()||initial();
+if(host)host.start(db);
 function dirty(d){const v=version(d);return d.title!==v.title||JSON.stringify(d.blocks)!==JSON.stringify(v.blocks)}
 function pending(d){return d.links.filter(l=>d.blocks.find(b=>b.id===l.source)?.t!==l.base||!d.blocks.some(b=>b.id===l.target))}
 function persist(){
  try{if(host)throw Error();localStorage.setItem(key,JSON.stringify(db));storage=true}catch{storage=false}
+ if(host)host.save();
  if($('sync'))$('sync').innerHTML=syncLabel()
 }
 function fresh(d,opening=false){
@@ -492,7 +494,7 @@ function closeDialog(){if($('dialog').open)$('dialog').close();scene=''}
 function modal(title,body,footer='',name='',size=''){
  const m=$('dialog');scene=name;m.className=size;
  m.innerHTML='<div class="mhead"><h2>'+E(title)+'</h2>'+ib('close','x','关闭')+'</div><div class="mbody">'+body+'</div><div id="dialogNotice" role="status"></div>'+(footer?'<div class="mfoot">'+footer+'</div>':'');
- if(!m.open)m.showModal();q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
+ if(!m.open){if(host){m.show();$('app').inert=true}else m.showModal()}q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
 }
 const foot=(act,l,dis=false,back='close',bk='取消')=>btn(back,bk,'','outline')+btn(act,l,'','primary','',dis);
 const note=t=>'<p class="hint">'+t+'</p>', box=(t,cls='')=>'<div class="box '+cls+'">'+t+'</div>';
@@ -522,6 +524,7 @@ function switchTo(d,opening=false){
  persist();render(true)
 }
 function syncLabel(){
+ if(host&&current())return (dirty(current())?'编辑中 · ':'')+'v'+version(current()).n+icon('history',14);
  const d=current();if(!d)return '';
  return (!storage?icon('cloud-off')+'本次会话':dirty(d)?icon('clock')+(online?'本机已存':'等待同步'):icon('check-check')+'已保存')+'<span class="sep"></span>v'+version(d).n
 }
@@ -584,7 +587,7 @@ function nav(d){
  btn('search',host?'搜索笔记':'搜索笔记<kbd>Ctrl K</kbd>','search','search')+
  '<div class="nscroll"><div class="section">我的笔记<span>'+recent.length+'</span></div>'+recent.map(item).join('')+
  (d?'<div class="line"></div><button class="section historytitle" data-do="history">'+icon('history')+'版本历史'+icon(u.history?'chevron-down':'chevron-right',14)+'</button><div class="timeline">'+d.versions.slice().reverse().slice(0,u.history?50:3).map((v,i)=>'<button data-do="version:'+v.n+'"><i></i><span><em>v'+v.n+'</em> '+E(v.label)+(i===0?'<small>当前</small>':'')+'<time>'+fmt(v.time)+'</time></span></button>').join('')+'</div>':'')+'</div>'+
- '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'体验版设置':'演示设置','settings')+'</div></div></aside>'
+ '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'保存与恢复':'演示设置','settings')+'</div></div></aside>'
 }
 function paperbar(d){
  return '<div class="paperbar"><button data-do="left" title="打开笔记库" class="identity">'+logo+'GitBrain '+icon('chevron-down',14)+'</button><div class="grow"></div>'+
@@ -599,15 +602,16 @@ function paragraph(d,b,i){
  const matches=mark&&b.t.slice(mark.from,mark.from+mark.text.length)===mark.text;
  const html=matches&&mark.text?E(b.t.slice(0,mark.from))+'<mark class="'+(active?'target':'')+'">'+E(mark.text)+'</mark>'+E(b.t.slice(mark.from+mark.text.length)):E(b.t);
  const source=originOf(d,b),links=pending(d).filter(l=>l.target===b.id);
- const badge=source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
+ const badge=source&&host?host.byline(source):source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
  const ref=links.length?btn('conditions','待查','circle-alert','source amber'):'';
- const art=d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
+ const art=!host&&d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
  return '<div class="block" id="b'+b.id+'">'+ib('selectBlock:'+b.id,'grip-vertical','选择整段或更多操作','handle')+
  '<div class="edit '+(d.kind==='attention'&&i===0?'lead':'')+'" role="textbox" aria-label="第 '+(i+1)+' 段" data-b="'+b.id+'" data-place="输入正文，或选中文字提问…" contenteditable="plaintext-only" spellcheck="false">'+html+'</div>'+badge+ref+
- (area?tray(d):'')+
+ (!host&&area?tray(d):'')+
  (active?proposal(p):'')+(art?figure():'')+'</div>'
 }
 function workspace(d){
+ if(host)return host.sheet(d);
  const p=d.proposal;
  return '<section class="center">'+
  paperbar(d)+(u.graph?graph(d):'')+'<div id="sheet"><article><div class="dochead"><h1 data-do="rename" tabindex="0" role="button">'+E(d.title)+'</h1></div>'+
@@ -650,7 +654,7 @@ function render(reset=false){
  if(anchor&&block(anchor)&&!reset)focusEdit(anchor,offset);
  if(writing&&$('prompt')&&!reset){$('prompt').focus({preventScroll:true});$('prompt').setSelectionRange(...writing)}
  if(u.fly&&!reset&&u.fly!=='selection')placeFly();
- entrance();if(host)syncPane();scheduleLinks()
+ entrance();if(host){syncPane();host.draw()}scheduleLinks()
 
 }
 function focusEdit(id,offset){
@@ -818,7 +822,7 @@ function addMaterial(text,n=null,tag='手动粘贴',range=''){
 function tray(d){
  return '<section id="tray"><div class="hrow"><b>摘句</b><span class="hint">选中 '+checked().length+' / '+d.tray.length+'</span><div class="grow"></div>'+ib('manual','plus','粘贴材料')+ib('tray','chevron-down','收起取材')+'</div><div class="tlist">'+
  (d.tray.map((t,i)=>'<div class="material '+(t.on?'on':'')+'" draggable="true" data-index="'+i+'"><label class="stamp"><input aria-label="采用材料 '+(i+1)+'" type="checkbox" data-take="'+i+'" '+(t.on?'checked':'')+'><span>'+String(i+1).padStart(2,'0')+'</span></label><div><button class="link" data-do="origin:'+i+'">'+E(t.title)+(t.nid?' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1):'')+'</button><p data-use="'+i+'">'+E(t.text)+'</p>'+E(t.condition)+'</div>'+ib('editMat:'+i,'ellipsis','移动或移除摘句')+'</div>').join('')||note('在不同回答下摘取原句，或粘贴两段材料，再选出想要写入的部分。'))+'</div>'+
- '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&!host?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
+ '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&(!host||d.tray.some(t=>t.nid))?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
 }
 function reviseTray(fn){
  const d=current();u.last=clone(d.tray);fn(d.tray);d.rev++;d.lock=false;
@@ -895,6 +899,7 @@ function reason(p,d=current()){
  return ''
 }
 function proposal(p){
+ if(host&&!p.waiting&&!p.stale&&block(p.bid)&&!reason(p).startsWith('原文'))return host.revise(p);
  const r=reason(p),b=block(p.bid);
  const conflict=p.stale||!b||r.startsWith('原文')||r.startsWith('材料');
  const chosen=p.after?'确认新增一段':p.before===original?'确认替换此句':'确认写入此处';
@@ -921,6 +926,7 @@ function confirmPatch(recovered=false){
  if(p.bind&&block(p.bind))d.links.push({id:uid(),source:p.bind,target:newB.id,base:block(p.bind).t});
  if(p.condition){const l=d.links.find(l=>l.id===p.condition);l.base=p.observed}
  d.proposal=null;u.proposalOpen=false;u.tray=false;u.hideTools=true;u.sel={bid:newB.id,from:0,text:newB.t};
+ if(host)host.beforeCommit(p,newB);
  append(d,'确认写入',{target:newB.id,items:p.items,generated:p.generated,hand:p.generated!==p.text,before:p.before,after:p.text});
  render();spotlight(newB.id)
 }
@@ -934,7 +940,7 @@ function realign(){
 function historyModal(n=0,source=false){
  const d=current(),v=d.versions.find(v=>v.n===+n)||version(d),r=v.record,items=r.items||[];
  const strip='<div class="chips">'+d.versions.slice().reverse().map(x=>btn('version:'+x.n,'v'+x.n,'',x.n===v.n?'active':'')).join('')+'</div>';
- const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p></div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
+ const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p>'+(host?host.original(t):'')+'</div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
  '<h4>可核查依据</h4>'+note('问题和回答说明写作过程，不能证明结论正确。'+(d.kind==='attention'?'公式可另查 <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1706.03762">Attention Is All You Need §3.2.1</a>。':'暂未记录外部依据。'));
  modal((source?'为何这样写':'版本历史')+' · v'+v.n,strip+note(fmt(v.time,true)+'　'+E(v.label)+' · 本人确认')+
  (r.before?box('− '+E(r.before)+'<br>＋ '+E(r.after)):'')+
@@ -987,6 +993,7 @@ function trash(){
  modal('回收站',note('本地演示 · 保留 30 天，到期后在下次打开原型时清理。')+db.docs.filter(d=>d.trash).map(d=>box('<b>'+E(d.title)+'</b>'+note('到期 '+fmt(d.trash+30*864e5,true))+btn('undoDelete:'+d.id,'还原','undo-2')+btn('purge:'+d.id,'永久删除','trash-2','danger'))).join('')+(!db.docs.some(d=>d.trash)?box('回收站为空'):''))
 }
 function exportView(){
+ if(host)return host.handoff();
  const d=current();if(!sync())return;const v=version(d),needs=!!(d.proposal||pending(d).length);
  cache.exportN=v.n;
  modal('已确认的正文 · v'+v.n,'<label><input type="checkbox" id="withTitle" checked>包含标题</label>'+
@@ -1063,7 +1070,7 @@ function demo(){
  [['stream','回答中断'],['empty','空提案'],['receipt','回执丢失'],['clipboard','复制受阻'],['expire','身份过期'],['disk','存储已满']].map(([k,t])=>btn('fault:'+k,t,'','outline')).join('')+btn('offline',online?'模拟断网':'恢复连接','cloud-off','outline')+'</div>',btn('close','关闭'),'demo')
 }
 function sample(k){
- const d=initial().docs[k==='formula'?1:0];db.docs.unshift(d);online=true;fault='';
+ const d=initial().docs[k==='formula'?1:0];if(host)d.example=true;db.docs.unshift(d);online=true;fault='';
  switchTo(d,k==='fresh');
  if(['missing','withdraw','lost'].includes(k)){
   const items=d.nodes.slice(1).map(n=>({id:uid(),title:n.title,text:getA(n).extract,nid:n.id,aid:getA(n).id,condition:'',on:true}));
@@ -1162,6 +1169,7 @@ function takeToHost(){
 }
 
 function reviewHost(value=''){
+ if(host)return host.receive({text:value,source:'手动粘贴'});
 
  modal('摘到笔记',note('只把本次选中的文字放进当前笔记的候选区。可先删去不需要的部分。')+
  '<textarea rows="5" id="hostExcerpt" placeholder="粘贴想保留的原句">'+E(value)+'</textarea>'+box(E(current()?.title||'新笔记')),foot('clipHere','放入候选区'))
@@ -1228,6 +1236,7 @@ root.addEventListener('pointermove',()=>{if(drag)scheduleLinks()});
 function act(cmd){
  const [k,v,w]=cmd.split(':'),i=Number(v),d=current(),n=nd(u.focus),a=getA(n),p=d?.proposal,x=db.docs.find(y=>y.id===v)||d;
  if(!db.logged&&k!=='login')return;
+ if(host&&host.act(k,v,w))return;
  switch(k){
  case 'close':return closeDialog();
  case 'left':u.left=!u.left;if(mobile()&&u.left)u.panel='';break;
@@ -1346,7 +1355,7 @@ function act(cmd){
  case 'method':u.plan.method=v;return planForm();
  case 'make':return make();
  case 'expanded':closeDialog();return plan('tray');
- case 'accept':return confirmPatch();
+ case 'accept':if(p)return confirmPatch();return;
  case 'receipt':return confirmPatch(true);
  case 'peek':u.peek=!u.peek;break;
  case 'later':p.parked=true;u.proposalOpen=false;break;
@@ -1371,7 +1380,7 @@ function act(cmd){
  }
  case 'copyDownload':return download('笔记.txt',$('manualCopy').value);
  case 'pack':return pack();
- case 'packDownload':{const doc=clone(d);doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
+ case 'packDownload':{const doc=clone(d);delete doc.sentQuestions;delete doc.request;doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
  case 'host':if(!d)return toast('请先新建笔记');return host?reviewHost():hostClips();
  case 'grant':{
   const texts=all('[data-host]:checked').map(el=>$('frag'+el.dataset.host).value).filter(t=>t.trim());if(!texts.length)return toast('请指定片段');
@@ -1433,6 +1442,7 @@ root.addEventListener('compositionend',e=>{composing=false;if(e.target.dataset.b
 root.addEventListener('input',e=>{
  const t=e.target,d=current();
  if(t.dataset.b&&!composing){
+  if(host)host.edited(t);
   u.hideTools=true;const b=block(t.dataset.b);b.t=t.innerText.replace(/\r\n?/g,'\n');u.sel={bid:b.id,text:b.t,from:0};closeFly();
   schedule()
  }
@@ -1466,7 +1476,7 @@ function detectSelection(){
 root.addEventListener('pointerup',e=>{if(e.target.closest('.edit,[data-answer]'))setTimeout(detectSelection,0)});
 root.addEventListener('keydown',e=>{
  if(e.isComposing||composing)return;
- if($('dialog').open){if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
+ if($('dialog').open){if(host&&e.key==='Escape'){closeDialog();return}if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
  if(!db.logged)return;
  const mod=e.ctrlKey||e.metaKey;
  if(e.key==='Escape'){if(u.chatOnly)act('showBoth');else if(u.left)act('left');else if(u.fly==='selection'){closeFly();u.take=null}else if(u.fly)act('clearSel');else if(u.proposalOpen&&!current().proposal?.waiting)act('later');else if(u.graph)act('graph');else if(u.tray)act('tray');else if(u.panel)act('ask');return}

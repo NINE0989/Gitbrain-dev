@@ -125,7 +125,7 @@ function addMaterial(text,n=null,tag='手动粘贴',range=''){
 function tray(d){
  return '<section id="tray"><div class="hrow"><b>摘句</b><span class="hint">选中 '+checked().length+' / '+d.tray.length+'</span><div class="grow"></div>'+ib('manual','plus','粘贴材料')+ib('tray','chevron-down','收起取材')+'</div><div class="tlist">'+
  (d.tray.map((t,i)=>'<div class="material '+(t.on?'on':'')+'" draggable="true" data-index="'+i+'"><label class="stamp"><input aria-label="采用材料 '+(i+1)+'" type="checkbox" data-take="'+i+'" '+(t.on?'checked':'')+'><span>'+String(i+1).padStart(2,'0')+'</span></label><div><button class="link" data-do="origin:'+i+'">'+E(t.title)+(t.nid?' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1):'')+'</button><p data-use="'+i+'">'+E(t.text)+'</p>'+E(t.condition)+'</div>'+ib('editMat:'+i,'ellipsis','移动或移除摘句')+'</div>').join('')||note('在不同回答下摘取原句，或粘贴两段材料，再选出想要写入的部分。'))+'</div>'+
- '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&!host?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
+ '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&(!host||d.tray.some(t=>t.nid))?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
 }
 function reviseTray(fn){
  const d=current();u.last=clone(d.tray);fn(d.tray);d.rev++;d.lock=false;

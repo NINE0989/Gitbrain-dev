@@ -1,37 +1,712 @@
-// Installed as a client module. Only the selection action receives text from dsh.
+// Only explicit user actions can copy selected text or one completed reply.
 window.__ModuleLoader__.load({
   id: "dsh-gitbrain-prototype",
   factory(require) {
-    const {createElement:h,useRef,useLayoutEffect}=require('react');
-    const id="dsh-gitbrain-prototype", kind='gitbrain-prototype', seat='sidebar.right.pane.tab';
-    const selectionSeat='conversation.chat.selection-actions', replySeat='conversation.chat.assistant-actions';
-    const mounted=new Map(), pending=new Map();
+    const {createElement:h,useRef,useState,useContext,createContext,useLayoutEffect}=require('react');
+    const id="dsh-gitbrain-prototype",kind='gitbrain-prototype';
+    const seat='sidebar.right.pane.tab',frameSeat='conversation.hero.frame',entrySeat='conversation.input.left';
+    const selectionSeat='conversation.chat.selection-actions',replySeat='conversation.chat.assistant-actions';
+    const FrameContext=createContext(null);
+    const mounted=new Map(), pending=new Map(), frames=new Map(), anchors=new Map();
+    const notebooks=new WeakMap();
     let api;
-    function open(sessionId,text) {
-      const item={text};
-      pending.set(sessionId,item);
-      api.sidebarRight.openTab(kind);
+    const actionStyle={display:'inline-flex',alignItems:'center',gap:5,padding:'5px 8px',borderRadius:9,
+      color:'var(--dsw-alias-label-primary)',background:'transparent',border:'none',fontSize:13,cursor:'pointer'};
+    function open(sessionId,item){
+      const view=frames.get(sessionId);
+      if(item)pending.set(sessionId,item);
+      if(view){view.bind(sessionId);view.mode(item?'pair':'paper')}
+      else api.sidebarRight.openTab(kind);
       const surface=mounted.get(sessionId);
-      if(surface){pending.delete(sessionId);surface.receive(text)}
-      else setTimeout(()=>{if(pending.get(sessionId)===item)pending.delete(sessionId)},15000)
+      if(item&&surface){pending.delete(sessionId);surface.receive(item)}
+      else if(item)setTimeout(()=>{if(pending.get(sessionId)===item)pending.delete(sessionId)},15000)
+    }
+    let sidebarWide, column, originalWidth, restoreAfterResize;
+    const isDesktop=()=>innerWidth>=1024;
+    function restoreNavigation(){
+      if(originalWidth==null)return;
+      if(!isDesktop()){
+        if(!restoreAfterResize){
+          restoreAfterResize=()=>{if(isDesktop())requestAnimationFrame(()=>requestAnimationFrame(restoreNavigation))};
+          window.addEventListener('resize',restoreAfterResize)
+        }
+        return
+      }
+      if(restoreAfterResize)window.removeEventListener('resize',restoreAfterResize);
+      restoreAfterResize=null;
+      const width=originalWidth;originalWidth=null;
+      if(width>0){
+        if(api.layout.panels?.setSidebar)api.layout.panels.setSidebar(width);
+        else if(!sidebarWide)api.layout.toggleSidebar()
+      }else if(sidebarWide)api.layout.toggleSidebar()
+    }
+    function foldNavigation(){
+      if(!isDesktop()||sidebarWide==null||originalWidth!=null)return;
+      const width=sidebarWide?column?.offsetWidth:0;
+      if(sidebarWide&&!(width>=264&&width<=420))return;
+      if(width&&width!==280&&!api.layout.panels?.setSidebar)return;
+      originalWidth=width;
+      if(width)api.layout.toggleSidebar()
+    }
+    function expandNavigation(){
+      if(!sidebarWide)api.layout.toggleSidebar()
+    }
+    // The shell owns the column. Only display notes for the visible session.
+    const listeners=new Set();
+    let navigation=null;
+    function publish(next){
+      navigation=next;
+      for(const notify of listeners)notify(next)
+    }
+    function Sidebar({children,wide}){
+      const [nav,update]=useState(navigation);
+      useLayoutEffect(()=>{listeners.add(update);update(navigation);return ()=>listeners.delete(update)},[]);
+      const rail=useRef(null);
+      useLayoutEffect(()=>{
+        sidebarWide=wide;
+        column=rail.current?.closest('[data-slot="sidebar"]')?.firstElementChild;
+        if(wide&&nav&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+          const rows=rail.current?.querySelectorAll('[data-gb-library] button')||[];
+          rows.forEach((el,i)=>el.animate([{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],
+            {duration:250,delay:50+Math.min(i,7)*35,fill:'backwards',easing:'cubic-bezier(.2,.85,.25,1)'}))
+        }
+      },[wide,!!nav]);
+      const marker=h('i',{ref:rail,hidden:true});
+      if(!nav)return h('div',{style:{display:'contents'}},marker,children);
+      if(!wide)return h('div',{style:{display:'contents'}},marker,children,
+        h('button',{type:'button','data-gb-expand':'',onClick:expandNavigation,title:'展开 dsh 和笔记库','aria-label':'展开 dsh 和笔记库',
+          style:{...actionStyle,width:36,height:36,justifyContent:'center',background:'rgba(96,143,245,.17)',color:'var(--dsw-alias-label-primary)'}},
+          h('svg',{width:19,height:19,viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:1.6},
+            h('path',{d:'m4 5 5 5-5 5m7-10 5 5-5 5'}))))
+      const color='var(--dsw-alias-label-secondary)',blend='var(--dsw-alias-fill-tertiary,rgba(133,146,162,.14))';
+      const row={...actionStyle,width:'100%',textAlign:'left',padding:'7px 9px',fontSize:13.5,minHeight:32};
+      function click(cmd){
+        const sid=api.sidebarRight.mounted?.getSnapshot?.();
+        if(navigation!==nav||sid!==undefined&&sid!==nav.sessionId)return;
+        mounted.get(nav.sessionId)?.navigate(cmd)
+      }
+      return h('div',{'data-gb-library':'',style:{display:'flex',flexDirection:'column',minWidth:0,width:'100%',gap:4}},
+        h('div',{style:{display:'flex',alignItems:'center'}},marker,children),
+        h('div',{style:{display:'flex',alignItems:'center',marginTop:9}},
+          h('button',{type:'button',title:'打开笔记库',onClick:()=>click('left'),style:{...row,fontWeight:600,gap:8}},
+            h('svg',{viewBox:'0 0 20 20',width:17,height:17,fill:'none',stroke:'var(--dsw-alias-label-primary)',strokeWidth:1.6,'aria-hidden':true},
+              h('path',{d:'M4 6v2C4 13 10 10 10 14M16 6v2C16 13 10 10 10 14'}),
+              ...[[4,4],[16,4],[10,16]].map(([cx,cy])=>h('circle',{key:cx,cx,cy,r:2}))),
+            'GitBrain',h('span',{style:{color,fontSize:12,fontWeight:400,marginLeft:3}},'笔记库')),
+          h('button',{type:'button',title:'新建笔记','aria-label':'新建笔记',onClick:()=>click('new'),style:{...actionStyle,padding:'1px 8px',fontSize:18}},'+')),
+        h('div',{style:{maxHeight:'min(19vh,180px)',overflowY:'auto',scrollbarWidth:'thin'}},
+          ...nav.docs.map(d=>h('button',{type:'button',key:d.id,onClick:()=>click('doc:'+d.id),
+            style:{...row,background:d.active?blend:'transparent',paddingLeft:15,gap:10,color:d.active?'var(--dsw-alias-label-primary)':color},
+            'aria-current':d.active?'page':undefined,title:d.title},
+            h('span',{style:{display:'inline-block',width:6,height:6,flexShrink:0,borderRadius:6,background:d.pending?'#d29b45':d.active?'#669bff':'transparent'}}),
+            h('span',{style:{overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}},d.title),
+            d.pending?h('span',{style:{marginLeft:'auto',fontSize:11,flexShrink:0}},'待审'):null))),
+        h('div',{style:{margin:'7px 6px 4px',borderBottom:'1px solid var(--dsw-alias-border-l2)'}}))
+    }
+    function Frame({children}){
+      const [sid,bind]=useState(''), [mode,setMode]=useState('off');
+      const controller=useRef(null);
+      if(!controller.current)controller.current={mode:setMode,bind};
+      const stage=useRef(null);
+      const [vertical,stack]=useState(false);
+      useLayoutEffect(()=>{
+        const el=stage.current;
+        if(!el||mode!=='pair')return;
+        const resize=new ResizeObserver(entries=>stack(entries[0].contentRect.width<830));
+        resize.observe(el);
+        return ()=>resize.disconnect()
+      },[mode]);
+      const live=!!sid&&mode!=='off',pair=live&&mode==='pair';
+      useLayoutEffect(()=>{
+        if(!live)return;
+        foldNavigation();
+        return restoreNavigation
+      },[live]);
+      // Keep the real chat and composer mounted while changing the view.
+      return h(FrameContext.Provider,{value:controller.current},
+        h('div',{'data-gb-stage':mode,ref:stage,style:live?{display:'flex',flexDirection:pair&&vertical?'column':'row',flex:1,minWidth:0,minHeight:0,position:'relative',isolation:'isolate',overflow:'hidden'}:{display:'contents'}},
+          h('div',{style:!live?{display:'contents'}:pair?{display:'flex',flex:vertical?'1 1 38%':'1 1 46%',minWidth:0,minHeight:0,position:'relative',overflow:'hidden'}:{display:'none'}},children),
+          sid&&h('div',{style:{display:live?'block':'none',flex:vertical?'1 1 62%':'1 1 54%',minWidth:0,minHeight:0,borderTop:pair&&vertical?'1px solid var(--dsw-alias-border-l2)':'none',borderLeft:pair&&!vertical?'1px solid var(--dsw-alias-border-l2)':'none'}},
+            h(Notebook,{sessionId:sid,key:sid,frame:controller.current,mode}))))
+    }
+    function Entry({sessionId,useSession}){
+      const blank=useSession(snapshot=>snapshot?.blank);
+      const frame=useContext(FrameContext);
+      useLayoutEffect(()=>{
+        if(!frame||!sessionId)return;
+        frame.blank=blank;
+        frames.set(sessionId,frame);
+        if(frame.session&&frame.session!==sessionId)frame.mode('off');
+        frame.session=sessionId;
+        frame.bind(old=>old===sessionId?old:'');
+        return ()=>{if(frames.get(sessionId)===frame){frames.delete(sessionId);if(navigation?.sessionId===sessionId)publish(null)}}
+      },[sessionId,frame,blank]);
+      if(!sessionId)return null;
+      return h('button',{type:'button','data-gb-entry':'',title:'打开 GitBrain · 整理这次会话',
+        style:actionStyle,onClick:e=>{if(frame)frame.opener=e.currentTarget;open(sessionId)}},
+        h('svg',{viewBox:'0 0 20 20',width:17,height:17,fill:'none',stroke:'currentColor',strokeWidth:1.6,'aria-hidden':true},
+          h('path',{d:'M4 5.5v3C4 13 10 10 10 15M16 5.5v3C16 13 10 10 10 15'}),
+          ...[[4,4],[16,4],[10,16]].map(([cx,cy])=>h('circle',{key:cx,cx,cy,r:2.3}))), 'GitBrain')
     }
     function Pick({sessionId,readText,clearSelection,dismiss}) {
-      return h('button',{type:'button',style:{
-        color:'var(--dsw-alias-label-primary)',background:'none',border:0,
-        font:'var(--dsw-font-xs-13)',cursor:'pointer',padding:'5px 10px'
-      },onPointerDown:e=>e.preventDefault(),onClick:()=>{
+      return h('button',{type:'button',style:actionStyle,onPointerDown:e=>e.preventDefault(),onClick:()=>{
         const text=readText();
-        if(text?.trim()){open(sessionId,text);clearSelection()}
+        if(text?.trim()){open(sessionId,{text,source:'选中原文'});clearSelection()}
         dismiss()
       }},'摘到笔记')
     }
-    function Manual({sessionId}){
-      return h('button',{type:'button',title:'打开笔记，可手动粘贴原句',
-        style:{background:'transparent',border:0,fontSize:13,color:'var(--dsw-alias-label-secondary)',cursor:'pointer'},
-        onClick:()=>open(sessionId,'')},'摘到笔记')
+    function Reply({sessionId,messageId}){
+      const ref=useRef(null),key=sessionId+'/'+messageId;
+      useLayoutEffect(()=>{
+        if(!messageId)return;
+        const element=ref.current;
+        anchors.set(key,element);
+        return ()=>{if(anchors.get(key)===element)anchors.delete(key)}
+      },[key]);
+      function quote(){
+        let text='';
+        try{
+          const binding=api.sessions.binding(sessionId);
+          const chat=api.uiConversation.binding(binding).snapshot.getSnapshot().views.get('chat');
+          const answer=Array.from(chat?.nodes.values()||[]).find(n=>n.kind==='turn-tail'&&messageId&&n.data.closing?.finalNode?.messageId===messageId);
+          text=answer?.data.closing.blocks.filter(b=>b.kind==='text').map(b=>b.text).join('')||''
+        }catch{/* Older clients can still paste a quote. */}
+        open(sessionId,{text,source:text?'回答原文':'手动粘贴',messageId:text?messageId:undefined})
+      }
+      return h('button',{ref,type:'button',title:'预览这条回答，可只取一句',style:actionStyle,onClick:quote},'摘到笔记')
     }
     function mount(host){
-      host.root.innerHTML="<style>*{box-sizing:border-box}\n:host{--blue:#554fdf;--blue2:#4543c9;--pale:#edeeff;--soft:#f5f6fc;--ink:#222638;--gray:#666e82;--line:#e6e8f1;--rail:#f7f8fc;--shadow:0 14px 45px #21336212,0 3px 9px #1726540b;font:14px/1.55 Inter,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}\nbody,html,#app{height:100dvh;overflow:hidden;margin:0;background:white}\n[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}a,.link{color:var(--blue)}button:disabled{opacity:.48;cursor:default}button:focus-visible,[tabindex]:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid #817ffa;outline-offset:2px}button{transition:background .14s,box-shadow .14s,transform .14s,color .14s}button:active:not(:disabled){transform:translateY(1px)}.ic{vertical-align:middle;flex-shrink:0}p,h1,h2,h3,h4{margin:0}h1{font-size:clamp(29px,2.52vw,40px);letter-spacing:-1.25px;line-height:1.32;font-weight:700;color:#171c30;cursor:text;overflow-wrap:anywhere}h2{font-size:18px}h3{font-size:17px;line-height:1.52}h4{font-size:14px;margin:12px 0 6px}small,.hint,time{font-size:12px;color:var(--gray);font-weight:400}.hint{line-height:1.75}\n*{scrollbar-width:thin;scrollbar-color:#d6d9e8 transparent}::selection{background:#dce5ff}input:not([type=\"checkbox\"]),textarea,select{border:1px solid #dfe2eb;border-radius:9px;padding:10px 12px;width:100%;background:white;min-width:0}textarea{resize:vertical;line-height:1.75;display:block}input[type=\"checkbox\"]{width:16px;height:16px;accent-color:var(--blue);vertical-align:middle;flex:none;margin:0 7px 0 0}label{cursor:pointer}label input:not([type=\"checkbox\"]),label select{margin-top:7px}\n.grow{flex:1}.btn,.hrow,.brand,.profile,.newrow,header,.crumb,.metadata,.dock,.section,.grtop,.asideHeader,.treeHead,.figtitle,.figtitle span,.figfoot,.figfoot span,.answerTools,.notice,.selectionbar,.mhead,.mfoot,.result,.chips,.segments{display:flex;align-items:center;gap:8px}.btn{font-size:13px;height:34px;min-width:32px;padding:0 11px;border:1px solid transparent;border-radius:8px;justify-content:center;white-space:nowrap;line-height:1.1;font-weight:500;flex-shrink:0}.btn:hover:not(:disabled),.menulist button:hover,.result:hover,.docitem:hover,.timeline button:hover,.profile:hover,.twig:hover{background:#eff0f7}.btn.square{width:32px;height:32px;color:#666e82;gap:0;padding:0}.btn.primary,.newrow{color:white;background:var(--blue);box-shadow:0 2px 3px #4f51d322,inset 0 1px #ffffff20}.btn.primary:hover:not(:disabled){background:var(--blue2)}.btn.outline{border-color:#dce0ea;box-shadow:0 1px 2px #11225106;background:white}.btn.active,.btn.link:hover:not(:disabled),.btn.active:hover:not(:disabled),.btn.square:hover{color:var(--blue2);background:var(--pale)}.btn.link{color:var(--blue2)}.btn.light,.light{color:#71788e}.btn.amber,.amber{color:#995d0a}.btn.danger{color:#bf3647}.wrap,.chips,.segments{flex-wrap:wrap}.line{border-top:1px solid var(--line);margin:19px 6px}.divider,.sep{height:16px;width:1px;background:var(--line);margin:0 6px}\n#app,main,.layout,.center,#nav,.navbody,#explore{display:flex;min-width:0;min-height:0}\nmain,.layout,.center,.navbody{flex:1}main,.center,#nav,.navbody,#explore{flex-direction:column}\n#nav{width:232px;background:var(--rail);border-right:1px solid var(--line);flex-shrink:0}\n.brand{height:72px;padding:0 15px 0 21px;gap:10px;flex:none}.brand b{font-size:21px;letter-spacing:-.85px;font-weight:750}.brand .ic{width:18px;height:18px}\n.navbody{padding:10px 15px 12px}.newrow{border-radius:10px;gap:0;padding:2px}.newrow .btn{flex:1;font-size:14px;font-weight:600;justify-content:flex-start;padding-left:13px;box-shadow:none}.newrow .btn.square{flex:none;width:37px;padding:0;justify-content:center;color:white}.newrow:after{content:\"\";order:1;width:1px;height:18px;background:#ffffff45}.newrow button:last-child{order:2}\n.search.btn{padding:0 12px;height:39px;color:#61687c;font-size:14px;justify-content:flex-start;margin:7px 0 17px}kbd{margin-left:auto;font:11px \"Segoe UI\",sans-serif;color:#767e93;border:1px solid #dfe3ed;border-radius:5px;padding:2px 5px}\n.nscroll{overflow:auto;flex:1;scrollbar-width:none}.section{color:#777e93;font-weight:600;font-size:12px;padding:6px 10px;margin-bottom:6px}.section span{margin-left:auto;font-size:11px}.docitem{display:flex;align-items:center;min-height:41px;border-radius:9px;margin:3px 0}.docitem button:first-child{min-width:0;display:flex;align-items:center;gap:10px;flex:1;height:40px;padding:0 6px 0 11px}.docitem button span:last-child,.crumbtitle,.twig span,.result span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.docitem .btn{width:25px;min-width:25px;opacity:0;margin-right:4px}.docitem:hover .btn,.docitem:focus-within .btn,.docitem.selected .btn{opacity:1}.docitem.selected{color:#4949c6;background:#e8eafe;font-weight:600}\n.file{color:#7c879c}.file.attention{color:#5757dc}.file.formula{color:#ca8522}.file.layers{color:#188f99}.file.prob{color:#9564d2}.historytitle{width:100%;color:#5f657b}.historytitle .ic:last-child{margin-left:auto}\n.timeline button{position:relative;display:flex;gap:13px;padding:8px 7px 9px 15px;border-radius:7px;width:100%;font-size:12px;color:#555c72;line-height:1.6}.timeline i{width:7px;height:7px;background:#fcfcff;border:1.5px solid #afb5c9;border-radius:50%;margin-top:6px;z-index:1;flex:none}.timeline button:not(:last-child):before{content:'';position:absolute;left:18px;top:16px;height:100%;border-left:1px solid #dbe0eb}.timeline button:first-child i{background:var(--blue);border-color:var(--blue);box-shadow:0 0 0 3px #e5e5ff}.timeline em{font-style:normal;font-weight:650;margin-right:4px}.timeline small{color:var(--blue);margin-left:6px;font-size:10px}.timeline time,.profile small,.result small{display:block;font-size:11px;color:#7a8399;margin-top:3px}\n.navbottom{padding-top:9px;flex:none}.navbottom .btn{justify-content:flex-start;font-size:13px;color:#596175;width:100%;gap:11px}.profile{margin-top:12px;border-top:1px solid var(--line);width:100%;padding:15px 6px 4px;gap:10px;font-weight:600;font-size:13px}.profile>.ic{margin-left:auto;color:var(--gray)}.avatar,.spark{display:flex;align-items:center;justify-content:center;border-radius:50%;width:34px;height:34px;background:linear-gradient(140deg,#d8e3fd,#dacdfd);color:#4546a6}\nheader{padding:0 24px;gap:7px;font-size:13px;height:62px;flex:none;border-bottom:1px solid var(--line);color:#42495c}.crumb{color:#747b90;white-space:nowrap;gap:10px}.crumbtitle{max-width:27%;font-weight:500}.btn.status{font-size:12px;color:#68748b;font-weight:400;padding:4px}.status svg{color:#37988c}.status .sep{margin:0 1px;height:12px}.onlysmall{display:none}\n#sheet{flex:1;overflow:auto;scroll-behavior:smooth;scroll-padding:30px 0}\narticle{max-width:880px;padding:clamp(42px,6vh,72px) clamp(32px,4.4vw,78px) 100px;margin:auto}\n.dochead{padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:26px}.metadata{color:#7d8497;font-size:12px;margin:11px 0 -5px}.metadata i{background:#b2b8ca;width:3px;height:3px;border-radius:50%;margin:0 3px}.btn.starred{color:#e6a22e}.starred svg{fill:#ffca52}\n.block{position:relative;margin:15px 0;line-height:1.95}.edit{font-size:17px;outline:none!important;overflow-wrap:anywhere;min-height:32px;white-space:pre-wrap;letter-spacing:.15px;color:#33394f;caret-color:var(--blue)}.edit:empty:before{content:attr(data-place);color:#9ca3b4;pointer-events:none}.edit.lead{font-size:14px;font-weight:550;color:#666e88;letter-spacing:.15px}.edit.lead:before{content:'';width:3px;height:14px;border-radius:3px;background:#7b78ee;display:inline-block;vertical-align:-2px;margin-right:9px}\n.handle{position:absolute;left:-33px;top:0;opacity:0}.block:hover .handle,.handle:focus-visible,.block:focus-within .handle{opacity:.75}\nmark{background:#dfe8ff;padding:3px 1px;color:#303b91;border-radius:3px;border-bottom:2px solid #888bfa}\nmark.target{border-radius:0;background:#f4f3ff;border:0;border-inline:3px double var(--blue)}\n.selectionbar{display:inline-flex;gap:3px;margin-top:9px;background:white;border:1px solid #dfe2f1;border-radius:11px;box-shadow:0 5px 16px #2029580c,0 2px 5px #2029580b;padding:3px;line-height:1}.selectionbar .btn{height:30px;padding:0 10px;font-size:12px}.selectionbar .btn:first-child{color:var(--blue);background:#f1f1ff}.selectionbar .btn.square{border-left:1px solid var(--line);border-radius:0 6px 6px 0}\n.endline .btn{color:#9499ab;opacity:0}.endline:hover .btn,.endline .btn:focus-visible{opacity:1}\n.figure{background:radial-gradient(#8f98cf28 .85px,transparent 1px) 1px 1px/14px 14px,linear-gradient(123deg,#f7f9ff,#f2f2ff 58%,#f1f8fd);border:1px solid #e0e4f6;border-radius:16px;padding:11px 18px 13px;margin:23px 0 22px;line-height:1.5}\n.figtitle{justify-content:space-between;color:#565e87;font-weight:600;font-size:13px}.figtitle span .ic{color:var(--blue)}.art{display:block;width:100%;padding:0}.art svg{display:block;width:100%;max-height:248px;margin:0 auto;overflow:visible}.art svg g{transform-box:fill-box;transform-origin:center;transition:transform .35s}.art:hover svg>g{transform:translateY(-3px)}\n.figfoot{border-top:1px solid #dbe1f6;padding-top:11px;font-size:12px;color:#5e6689;gap:12px}.figfoot i{font-family:Georgia,serif;font-size:16px}.seg{border-radius:7px;display:flex;background:#e6e9f9;padding:2px}.seg .btn{font-size:12px;height:25px;padding:0 9px;border-radius:5px}.chosen{background:#fff;box-shadow:0 1px 4px #30346a25;color:#4949cd}\n.weights{margin-left:auto;display:flex;gap:3px;width:28%}.weights i{height:6px;border-radius:2px}.figfoot b{font-size:12px;font-variant-numeric:tabular-nums;color:#464aa0}\n.dock{border-top:1px solid var(--line);padding:9px 17px;height:55px;flex:none;gap:4px}.dock b{font-size:11px;background:#f0f1f7;color:#636991;border-radius:6px;padding:4px 6px}\n#explore{width:var(--rw);flex:none;border-left:1px solid var(--line);background:linear-gradient(180deg,#fafaff,#fff 72%)}.resize{position:relative;width:0;z-index:2}.resize:before{content:\"\";position:absolute;left:-3px;width:7px;top:0;height:100%;cursor:col-resize}.resize:hover:before{background:#6566ed30}\n.asideHeader{height:60px;padding:0 16px 0 23px;gap:5px;flex:none}.asideHeader b{margin-left:5px;font-size:16px}.asideHeader>.ic,.patch b .ic{color:var(--blue)}\n#queryScroll{flex:1;overflow:auto;padding:0 22px}.treeHead{font-size:12px;color:#697089;margin:3px 0 6px}.treeHead span{font-size:11px}.treeHead .btn{padding:0 2px;font-size:12px}.tree{padding:0 0 20px;border-bottom:1px solid var(--line)}.twig{position:relative;display:flex;width:calc(100% - var(--level)*22px);margin:3px 0 3px calc(var(--level)*22px);border-radius:9px;align-items:center;gap:9px;padding:9px 10px;font-size:13px;min-height:38px;color:#49526a}.twig.root{font-weight:600;background:#f0f2f9}.twig.root .ic{color:#626cc2}.twig.child:before{content:'';position:absolute;left:-5px;top:-22px;width:12px;height:40px;border:1.5px solid #cdd2e7;border-width:0 0 1.5px 1.5px;border-bottom-left-radius:8px}.twig.root+.twig:before{top:-4px;height:22px}.twig.child i{width:8px;height:8px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 3px #fff;flex:none}.twig.current{color:#4947d2;background:#ededff;font-weight:600}.twig.current .ic:last-child{margin-left:auto}.twig em{color:#098675;font-style:normal;font-size:11px}\n.resp{padding:21px 0 12px}.resp .hrow{gap:6px}.resp b{font-size:13px}.spark{height:26px;width:26px;background:#eeedff;color:var(--blue)}.resp h3{margin:16px 0 8px;font-size:17px}.resp .ic{width:16px}.answer{font-size:14px;line-height:1.93;color:#454c65;user-select:text;overflow-wrap:anywhere}.answer p{margin-top:8px}\n.equation{width:100%;text-align:center;display:flex;align-items:center;justify-content:center;font:italic 18px Georgia,serif;color:#373e69;background:#f5f7fc;padding:13px 8px;margin:16px 0;border-radius:10px;gap:4px}.fraction{display:flex;flex-direction:column;font-size:16px;line-height:1.2}.fraction i:first-child{border-bottom:1px solid #565d78;padding:0 5px}.br{font:42px/1 Georgia;font-weight:200}.equation sub,.equation sup{font-size:11px}.answerTools{margin-top:16px;gap:10px}.answerTools .btn{flex:1;height:37px}\n.compose{padding:10px 18px 17px}.composer{background:white;border-radius:15px;border:1px solid #d8dded;box-shadow:0 2px 9px #21285608;padding:8px 10px}.composer:focus-within{border-color:#8c8ae9;box-shadow:0 0 0 3px var(--pale)}.composer .btn.light{height:26px;background:#f2f3fa;font-size:12px;color:#636b86;max-width:87%;overflow:hidden;padding:0 6px}.composer textarea{border:none;outline:0;padding:6px;resize:none;min-height:44px}.composer .hrow{gap:2px}.composer .hrow:first-child .square{height:25px}.composer .primary{border-radius:10px}\n\n#fly{position:fixed;z-index:9}.float{background:white;border-radius:14px;padding:12px;border:1px solid var(--line);box-shadow:var(--shadow);width:max-content;max-width:min(378px,calc(100vw - 24px));max-height:70dvh;overflow:auto}.float>*+*{margin-top:10px}.float .hrow{gap:2px}.float .btn{font-size:13px}\ndialog{padding:0;color:inherit;border:1px solid var(--line);border-radius:18px;width:min(475px,94vw);max-height:90dvh;overflow:hidden;box-shadow:0 16px 80px #1a204023}dialog.big{width:min(680px,94vw)}dialog[open]{display:flex;flex-direction:column;animation:in .18s}dialog::backdrop{background:#11183347;backdrop-filter:blur(2px)}\n.mhead,.mfoot{padding:14px 20px;flex:none}.mhead{justify-content:space-between;border-bottom:1px solid var(--line)}.mhead h2{overflow-wrap:anywhere}.mfoot{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}\n.mbody{min-height:0;padding:20px;overflow:auto;line-height:1.75;overflow-wrap:anywhere}.mbody>*+*{margin-top:10px}.mbody .figure{margin:0}.mbody label{display:block}.mbody label.checkline{display:flex;align-items:baseline;gap:5px;white-space:pre-wrap}.mbody .hint{font-size:13px}.mbody .box .btn{display:inline-flex;white-space:normal;text-align:left;height:auto;min-height:34px}.result,.menulist .btn{width:100%;padding:10px;border-radius:9px;text-align:left;justify-content:flex-start;min-height:42px;height:auto;white-space:normal}.result small{overflow:hidden;text-overflow:ellipsis}.menulist .btn{gap:12px;font-size:14px}\n.box,.send,.notice,.warn{padding:12px 14px;background:#f4f6fb;border-radius:10px;overflow-wrap:anywhere;line-height:1.7}.send{border:1px dashed #868bd0;background:#f7f8ff}.pre,.insert,.remove,.send,.answer{white-space:pre-wrap}.warn{background:#fff4df;color:#925112}.box.delta{background:#e7f6f1}.box p{margin:7px 0}.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}.compare .box{margin-bottom:10px}.notice{flex-wrap:wrap;gap:5px;font-size:13px;padding:8px}\n#snack:not(:empty){background:#252b48;color:white;border-radius:12px;position:fixed;bottom:26px;left:50%;transform:translateX(-50%);box-shadow:var(--shadow);z-index:15;font-size:13px;display:flex;gap:10px;align-items:center;width:max-content;max-width:90vw;padding:12px 17px;pointer-events:none}#snack .btn{color:#d6d9ff;background:#ffffff15;pointer-events:auto}.login{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}\n#tray{animation:in .16s;flex:none;border-top:1px solid var(--line);box-shadow:0 -5px 24px #383d6308;padding:12px 20px;max-height:46%;display:flex;flex-direction:column;gap:7px;font-size:13px}.tlist{overflow:auto;min-height:0}.material{display:flex;align-items:center;padding:8px 5px;border-bottom:1px solid var(--line);cursor:grab;overflow-wrap:anywhere}.material div{flex:1;min-width:0}.material p{margin-top:3px}.material.on{background:#f6f7ff}.material .square{min-width:26px;width:27px}.material .link{font-size:12px;overflow-wrap:anywhere}\n.patch{margin:16px 0;padding:16px;border:1px solid #d9d9fc;border-radius:14px;box-shadow:0 8px 24px #2e3a700b;line-height:1.6;background:white;animation:in .18s;overflow-wrap:anywhere}.patch>*+*{margin-top:8px}.patch strong{font-size:12px;display:block;margin-bottom:5px}.remove,.insert{border-radius:8px;padding:12px 14px;font-size:15px}.remove{background:#fff0ef;color:#ae404c}.insert{color:#096650;background:#e8f8f2}.insert textarea{background:transparent;border:0;padding:1px;outline-offset:3px}.btn.source{color:var(--blue);display:inline-flex;font-size:12px;height:26px;padding:0 6px;background:var(--soft)}\n.graph{max-height:min(42vh,calc(100% - 282px));min-height:100px;background:radial-gradient(#b0b4d24d .9px,transparent 1px) 0 0/15px 15px,#f7f8fc;display:flex;flex-direction:column;flex:none;position:relative;border-bottom:1px solid #d9def0}.grtop{padding:6px 16px;color:#535d84;font-size:13px;font-weight:600;gap:4px}#gscroll{overflow:auto;flex:1}.gnodes{transform-origin:0 0;position:relative}.gitem{position:absolute;display:flex;align-items:center;gap:7px;border:1px solid #d1d6e8;border-radius:9px;background:white;padding:0 10px;height:42px;width:196px;overflow:hidden;white-space:nowrap;font-size:13px}.gitem.chosen{color:var(--blue);border-color:#7874ec}.gitem small{color:#098675}#gdrag{height:8px;cursor:row-resize;position:absolute;bottom:0;left:45%;width:10%;border-bottom:3px solid #bbbfd6}\n@keyframes in{from{opacity:.35;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes pulse{0%{background:#eceeff}to{background:transparent}}.flash{animation:pulse .8s}\n@media(max-height:820px){.brand{height:62px}article{padding-top:34px}.timeline button{padding-top:6px;padding-bottom:6px}.figure{margin:15px 0}.art svg{max-height:195px}.resp{padding-top:13px}.resp h3{margin-top:9px}.tree{padding-bottom:11px}.answer{line-height:1.75}.equation{margin:11px 0}.compose{padding:8px 16px 13px}}\n@container(max-width:1300px){#nav{width:214px}#explore{width:min(var(--rw),32vw)}article{padding-inline:38px}.navbody{padding-inline:11px}header{padding-inline:17px}.docitem button:first-child{font-size:13px}}\n@container(max-width:1160px){header .crumb span,.status.btn .sep{display:none}header{gap:4px;padding-inline:11px}#explore{width:320px}article{padding-inline:28px}}\n@container(max-width:1080px){#nav{position:absolute;inset:0 auto 0 0;width:235px;z-index:12}.veil{position:fixed;inset:0;z-index:11;background:#1b28452b}.brand{height:60px}.onlysmall{display:flex}#explore{width:338px}header .crumb{display:none}.docitem .btn,.handle{opacity:.75}article{padding-inline:32px}.handle{left:-31px}}\n@container(max-width:800px){header{height:51px;gap:1px;padding-inline:6px}header .btn{padding-inline:6px;gap:2px}header .btn span:not(.sep),header .status .ic{display:none}.crumbtitle{font-size:12px;max-width:35%}.divider{margin:0 3px}.btn.status{font-size:11px;gap:2px}.resize{display:none}\n#explore{position:absolute;inset:74px 0 0;width:auto;z-index:4;box-shadow:0 -8px 30px #31386d15;border:1px solid var(--line);border-radius:18px 18px 0 0;animation:in .18s}.asideHeader{height:48px;padding:0 12px 0 18px}.narrowtag{background:var(--pale);color:#5251b9;font-size:12px;padding:6px 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#queryScroll{padding-inline:18px}.compose{padding:8px 12px 12px}.composer{padding:5px 8px}.composer textarea{height:43px;min-height:32px}.resp{padding-bottom:22px}.answerTools{flex-wrap:wrap}.dock{padding:6px 9px;gap:2px;height:52px}.dock .btn{padding:0 6px;gap:4px}.dock .link{font-size:12px}.trayOn #tray{max-height:55%;padding:9px 10px}.hrow{gap:4px}.hrow .btn{padding-inline:6px}\narticle{padding:30px 26px 60px}.dochead{padding-bottom:14px;margin-bottom:20px}.block{margin:10px 0}.edit{font-size:16px;line-height:1.8}.figure{padding:6px 10px 9px;margin:14px -6px}.figfoot{gap:7px}.figtitle{font-size:12px}.figure .ic{width:15px}.art svg{width:100%;max-height:none}.handle{left:-28px;width:25px!important;min-width:25px;opacity:.5}.patch{margin-inline:-13px;padding:10px}.insert,.remove{font-size:14px;padding:9px 12px}.mhead,.mfoot,.mbody{padding:12px 14px}.mbody .btn,.mfoot .btn{padding-inline:8px}.grtop .hint{display:none}.compare{grid-template-columns:1fr}.float{padding:9px}.float .btn{padding:0 6px}.graph{max-height:35%}.btn.square{min-width:30px}.endline .btn{opacity:.8}.notice{font-size:12px}.notice .btn{padding:3px}}\n@container(max-width:440px){.btn.artToggle,header .divider,.btn.status,.dock .link{display:none}.crumbtitle{max-width:38%;margin-left:6px}article{padding-right:18px}h1{font-size:26px}.figfoot{font-size:11px}.weights{width:24%}.dock .btn{gap:4px}.graph{min-height:108px}.figfoot b{font-size:11px}.btn{font-size:12px}.mfoot{gap:5px}.material{flex-wrap:wrap}.material div{min-width:48%}.segments{gap:2px}.mfoot .btn{padding-inline:6px}.patch .btn{padding-inline:5px}.btn.square{padding:0}}\n@container(max-width:355px){header .onlysmall{display:none}.grtop{padding-inline:7px}.figfoot .weights{display:none}.mbody .hrow,.patch .hrow,#tray .hrow{flex-wrap:wrap}.mbody .hrow .btn{flex-shrink:1}.float .hrow{flex-wrap:wrap}.dock .btn{padding-inline:3px}}\n@media(max-height:510px){#explore{top:0}.asideHeader{height:40px}.narrowtag{display:none}.composer textarea{height:33px}.graph{min-height:78px}#tray{overflow:auto}.tlist{min-height:45px}.mhead,.mfoot{padding:6px 10px}.dock{height:41px}article{padding-top:18px}}\n@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}\n\n\n:host{--ink:#10141c;--gray:#69717c;--blue:#3269d7;--blue2:#2153b8;--pale:#edf4ff;--line:#e7e9ec;--soft:#f5f7fa;--paper:#fff;--muted:#f5f6f8;--rule:1px solid var(--line);--shadow:0 12px 36px #14223614,0 2px 7px #121f370c;color:var(--ink)}\nbody,html,#app{background:var(--paper)}#app{position:relative;overflow:hidden}\n*{scrollbar-color:#a7adb64d transparent}\n.btn{border-radius:10px;transition:background .16s,color .16s,box-shadow .16s}.btn.primary,.newrow{background:var(--blue);box-shadow:none}\n#nav{position:absolute;inset:0 auto 0 0;z-index:12;width:min(310px,92%);animation:drawer .24s;box-shadow:10px 0 50px #0608180f;background:var(--paper)}\n.veil{position:absolute;inset:0;z-index:11;background:#10162530;backdrop-filter:blur(3px)}\n@keyframes drawer{from{opacity:.15;translate:-14px 0}}\n.layout{height:100%;position:relative}.center{overflow:hidden;position:relative}\n.asideOn .center{width:clamp(390px,var(--rw),calc(100% - 390px));flex:none}\n#resize{width:1px;background:var(--line);position:relative}\n#resize:after{content:'';position:absolute;inset:0 -4px;cursor:col-resize;z-index:3}\n#resize:hover{background:#8eaee2}\n.chatOnly #resize,.chatOnly .center{display:none}\n#explore{flex:1;min-width:0;border:0;color:var(--ink);background:var(--paper)}\n.chatbar,.paperbar,.identity,.branchLine,.replyActions,.returnbar,.hostName,.userline{display:flex;align-items:center;gap:8px}\n.chatbar,.paperbar{height:53px;padding:0 23px;flex:none;gap:4px}\n.chatbar .light,.paperbar .status{color:var(--gray);font-size:12px;gap:6px}\n.chatbar .light{min-width:auto;padding:0 5px}.hostName{font-weight:645;letter-spacing:-.7px;font-size:18px}\n.hostName b{font:600 9px/1.4 Consolas,monospace;letter-spacing:.55px;background:var(--ink);color:var(--paper);padding:1px 4px;border-radius:3px}\n.identity{font-size:16px;font-weight:670;letter-spacing:-.4px}.identity svg:first-child{color:var(--blue);width:24px}\n.identity .ic{color:var(--gray)}.identity:hover{color:var(--blue)}\n#sync{display:flex}.btn.status .sep{display:block;margin-inline:0}\n#queryScroll{padding:0 6.5%;overflow-y:auto;overscroll-behavior:contain}\n.stream,.compose{max-width:730px;margin:0 auto;width:100%}.stream{padding:clamp(12px,2.6vh,38px) 0 15px}\n.branchLine .btn,.replyActions .btn,.composer .btn.light{font-weight:400;font-size:13px;color:var(--gray);padding:0 7px;height:32px;min-width:28px}\n.branchLine{margin:0 -5px 12px}.branchLine .back{color:var(--ink);font-size:14px;font-weight:550}.branchLine .ic{color:var(--blue)}\n.turn{padding:10px 0 8px}.turn+.turn{margin-top:clamp(8px,2.2vh,28px)}\n.userline{justify-content:flex-end}\n.question{font-size:16px;background:#edf4ff;padding:12px 19px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88%;border-radius:19px 19px 5px 19px}\n.question:hover{background:#dfecff}\n.answer{font-size:16px;line-height:1.9;color:var(--ink);margin:19px 0 7px;white-space:pre-wrap;letter-spacing:.05px;text-wrap:pretty}.answer p{margin-top:7px}\n.turn:nth-of-type(2n){--tint:#dff4ed;--edge:#00775f}\n.turn:nth-of-type(2n+1){--tint:#e5edff;--edge:#215dbc}\n.excerpt{border-bottom:1px dashed #b0b7c3;padding:3px 0;transition:background .2s;box-decoration-break:clone}\n.turn:has(.pick:hover) .excerpt,.picked .excerpt{background:var(--tint);border-color:var(--edge)}\n.replyActions{gap:1px;margin-left:-6px}.replyActions .btn.pick,.replyActions .pickedTag{color:var(--edge);font-weight:550}\n.replyActions .btn.pick{cursor:grab}.replyActions .btn.pick:hover,.replyActions .pickedTag{background:var(--tint)}\n.replyActions .ic{width:15px}.children{display:flex;flex-wrap:wrap}\n.compose{padding:14px 0 27px;width:89%;background:var(--paper)}\n.composer{padding:10px 13px;border-radius:23px;border-color:#dfe2e7;box-shadow:0 6px 20px #141a2710;background:var(--paper)}\n.composer:focus-within{border-color:#b3c6e8;box-shadow:0 5px 25px #5474b51a}\n.composer .hrow>.btn.light{background:none;color:var(--gray);width:auto;height:30px;padding:0 7px}\n.composer .hrow:first-child .btn.light{background:var(--muted);color:#454e60;font-size:12px;border-radius:8px}\n.composer textarea{font-size:15px;background:none;min-height:40px;height:52px;outline:0;border:none}.composer .primary{border-radius:50%}\n.composer textarea::placeholder{color:#858991}\n#sheet{scrollbar-gutter:stable;scroll-padding:25px 0}\narticle{max-width:810px;padding:clamp(36px,7.8vh,105px) clamp(32px,4.15vw,82px) 80px}\nh1{font-size:clamp(28px,2.5vw,42px);letter-spacing:-1.3px;color:var(--ink);line-height:1.32;cursor:text;font-weight:680}\n.dochead{padding:0;border:none;margin-bottom:28px}\n.block{line-height:1.92;margin:15px 0}\n.edit{font-size:17px;color:var(--ink);letter-spacing:.12px}\n.edit.lead{font-size:14px;font-weight:500;color:var(--gray)}\n.edit.lead:before{content:'';border-radius:0;background:linear-gradient(var(--blue) 0 12%,transparent 12% 44%,var(--blue) 44% 56%,transparent 56% 88%,var(--blue) 88%);width:14px;height:11px;vertical-align:0}\nmark{color:inherit;background:#e6efff;border:0;border-radius:4px;padding:3px 1px;box-shadow:0 1px 0 #a5c4ff}\nmark.target{box-shadow:none;color:#254791}.aim .edit{outline:1px dashed #b2c8f3!important}.aim .edit.dropTo{background:var(--pale);outline:2px solid var(--blue)!important}\n.figure{margin:clamp(25px,4.4vh,52px) 0 30px;background:none;border:0;border-block:var(--rule);padding:14px 0 17px;border-radius:0}\n.figtitle{color:var(--ink);font-size:14px;font-weight:560}.figtitle .ic{color:var(--gray)}.figtitle small{font:11px Consolas;letter-spacing:1.5px}\n.art{padding:12px 0 17px}.art svg{max-height:230px}.art:hover svg>g{transform:none}.art .strand{transition:opacity .22s}.art:has(.strand:hover) .strand:not(:hover){opacity:.15}\n.figfoot{border:none;padding:0;color:var(--gray);font-size:13px}.seg{border-radius:9px;background:var(--muted);padding:3px;gap:2px}.seg .btn{padding:0 10px;border-radius:6px;height:27px}\n.seg .chosen{color:var(--blue);font-weight:600;background:var(--paper)}\n.math{font:13px/2.1 Consolas,\"Microsoft YaHei\",monospace;width:100%;text-align:right}.math th,.math td{padding:0 6px;border-bottom:var(--rule)}.math td:last-child{color:var(--blue);font-weight:600}\n.returnbar{padding:10px 16px;flex-wrap:wrap}\n.scopeRow{font-size:13px;overflow-wrap:anywhere;line-height:1.9}.send{border:1.6px dashed #8c93b3;overflow-wrap:anywhere;white-space:pre-wrap}\n#tray,.patch{margin:17px 0 31px;padding:4px 0 4px 16px;border:0;border-left:2px solid #9fbcf9;border-radius:0;box-shadow:none;max-height:none;line-height:1.55;background:none}\n#tray .tlist{max-height:38vh;overflow:auto;overscroll-behavior:contain}\n.material{padding:11px 3px;align-items:flex-start;border:0;border-radius:8px;margin:3px 0}.material input{margin-top:3px}\n.material.on{background:var(--pale)}.material .link{font-weight:560}.material p{font-size:14px;line-height:1.7}\n.material .square{opacity:.4;height:28px}.material:is(:hover,:focus-within) .square{opacity:1}\n.trayFoot{flex-wrap:wrap}.trayFoot .btn{padding-inline:7px}.trayFoot .btn.primary{padding-inline:13px}\n.patch .hrow{flex-wrap:wrap}.patch strong{letter-spacing:.1px}.remove,.insert{line-height:1.7}.patch textarea{color:inherit}\n#dialogNotice:not(:empty){padding:10px 16px;background:#fff3e3;color:#924300;font-size:13px;display:flex;gap:8px;align-items:center}\n.flying{position:fixed;padding:6px 14px;pointer-events:none;background:#356cd7;color:white;border-radius:10px;z-index:20;box-shadow:0 4px 14px #10182b24}\n#snack:not(:empty){background:#16191f;padding:9px 13px;font-size:13px}\n.patch,.float{animation:in .22s ease-out}\n@keyframes pulse{from{background:#deeaff}to{background:transparent}}\n@media(max-height:800px){\n .stream{padding:10px 0}.compose{padding:10px 0 17px}.turn+.turn{margin-top:8px}\n article{padding-top:35px}.figure{margin:22px 0}.art svg{max-height:180px}\n .answer{margin-top:15px;line-height:1.8}\n}\n@container(max-width:1160px){\n article{padding-inline:35px}.answer,.question,.edit{font-size:15px}.material{flex-wrap:wrap}.material div{min-width:55%}\n .compose{width:92%}#queryScroll{padding-inline:5%}.factor{display:none}.paperbar,.chatbar{padding-inline:13px}\n}\n@container(max-width:850px){\n .asideOn .center,#resize{display:none}#explore{position:static;inset:auto;box-shadow:none;width:100%;border-radius:0;animation:none}#queryScroll{padding-inline:6%}\n .chatbar,.paperbar{height:50px;gap:2px}.asideOn .chatbar{border-bottom:var(--rule)}\n .composer textarea{height:44px}.returnbar{padding:8px 13px}\n .material .square{opacity:.8}.answer{font-size:16px}.question{font-size:15px}.edit{font-size:17px}\n .composer .btn.light{font-size:12px}\n .compose{padding-bottom:max(14px,env(safe-area-inset-bottom))}#snack:not(:empty){bottom:auto;top:12px}\n}\n@container(max-width:530px){\n article{padding:32px 23px 76px 28px}\n .figure{margin-inline:0}.handle{left:-28px;min-width:28px!important;opacity:.45}\n .hostName{font-size:16px;gap:5px}.hostName b{font-size:8px}\n .chatbar .btn{padding-inline:6px;gap:4px}.chatbar .btn.link{font-size:13px}\n .branchLine .btn{font-size:12px}.math th,.math td{font-size:11px;padding:1px}\n .material div{min-width:54%}.seg .btn{padding-inline:7px}.figfoot{font-size:12px}\n .branchLine{margin-bottom:6px}.composer .hrow:first-child .btn.light{max-width:84%}.replyActions .btn{height:39px}\n .edit{font-size:16px}.dochead{margin-bottom:21px}.trayOn #tray{padding-left:8px}.trayFoot{gap:2px}\n .trayFoot .btn{font-size:12px}.patch .hrow,.mbody .hrow,#tray .hrow{flex-wrap:wrap}\n}\n@container(max-width:360px){.hostName b{display:none}.chatbar{padding:0 5px}.seg .btn{padding-inline:4px}.composer .hrow .btn{gap:4px}.branchLine .btn{padding:0 3px}}\n@media(max-height:530px){.composer textarea{height:35px}.composer{padding:4px 8px}.compose{padding:5px 0}.stream{padding:0 0 6px}.chatbar,.paperbar{height:41px}.graph{min-height:86px}}\n@media(prefers-reduced-motion:reduce){.particle{display:none}}\n#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:hidden}\n#links g{animation:linkIn .36s ease-out}\n@keyframes linkIn{from{opacity:0;transform:translateX(-5px)}}\n.stamp{display:flex;align-items:center;gap:7px;padding:0 10px 0 4px}\n.stamp input{margin:0}.stamp span{color:#2364c1;font:600 13px/1.6 Consolas,monospace}\n.material:nth-child(even) .stamp span{color:#00775f}\n.material{flex-wrap:nowrap;gap:0}.material div{min-width:0}.material .link{white-space:normal}\n.material p{font-size:15px}.material .square{opacity:.85}\n#tray{animation:none}.trayFoot .hint{margin:6px 0}\n.flying{font-size:13px;padding:5px 10px;max-width:300px}\n@container(max-width:490px){.stamp{gap:4px;padding-inline:0 6px}.stamp span{font-size:11px}.material p{font-size:14px}}\n.btn.backChat{margin-left:8px;color:var(--gray);background:none}\n.material [data-use]{cursor:pointer}.material [data-use]:hover{color:var(--blue)}\n.btn.source{margin-top:7px;height:31px;padding-inline:8px}\n@container(max-width:530px){.trayFoot .btn{padding:0 5px;min-width:26px}.trayFoot .btn.primary{padding-inline:8px}.btn.source{margin-left:0}}\n:host{container-type:inline-size;position:relative;isolation:isolate;display:block;height:100%;font-family:inherit}\n#app,.login{height:100%;width:100%}\n.asideOn .center,#resize{display:none}\n#explore{position:static;border-radius:0;box-shadow:none;border:none;width:100%}\n.paperbar{height:46px;padding:0 14px}\n.identity{font-size:0;gap:4px}\n.identity:before{content:\"笔记库\";font-size:14px;font-weight:500}\n.identity>svg:first-child{display:none}\narticle{padding:22px clamp(29px,7cqw,76px) 60px}\nh1{font-size:clamp(24px,5cqw,34px)}\n.edit{font-size:16px}\n#fly,#nav,#snack:not(:empty){position:absolute}\n#fly .float{max-width:min(378px,96cqw)}\n#dialog{font:14px/1.6 \"Segoe UI\",\"Microsoft YaHei\",sans-serif}\n#snack:not(:empty){bottom:auto;top:8px}\n#tray .tlist{max-height:32vh}\n#app.slim .factor{display:none}\n#app.tiny .seg .btn{min-width:24px;padding-inline:5px}\n#app{--paper:var(--dsw-alias-bg-base,#fff);--ink:var(--dsw-alias-label-primary,#10141c);--gray:var(--dsw-alias-label-secondary,#61666b);--line:var(--dsw-alias-border-l2,#0000001a);--muted:var(--dsw-alias-bg-layer-2,#f5f6f8);color:var(--ink)}\n#app .paperbar .btn,#app .returnbar .btn,#app .edit.lead{color:var(--gray)}\n#app .profile,#app .section,#app .search,#app .navbottom .btn{color:var(--gray)}\n#app .btn:not(.primary):hover,#app .question,.docitem:hover,#app mark,.docitem.selected{background:#e6efff;color:#1e4899}\n#app .material.on{color:#0f1115}\n#app .figfoot{color:var(--gray)}\n#app .endline .btn,.handle{opacity:0}\n#app .endline:hover .btn,#app .endline .btn:focus-visible,.handle:focus-visible,.block:hover .handle{opacity:1}\n@media(pointer:coarse){.handle,#app .endline .btn{opacity:.7}}\n</style><div id=\"app\"></div><div id=\"fly\"></div><dialog id=\"dialog\"></dialog><div id=\"snack\" role=\"status\"></div><input type=\"file\" hidden id=\"upload\" accept=\".json,application/json\">\n";
+      host.root.innerHTML="<style>*{box-sizing:border-box}\n:host{--blue:#554fdf;--blue2:#4543c9;--pale:#edeeff;--soft:#f5f6fc;--ink:#222638;--gray:#666e82;--line:#e6e8f1;--rail:#f7f8fc;--shadow:0 14px 45px #21336212,0 3px 9px #1726540b;font:14px/1.55 Inter,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}\nbody,html,#app{height:100dvh;overflow:hidden;margin:0;background:white}\n[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}a,.link{color:var(--blue)}button:disabled{opacity:.48;cursor:default}button:focus-visible,[tabindex]:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid #817ffa;outline-offset:2px}button{transition:background .14s,box-shadow .14s,transform .14s,color .14s}button:active:not(:disabled){transform:translateY(1px)}.ic{vertical-align:middle;flex-shrink:0}p,h1,h2,h3,h4{margin:0}h1{font-size:clamp(29px,2.52vw,40px);letter-spacing:-1.25px;line-height:1.32;font-weight:700;color:#171c30;cursor:text;overflow-wrap:anywhere}h2{font-size:18px}h3{font-size:17px;line-height:1.52}h4{font-size:14px;margin:12px 0 6px}small,.hint,time{font-size:12px;color:var(--gray);font-weight:400}.hint{line-height:1.75}\n*{scrollbar-width:thin;scrollbar-color:#d6d9e8 transparent}::selection{background:#dce5ff}input:not([type=\"checkbox\"]),textarea,select{border:1px solid #dfe2eb;border-radius:9px;padding:10px 12px;width:100%;background:white;min-width:0}textarea{resize:vertical;line-height:1.75;display:block}input[type=\"checkbox\"]{width:16px;height:16px;accent-color:var(--blue);vertical-align:middle;flex:none;margin:0 7px 0 0}label{cursor:pointer}label input:not([type=\"checkbox\"]),label select{margin-top:7px}\n.grow{flex:1}.btn,.hrow,.brand,.profile,.newrow,header,.crumb,.metadata,.dock,.section,.grtop,.asideHeader,.treeHead,.figtitle,.figtitle span,.figfoot,.figfoot span,.answerTools,.notice,.selectionbar,.mhead,.mfoot,.result,.chips,.segments{display:flex;align-items:center;gap:8px}.btn{font-size:13px;height:34px;min-width:32px;padding:0 11px;border:1px solid transparent;border-radius:8px;justify-content:center;white-space:nowrap;line-height:1.1;font-weight:500;flex-shrink:0}.btn:hover:not(:disabled),.menulist button:hover,.result:hover,.docitem:hover,.timeline button:hover,.profile:hover,.twig:hover{background:#eff0f7}.btn.square{width:32px;height:32px;color:#666e82;gap:0;padding:0}.btn.primary,.newrow{color:white;background:var(--blue);box-shadow:0 2px 3px #4f51d322,inset 0 1px #ffffff20}.btn.primary:hover:not(:disabled){background:var(--blue2)}.btn.outline{border-color:#dce0ea;box-shadow:0 1px 2px #11225106;background:white}.btn.active,.btn.link:hover:not(:disabled),.btn.active:hover:not(:disabled),.btn.square:hover{color:var(--blue2);background:var(--pale)}.btn.link{color:var(--blue2)}.btn.light,.light{color:#71788e}.btn.amber,.amber{color:#995d0a}.btn.danger{color:#bf3647}.wrap,.chips,.segments{flex-wrap:wrap}.line{border-top:1px solid var(--line);margin:19px 6px}.divider,.sep{height:16px;width:1px;background:var(--line);margin:0 6px}\n#app,main,.layout,.center,#nav,.navbody,#explore{display:flex;min-width:0;min-height:0}\nmain,.layout,.center,.navbody{flex:1}main,.center,#nav,.navbody,#explore{flex-direction:column}\n#nav{width:232px;background:var(--rail);border-right:1px solid var(--line);flex-shrink:0}\n.brand{height:72px;padding:0 15px 0 21px;gap:10px;flex:none}.brand b{font-size:21px;letter-spacing:-.85px;font-weight:750}.brand .ic{width:18px;height:18px}\n.navbody{padding:10px 15px 12px}.newrow{border-radius:10px;gap:0;padding:2px}.newrow .btn{flex:1;font-size:14px;font-weight:600;justify-content:flex-start;padding-left:13px;box-shadow:none}.newrow .btn.square{flex:none;width:37px;padding:0;justify-content:center;color:white}.newrow:after{content:\"\";order:1;width:1px;height:18px;background:#ffffff45}.newrow button:last-child{order:2}\n.search.btn{padding:0 12px;height:39px;color:#61687c;font-size:14px;justify-content:flex-start;margin:7px 0 17px}kbd{margin-left:auto;font:11px \"Segoe UI\",sans-serif;color:#767e93;border:1px solid #dfe3ed;border-radius:5px;padding:2px 5px}\n.nscroll{overflow:auto;flex:1;scrollbar-width:none}.section{color:#777e93;font-weight:600;font-size:12px;padding:6px 10px;margin-bottom:6px}.section span{margin-left:auto;font-size:11px}.docitem{display:flex;align-items:center;min-height:41px;border-radius:9px;margin:3px 0}.docitem button:first-child{min-width:0;display:flex;align-items:center;gap:10px;flex:1;height:40px;padding:0 6px 0 11px}.docitem button span:last-child,.crumbtitle,.twig span,.result span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.docitem .btn{width:25px;min-width:25px;opacity:0;margin-right:4px}.docitem:hover .btn,.docitem:focus-within .btn,.docitem.selected .btn{opacity:1}.docitem.selected{color:#4949c6;background:#e8eafe;font-weight:600}\n.file{color:#7c879c}.file.attention{color:#5757dc}.file.formula{color:#ca8522}.file.layers{color:#188f99}.file.prob{color:#9564d2}.historytitle{width:100%;color:#5f657b}.historytitle .ic:last-child{margin-left:auto}\n.timeline button{position:relative;display:flex;gap:13px;padding:8px 7px 9px 15px;border-radius:7px;width:100%;font-size:12px;color:#555c72;line-height:1.6}.timeline i{width:7px;height:7px;background:#fcfcff;border:1.5px solid #afb5c9;border-radius:50%;margin-top:6px;z-index:1;flex:none}.timeline button:not(:last-child):before{content:'';position:absolute;left:18px;top:16px;height:100%;border-left:1px solid #dbe0eb}.timeline button:first-child i{background:var(--blue);border-color:var(--blue);box-shadow:0 0 0 3px #e5e5ff}.timeline em{font-style:normal;font-weight:650;margin-right:4px}.timeline small{color:var(--blue);margin-left:6px;font-size:10px}.timeline time,.profile small,.result small{display:block;font-size:11px;color:#7a8399;margin-top:3px}\n.navbottom{padding-top:9px;flex:none}.navbottom .btn{justify-content:flex-start;font-size:13px;color:#596175;width:100%;gap:11px}.profile{margin-top:12px;border-top:1px solid var(--line);width:100%;padding:15px 6px 4px;gap:10px;font-weight:600;font-size:13px}.profile>.ic{margin-left:auto;color:var(--gray)}.avatar,.spark{display:flex;align-items:center;justify-content:center;border-radius:50%;width:34px;height:34px;background:linear-gradient(140deg,#d8e3fd,#dacdfd);color:#4546a6}\nheader{padding:0 24px;gap:7px;font-size:13px;height:62px;flex:none;border-bottom:1px solid var(--line);color:#42495c}.crumb{color:#747b90;white-space:nowrap;gap:10px}.crumbtitle{max-width:27%;font-weight:500}.btn.status{font-size:12px;color:#68748b;font-weight:400;padding:4px}.status svg{color:#37988c}.status .sep{margin:0 1px;height:12px}.onlysmall{display:none}\n#sheet{flex:1;overflow:auto;scroll-behavior:smooth;scroll-padding:30px 0}\narticle{max-width:880px;padding:clamp(42px,6vh,72px) clamp(32px,4.4vw,78px) 100px;margin:auto}\n.dochead{padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:26px}.metadata{color:#7d8497;font-size:12px;margin:11px 0 -5px}.metadata i{background:#b2b8ca;width:3px;height:3px;border-radius:50%;margin:0 3px}.btn.starred{color:#e6a22e}.starred svg{fill:#ffca52}\n.block{position:relative;margin:15px 0;line-height:1.95}.edit{font-size:17px;outline:none!important;overflow-wrap:anywhere;min-height:32px;white-space:pre-wrap;letter-spacing:.15px;color:#33394f;caret-color:var(--blue)}.edit:empty:before{content:attr(data-place);color:#9ca3b4;pointer-events:none}.edit.lead{font-size:14px;font-weight:550;color:#666e88;letter-spacing:.15px}.edit.lead:before{content:'';width:3px;height:14px;border-radius:3px;background:#7b78ee;display:inline-block;vertical-align:-2px;margin-right:9px}\n.handle{position:absolute;left:-33px;top:0;opacity:0}.block:hover .handle,.handle:focus-visible,.block:focus-within .handle{opacity:.75}\nmark{background:#dfe8ff;padding:3px 1px;color:#303b91;border-radius:3px;border-bottom:2px solid #888bfa}\nmark.target{border-radius:0;background:#f4f3ff;border:0;border-inline:3px double var(--blue)}\n.selectionbar{display:inline-flex;gap:3px;margin-top:9px;background:white;border:1px solid #dfe2f1;border-radius:11px;box-shadow:0 5px 16px #2029580c,0 2px 5px #2029580b;padding:3px;line-height:1}.selectionbar .btn{height:30px;padding:0 10px;font-size:12px}.selectionbar .btn:first-child{color:var(--blue);background:#f1f1ff}.selectionbar .btn.square{border-left:1px solid var(--line);border-radius:0 6px 6px 0}\n.endline .btn{color:#9499ab;opacity:0}.endline:hover .btn,.endline .btn:focus-visible{opacity:1}\n.figure{background:radial-gradient(#8f98cf28 .85px,transparent 1px) 1px 1px/14px 14px,linear-gradient(123deg,#f7f9ff,#f2f2ff 58%,#f1f8fd);border:1px solid #e0e4f6;border-radius:16px;padding:11px 18px 13px;margin:23px 0 22px;line-height:1.5}\n.figtitle{justify-content:space-between;color:#565e87;font-weight:600;font-size:13px}.figtitle span .ic{color:var(--blue)}.art{display:block;width:100%;padding:0}.art svg{display:block;width:100%;max-height:248px;margin:0 auto;overflow:visible}.art svg g{transform-box:fill-box;transform-origin:center;transition:transform .35s}.art:hover svg>g{transform:translateY(-3px)}\n.figfoot{border-top:1px solid #dbe1f6;padding-top:11px;font-size:12px;color:#5e6689;gap:12px}.figfoot i{font-family:Georgia,serif;font-size:16px}.seg{border-radius:7px;display:flex;background:#e6e9f9;padding:2px}.seg .btn{font-size:12px;height:25px;padding:0 9px;border-radius:5px}.chosen{background:#fff;box-shadow:0 1px 4px #30346a25;color:#4949cd}\n.weights{margin-left:auto;display:flex;gap:3px;width:28%}.weights i{height:6px;border-radius:2px}.figfoot b{font-size:12px;font-variant-numeric:tabular-nums;color:#464aa0}\n.dock{border-top:1px solid var(--line);padding:9px 17px;height:55px;flex:none;gap:4px}.dock b{font-size:11px;background:#f0f1f7;color:#636991;border-radius:6px;padding:4px 6px}\n#explore{width:var(--rw);flex:none;border-left:1px solid var(--line);background:linear-gradient(180deg,#fafaff,#fff 72%)}.resize{position:relative;width:0;z-index:2}.resize:before{content:\"\";position:absolute;left:-3px;width:7px;top:0;height:100%;cursor:col-resize}.resize:hover:before{background:#6566ed30}\n.asideHeader{height:60px;padding:0 16px 0 23px;gap:5px;flex:none}.asideHeader b{margin-left:5px;font-size:16px}.asideHeader>.ic,.patch b .ic{color:var(--blue)}\n#queryScroll{flex:1;overflow:auto;padding:0 22px}.treeHead{font-size:12px;color:#697089;margin:3px 0 6px}.treeHead span{font-size:11px}.treeHead .btn{padding:0 2px;font-size:12px}.tree{padding:0 0 20px;border-bottom:1px solid var(--line)}.twig{position:relative;display:flex;width:calc(100% - var(--level)*22px);margin:3px 0 3px calc(var(--level)*22px);border-radius:9px;align-items:center;gap:9px;padding:9px 10px;font-size:13px;min-height:38px;color:#49526a}.twig.root{font-weight:600;background:#f0f2f9}.twig.root .ic{color:#626cc2}.twig.child:before{content:'';position:absolute;left:-5px;top:-22px;width:12px;height:40px;border:1.5px solid #cdd2e7;border-width:0 0 1.5px 1.5px;border-bottom-left-radius:8px}.twig.root+.twig:before{top:-4px;height:22px}.twig.child i{width:8px;height:8px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 3px #fff;flex:none}.twig.current{color:#4947d2;background:#ededff;font-weight:600}.twig.current .ic:last-child{margin-left:auto}.twig em{color:#098675;font-style:normal;font-size:11px}\n.resp{padding:21px 0 12px}.resp .hrow{gap:6px}.resp b{font-size:13px}.spark{height:26px;width:26px;background:#eeedff;color:var(--blue)}.resp h3{margin:16px 0 8px;font-size:17px}.resp .ic{width:16px}.answer{font-size:14px;line-height:1.93;color:#454c65;user-select:text;overflow-wrap:anywhere}.answer p{margin-top:8px}\n.equation{width:100%;text-align:center;display:flex;align-items:center;justify-content:center;font:italic 18px Georgia,serif;color:#373e69;background:#f5f7fc;padding:13px 8px;margin:16px 0;border-radius:10px;gap:4px}.fraction{display:flex;flex-direction:column;font-size:16px;line-height:1.2}.fraction i:first-child{border-bottom:1px solid #565d78;padding:0 5px}.br{font:42px/1 Georgia;font-weight:200}.equation sub,.equation sup{font-size:11px}.answerTools{margin-top:16px;gap:10px}.answerTools .btn{flex:1;height:37px}\n.compose{padding:10px 18px 17px}.composer{background:white;border-radius:15px;border:1px solid #d8dded;box-shadow:0 2px 9px #21285608;padding:8px 10px}.composer:focus-within{border-color:#8c8ae9;box-shadow:0 0 0 3px var(--pale)}.composer .btn.light{height:26px;background:#f2f3fa;font-size:12px;color:#636b86;max-width:87%;overflow:hidden;padding:0 6px}.composer textarea{border:none;outline:0;padding:6px;resize:none;min-height:44px}.composer .hrow{gap:2px}.composer .hrow:first-child .square{height:25px}.composer .primary{border-radius:10px}\n\n#fly{position:fixed;z-index:9}.float{background:white;border-radius:14px;padding:12px;border:1px solid var(--line);box-shadow:var(--shadow);width:max-content;max-width:min(378px,calc(100vw - 24px));max-height:70dvh;overflow:auto}.float>*+*{margin-top:10px}.float .hrow{gap:2px}.float .btn{font-size:13px}\ndialog{padding:0;color:inherit;border:1px solid var(--line);border-radius:18px;width:min(475px,94vw);max-height:90dvh;overflow:hidden;box-shadow:0 16px 80px #1a204023}dialog.big{width:min(680px,94vw)}dialog[open]{display:flex;flex-direction:column;animation:in .18s}dialog::backdrop{background:#11183347;backdrop-filter:blur(2px)}\n.mhead,.mfoot{padding:14px 20px;flex:none}.mhead{justify-content:space-between;border-bottom:1px solid var(--line)}.mhead h2{overflow-wrap:anywhere}.mfoot{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}\n.mbody{min-height:0;padding:20px;overflow:auto;line-height:1.75;overflow-wrap:anywhere}.mbody>*+*{margin-top:10px}.mbody .figure{margin:0}.mbody label{display:block}.mbody label.checkline{display:flex;align-items:baseline;gap:5px;white-space:pre-wrap}.mbody .hint{font-size:13px}.mbody .box .btn{display:inline-flex;white-space:normal;text-align:left;height:auto;min-height:34px}.result,.menulist .btn{width:100%;padding:10px;border-radius:9px;text-align:left;justify-content:flex-start;min-height:42px;height:auto;white-space:normal}.result small{overflow:hidden;text-overflow:ellipsis}.menulist .btn{gap:12px;font-size:14px}\n.box,.send,.notice,.warn{padding:12px 14px;background:#f4f6fb;border-radius:10px;overflow-wrap:anywhere;line-height:1.7}.send{border:1px dashed #868bd0;background:#f7f8ff}.pre,.insert,.remove,.send,.answer{white-space:pre-wrap}.warn{background:#fff4df;color:#925112}.box.delta{background:#e7f6f1}.box p{margin:7px 0}.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}.compare .box{margin-bottom:10px}.notice{flex-wrap:wrap;gap:5px;font-size:13px;padding:8px}\n#snack:not(:empty){background:#252b48;color:white;border-radius:12px;position:fixed;bottom:26px;left:50%;transform:translateX(-50%);box-shadow:var(--shadow);z-index:15;font-size:13px;display:flex;gap:10px;align-items:center;width:max-content;max-width:90vw;padding:12px 17px;pointer-events:none}#snack .btn{color:#d6d9ff;background:#ffffff15;pointer-events:auto}.login{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}\n#tray{animation:in .16s;flex:none;border-top:1px solid var(--line);box-shadow:0 -5px 24px #383d6308;padding:12px 20px;max-height:46%;display:flex;flex-direction:column;gap:7px;font-size:13px}.tlist{overflow:auto;min-height:0}.material{display:flex;align-items:center;padding:8px 5px;border-bottom:1px solid var(--line);cursor:grab;overflow-wrap:anywhere}.material div{flex:1;min-width:0}.material p{margin-top:3px}.material.on{background:#f6f7ff}.material .square{min-width:26px;width:27px}.material .link{font-size:12px;overflow-wrap:anywhere}\n.patch{margin:16px 0;padding:16px;border:1px solid #d9d9fc;border-radius:14px;box-shadow:0 8px 24px #2e3a700b;line-height:1.6;background:white;animation:in .18s;overflow-wrap:anywhere}.patch>*+*{margin-top:8px}.patch strong{font-size:12px;display:block;margin-bottom:5px}.remove,.insert{border-radius:8px;padding:12px 14px;font-size:15px}.remove{background:#fff0ef;color:#ae404c}.insert{color:#096650;background:#e8f8f2}.insert textarea{background:transparent;border:0;padding:1px;outline-offset:3px}.btn.source{color:var(--blue);display:inline-flex;font-size:12px;height:26px;padding:0 6px;background:var(--soft)}\n.graph{max-height:min(42vh,calc(100% - 282px));min-height:100px;background:radial-gradient(#b0b4d24d .9px,transparent 1px) 0 0/15px 15px,#f7f8fc;display:flex;flex-direction:column;flex:none;position:relative;border-bottom:1px solid #d9def0}.grtop{padding:6px 16px;color:#535d84;font-size:13px;font-weight:600;gap:4px}#gscroll{overflow:auto;flex:1}.gnodes{transform-origin:0 0;position:relative}.gitem{position:absolute;display:flex;align-items:center;gap:7px;border:1px solid #d1d6e8;border-radius:9px;background:white;padding:0 10px;height:42px;width:196px;overflow:hidden;white-space:nowrap;font-size:13px}.gitem.chosen{color:var(--blue);border-color:#7874ec}.gitem small{color:#098675}#gdrag{height:8px;cursor:row-resize;position:absolute;bottom:0;left:45%;width:10%;border-bottom:3px solid #bbbfd6}\n@keyframes in{from{opacity:.35;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes pulse{0%{background:#eceeff}to{background:transparent}}.flash{animation:pulse .8s}\n@media(max-height:820px){.brand{height:62px}article{padding-top:34px}.timeline button{padding-top:6px;padding-bottom:6px}.figure{margin:15px 0}.art svg{max-height:195px}.resp{padding-top:13px}.resp h3{margin-top:9px}.tree{padding-bottom:11px}.answer{line-height:1.75}.equation{margin:11px 0}.compose{padding:8px 16px 13px}}\n@container(max-width:1300px){#nav{width:214px}#explore{width:min(var(--rw),32vw)}article{padding-inline:38px}.navbody{padding-inline:11px}header{padding-inline:17px}.docitem button:first-child{font-size:13px}}\n@container(max-width:1160px){header .crumb span,.status.btn .sep{display:none}header{gap:4px;padding-inline:11px}#explore{width:320px}article{padding-inline:28px}}\n@container(max-width:1080px){#nav{position:absolute;inset:0 auto 0 0;width:235px;z-index:12}.veil{position:fixed;inset:0;z-index:11;background:#1b28452b}.brand{height:60px}.onlysmall{display:flex}#explore{width:338px}header .crumb{display:none}.docitem .btn,.handle{opacity:.75}article{padding-inline:32px}.handle{left:-31px}}\n@container(max-width:800px){header{height:51px;gap:1px;padding-inline:6px}header .btn{padding-inline:6px;gap:2px}header .btn span:not(.sep),header .status .ic{display:none}.crumbtitle{font-size:12px;max-width:35%}.divider{margin:0 3px}.btn.status{font-size:11px;gap:2px}.resize{display:none}\n#explore{position:absolute;inset:74px 0 0;width:auto;z-index:4;box-shadow:0 -8px 30px #31386d15;border:1px solid var(--line);border-radius:18px 18px 0 0;animation:in .18s}.asideHeader{height:48px;padding:0 12px 0 18px}.narrowtag{background:var(--pale);color:#5251b9;font-size:12px;padding:6px 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#queryScroll{padding-inline:18px}.compose{padding:8px 12px 12px}.composer{padding:5px 8px}.composer textarea{height:43px;min-height:32px}.resp{padding-bottom:22px}.answerTools{flex-wrap:wrap}.dock{padding:6px 9px;gap:2px;height:52px}.dock .btn{padding:0 6px;gap:4px}.dock .link{font-size:12px}.trayOn #tray{max-height:55%;padding:9px 10px}.hrow{gap:4px}.hrow .btn{padding-inline:6px}\narticle{padding:30px 26px 60px}.dochead{padding-bottom:14px;margin-bottom:20px}.block{margin:10px 0}.edit{font-size:16px;line-height:1.8}.figure{padding:6px 10px 9px;margin:14px -6px}.figfoot{gap:7px}.figtitle{font-size:12px}.figure .ic{width:15px}.art svg{width:100%;max-height:none}.handle{left:-28px;width:25px!important;min-width:25px;opacity:.5}.patch{margin-inline:-13px;padding:10px}.insert,.remove{font-size:14px;padding:9px 12px}.mhead,.mfoot,.mbody{padding:12px 14px}.mbody .btn,.mfoot .btn{padding-inline:8px}.grtop .hint{display:none}.compare{grid-template-columns:1fr}.float{padding:9px}.float .btn{padding:0 6px}.graph{max-height:35%}.btn.square{min-width:30px}.endline .btn{opacity:.8}.notice{font-size:12px}.notice .btn{padding:3px}}\n@container(max-width:440px){.btn.artToggle,header .divider,.btn.status,.dock .link{display:none}.crumbtitle{max-width:38%;margin-left:6px}article{padding-right:18px}h1{font-size:26px}.figfoot{font-size:11px}.weights{width:24%}.dock .btn{gap:4px}.graph{min-height:108px}.figfoot b{font-size:11px}.btn{font-size:12px}.mfoot{gap:5px}.material{flex-wrap:wrap}.material div{min-width:48%}.segments{gap:2px}.mfoot .btn{padding-inline:6px}.patch .btn{padding-inline:5px}.btn.square{padding:0}}\n@container(max-width:355px){header .onlysmall{display:none}.grtop{padding-inline:7px}.figfoot .weights{display:none}.mbody .hrow,.patch .hrow,#tray .hrow{flex-wrap:wrap}.mbody .hrow .btn{flex-shrink:1}.float .hrow{flex-wrap:wrap}.dock .btn{padding-inline:3px}}\n@media(max-height:510px){#explore{top:0}.asideHeader{height:40px}.narrowtag{display:none}.composer textarea{height:33px}.graph{min-height:78px}#tray{overflow:auto}.tlist{min-height:45px}.mhead,.mfoot{padding:6px 10px}.dock{height:41px}article{padding-top:18px}}\n@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}\n\n\n:host{--ink:#10141c;--gray:#69717c;--blue:#3269d7;--blue2:#2153b8;--pale:#edf4ff;--line:#e7e9ec;--soft:#f5f7fa;--paper:#fff;--muted:#f5f6f8;--rule:1px solid var(--line);--shadow:0 12px 36px #14223614,0 2px 7px #121f370c;color:var(--ink)}\nbody,html,#app{background:var(--paper)}#app{position:relative;overflow:hidden}\n*{scrollbar-color:#a7adb64d transparent}\n.btn{border-radius:10px;transition:background .16s,color .16s,box-shadow .16s}.btn.primary,.newrow{background:var(--blue);box-shadow:none}\n#nav{position:absolute;inset:0 auto 0 0;z-index:12;width:min(310px,92%);animation:drawer .24s;box-shadow:10px 0 50px #0608180f;background:var(--paper)}\n.veil{position:absolute;inset:0;z-index:11;background:#10162530;backdrop-filter:blur(3px)}\n@keyframes drawer{from{opacity:.15;translate:-14px 0}}\n.layout{height:100%;position:relative}.center{overflow:hidden;position:relative}\n.asideOn .center{width:clamp(390px,var(--rw),calc(100% - 390px));flex:none}\n#resize{width:1px;background:var(--line);position:relative}\n#resize:after{content:'';position:absolute;inset:0 -4px;cursor:col-resize;z-index:3}\n#resize:hover{background:#8eaee2}\n.chatOnly #resize,.chatOnly .center{display:none}\n#explore{flex:1;min-width:0;border:0;color:var(--ink);background:var(--paper)}\n.chatbar,.paperbar,.identity,.branchLine,.replyActions,.returnbar,.hostName,.userline{display:flex;align-items:center;gap:8px}\n.chatbar,.paperbar{height:53px;padding:0 23px;flex:none;gap:4px}\n.chatbar .light,.paperbar .status{color:var(--gray);font-size:12px;gap:6px}\n.chatbar .light{min-width:auto;padding:0 5px}.hostName{font-weight:645;letter-spacing:-.7px;font-size:18px}\n.hostName b{font:600 9px/1.4 Consolas,monospace;letter-spacing:.55px;background:var(--ink);color:var(--paper);padding:1px 4px;border-radius:3px}\n.identity{font-size:16px;font-weight:670;letter-spacing:-.4px}.identity svg:first-child{color:var(--blue);width:24px}\n.identity .ic{color:var(--gray)}.identity:hover{color:var(--blue)}\n#sync{display:flex}.btn.status .sep{display:block;margin-inline:0}\n#queryScroll{padding:0 6.5%;overflow-y:auto;overscroll-behavior:contain}\n.stream,.compose{max-width:730px;margin:0 auto;width:100%}.stream{padding:clamp(12px,2.6vh,38px) 0 15px}\n.branchLine .btn,.replyActions .btn,.composer .btn.light{font-weight:400;font-size:13px;color:var(--gray);padding:0 7px;height:32px;min-width:28px}\n.branchLine{margin:0 -5px 12px}.branchLine .back{color:var(--ink);font-size:14px;font-weight:550}.branchLine .ic{color:var(--blue)}\n.turn{padding:10px 0 8px}.turn+.turn{margin-top:clamp(8px,2.2vh,28px)}\n.userline{justify-content:flex-end}\n.question{font-size:16px;background:#edf4ff;padding:12px 19px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88%;border-radius:19px 19px 5px 19px}\n.question:hover{background:#dfecff}\n.answer{font-size:16px;line-height:1.9;color:var(--ink);margin:19px 0 7px;white-space:pre-wrap;letter-spacing:.05px;text-wrap:pretty}.answer p{margin-top:7px}\n.turn:nth-of-type(2n){--tint:#dff4ed;--edge:#00775f}\n.turn:nth-of-type(2n+1){--tint:#e5edff;--edge:#215dbc}\n.excerpt{border-bottom:1px dashed #b0b7c3;padding:3px 0;transition:background .2s;box-decoration-break:clone}\n.turn:has(.pick:hover) .excerpt,.picked .excerpt{background:var(--tint);border-color:var(--edge)}\n.replyActions{gap:1px;margin-left:-6px}.replyActions .btn.pick,.replyActions .pickedTag{color:var(--edge);font-weight:550}\n.replyActions .btn.pick{cursor:grab}.replyActions .btn.pick:hover,.replyActions .pickedTag{background:var(--tint)}\n.replyActions .ic{width:15px}.children{display:flex;flex-wrap:wrap}\n.compose{padding:14px 0 27px;width:89%;background:var(--paper)}\n.composer{padding:10px 13px;border-radius:23px;border-color:#dfe2e7;box-shadow:0 6px 20px #141a2710;background:var(--paper)}\n.composer:focus-within{border-color:#b3c6e8;box-shadow:0 5px 25px #5474b51a}\n.composer .hrow>.btn.light{background:none;color:var(--gray);width:auto;height:30px;padding:0 7px}\n.composer .hrow:first-child .btn.light{background:var(--muted);color:#454e60;font-size:12px;border-radius:8px}\n.composer textarea{font-size:15px;background:none;min-height:40px;height:52px;outline:0;border:none}.composer .primary{border-radius:50%}\n.composer textarea::placeholder{color:#858991}\n#sheet{scrollbar-gutter:stable;scroll-padding:25px 0}\narticle{max-width:810px;padding:clamp(36px,7.8vh,105px) clamp(32px,4.15vw,82px) 80px}\nh1{font-size:clamp(28px,2.5vw,42px);letter-spacing:-1.3px;color:var(--ink);line-height:1.32;cursor:text;font-weight:680}\n.dochead{padding:0;border:none;margin-bottom:28px}\n.block{line-height:1.92;margin:15px 0}\n.edit{font-size:17px;color:var(--ink);letter-spacing:.12px}\n.edit.lead{font-size:14px;font-weight:500;color:var(--gray)}\n.edit.lead:before{content:'';border-radius:0;background:linear-gradient(var(--blue) 0 12%,transparent 12% 44%,var(--blue) 44% 56%,transparent 56% 88%,var(--blue) 88%);width:14px;height:11px;vertical-align:0}\nmark{color:inherit;background:#e6efff;border:0;border-radius:4px;padding:3px 1px;box-shadow:0 1px 0 #a5c4ff}\nmark.target{box-shadow:none;color:#254791}.aim .edit{outline:1px dashed #b2c8f3!important}.aim .edit.dropTo{background:var(--pale);outline:2px solid var(--blue)!important}\n.figure{margin:clamp(25px,4.4vh,52px) 0 30px;background:none;border:0;border-block:var(--rule);padding:14px 0 17px;border-radius:0}\n.figtitle{color:var(--ink);font-size:14px;font-weight:560}.figtitle .ic{color:var(--gray)}.figtitle small{font:11px Consolas;letter-spacing:1.5px}\n.art{padding:12px 0 17px}.art svg{max-height:230px}.art:hover svg>g{transform:none}.art .strand{transition:opacity .22s}.art:has(.strand:hover) .strand:not(:hover){opacity:.15}\n.figfoot{border:none;padding:0;color:var(--gray);font-size:13px}.seg{border-radius:9px;background:var(--muted);padding:3px;gap:2px}.seg .btn{padding:0 10px;border-radius:6px;height:27px}\n.seg .chosen{color:var(--blue);font-weight:600;background:var(--paper)}\n.math{font:13px/2.1 Consolas,\"Microsoft YaHei\",monospace;width:100%;text-align:right}.math th,.math td{padding:0 6px;border-bottom:var(--rule)}.math td:last-child{color:var(--blue);font-weight:600}\n.returnbar{padding:10px 16px;flex-wrap:wrap}\n.scopeRow{font-size:13px;overflow-wrap:anywhere;line-height:1.9}.send{border:1.6px dashed #8c93b3;overflow-wrap:anywhere;white-space:pre-wrap}\n#tray,.patch{margin:17px 0 31px;padding:4px 0 4px 16px;border:0;border-left:2px solid #9fbcf9;border-radius:0;box-shadow:none;max-height:none;line-height:1.55;background:none}\n#tray .tlist{max-height:38vh;overflow:auto;overscroll-behavior:contain}\n.material{padding:11px 3px;align-items:flex-start;border:0;border-radius:8px;margin:3px 0}.material input{margin-top:3px}\n.material.on{background:var(--pale)}.material .link{font-weight:560}.material p{font-size:14px;line-height:1.7}\n.material .square{opacity:.4;height:28px}.material:is(:hover,:focus-within) .square{opacity:1}\n.trayFoot{flex-wrap:wrap}.trayFoot .btn{padding-inline:7px}.trayFoot .btn.primary{padding-inline:13px}\n.patch .hrow{flex-wrap:wrap}.patch strong{letter-spacing:.1px}.remove,.insert{line-height:1.7}.patch textarea{color:inherit}\n#dialogNotice:not(:empty){padding:10px 16px;background:#fff3e3;color:#924300;font-size:13px;display:flex;gap:8px;align-items:center}\n.flying{position:fixed;padding:6px 14px;pointer-events:none;background:#356cd7;color:white;border-radius:10px;z-index:20;box-shadow:0 4px 14px #10182b24}\n#snack:not(:empty){background:#16191f;padding:9px 13px;font-size:13px}\n.patch,.float{animation:in .22s ease-out}\n@keyframes pulse{from{background:#deeaff}to{background:transparent}}\n@media(max-height:800px){\n .stream{padding:10px 0}.compose{padding:10px 0 17px}.turn+.turn{margin-top:8px}\n article{padding-top:35px}.figure{margin:22px 0}.art svg{max-height:180px}\n .answer{margin-top:15px;line-height:1.8}\n}\n@container(max-width:1160px){\n article{padding-inline:35px}.answer,.question,.edit{font-size:15px}.material{flex-wrap:wrap}.material div{min-width:55%}\n .compose{width:92%}#queryScroll{padding-inline:5%}.factor{display:none}.paperbar,.chatbar{padding-inline:13px}\n}\n@container(max-width:850px){\n .asideOn .center,#resize{display:none}#explore{position:static;inset:auto;box-shadow:none;width:100%;border-radius:0;animation:none}#queryScroll{padding-inline:6%}\n .chatbar,.paperbar{height:50px;gap:2px}.asideOn .chatbar{border-bottom:var(--rule)}\n .composer textarea{height:44px}.returnbar{padding:8px 13px}\n .material .square{opacity:.8}.answer{font-size:16px}.question{font-size:15px}.edit{font-size:17px}\n .composer .btn.light{font-size:12px}\n .compose{padding-bottom:max(14px,env(safe-area-inset-bottom))}#snack:not(:empty){bottom:auto;top:12px}\n}\n@container(max-width:530px){\n article{padding:32px 23px 76px 28px}\n .figure{margin-inline:0}.handle{left:-28px;min-width:28px!important;opacity:.45}\n .hostName{font-size:16px;gap:5px}.hostName b{font-size:8px}\n .chatbar .btn{padding-inline:6px;gap:4px}.chatbar .btn.link{font-size:13px}\n .branchLine .btn{font-size:12px}.math th,.math td{font-size:11px;padding:1px}\n .material div{min-width:54%}.seg .btn{padding-inline:7px}.figfoot{font-size:12px}\n .branchLine{margin-bottom:6px}.composer .hrow:first-child .btn.light{max-width:84%}.replyActions .btn{height:39px}\n .edit{font-size:16px}.dochead{margin-bottom:21px}.trayOn #tray{padding-left:8px}.trayFoot{gap:2px}\n .trayFoot .btn{font-size:12px}.patch .hrow,.mbody .hrow,#tray .hrow{flex-wrap:wrap}\n}\n@container(max-width:360px){.hostName b{display:none}.chatbar{padding:0 5px}.seg .btn{padding-inline:4px}.composer .hrow .btn{gap:4px}.branchLine .btn{padding:0 3px}}\n@media(max-height:530px){.composer textarea{height:35px}.composer{padding:4px 8px}.compose{padding:5px 0}.stream{padding:0 0 6px}.chatbar,.paperbar{height:41px}.graph{min-height:86px}}\n@media(prefers-reduced-motion:reduce){.particle{display:none}}\n#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:hidden}\n#links g{animation:linkIn .36s ease-out}\n@keyframes linkIn{from{opacity:0;transform:translateX(-5px)}}\n.stamp{display:flex;align-items:center;gap:7px;padding:0 10px 0 4px}\n.stamp input{margin:0}.stamp span{color:#2364c1;font:600 13px/1.6 Consolas,monospace}\n.material:nth-child(even) .stamp span{color:#00775f}\n.material{flex-wrap:nowrap;gap:0}.material div{min-width:0}.material .link{white-space:normal}\n.material p{font-size:15px}.material .square{opacity:.85}\n#tray{animation:none}.trayFoot .hint{margin:6px 0}\n.flying{font-size:13px;padding:5px 10px;max-width:300px}\n@container(max-width:490px){.stamp{gap:4px;padding-inline:0 6px}.stamp span{font-size:11px}.material p{font-size:14px}}\n.btn.backChat{margin-left:8px;color:var(--gray);background:none}\n.material [data-use]{cursor:pointer}.material [data-use]:hover{color:var(--blue)}\n.btn.source{margin-top:7px;height:31px;padding-inline:8px}\n@container(max-width:530px){.trayFoot .btn{padding:0 5px;min-width:26px}.trayFoot .btn.primary{padding-inline:8px}.btn.source{margin-left:0}}\n:host{container-type:inline-size;position:relative;isolation:isolate;display:block;height:100%;font-family:inherit}\n#app,.login{height:100%;width:100%}\n.asideOn .center,#resize{display:none}\n#explore{position:static;border-radius:0;box-shadow:none;border:none;width:100%}\n.paperbar{height:46px;padding:0 14px}\n.identity{font-size:0;gap:4px}\n.identity:before{content:\"笔记库\";font-size:14px;font-weight:500}\n.identity>svg:first-child{display:none}\narticle{padding:22px clamp(29px,7cqw,76px) 60px}\nh1{font-size:clamp(24px,5cqw,34px)}\n.edit{font-size:16px}\n#fly,#nav,#snack:not(:empty){position:absolute}\n#fly .float{max-width:min(378px,96cqw)}\n#dialog{font:14px/1.6 \"Segoe UI\",\"Microsoft YaHei\",sans-serif}\n#snack:not(:empty){bottom:auto;top:49px;max-width:95%}\n#tray .tlist{max-height:32vh}\n#app.slim .factor{display:none}\n#app.tiny .seg .btn{min-width:24px;padding-inline:5px}\n#app .paperbar .btn,#app .returnbar .btn,#app .edit.lead{color:var(--gray)}\n#app .profile,#app .section,#app .search,#app .navbottom .btn{color:var(--gray)}\n#app .btn:not(.primary):hover,#app .question,.docitem:hover,#app mark,.docitem.selected{background:#e6efff;color:#1e4899}\n#app .figfoot{color:var(--gray)}\n/* Keep the dialog and selected excerpts legible in the host's color scheme. */\n#app,#dialog,#fly{\n  --rule:1px solid var(--line);\n  --ink:var(--dsw-alias-label-primary,#10141c);\n  --gray:var(--dsw-alias-label-secondary,#61666b);\n  --line:var(--dsw-alias-border-l2,#0000001a);\n  --paper:var(--dsw-alias-bg-base,#fff);\n  --muted:var(--dsw-alias-bg-layer-2,#f5f6f8);\n  --blue:light-dark(#215dbc,#91baff);\n  --soft:light-dark(#f5f7fa,#253043);\n  color:var(--ink)\n}\n#dialog,#fly .float{background:var(--paper)}\n#dialog :is(input:not([type=checkbox]),textarea,select,.btn.outline,.box,.send,.notice),\n#app .patch .box{background:var(--muted);color:var(--ink);border-color:var(--line)}\n.btn.primary,.newrow{background:#2961c8;color:white}\n#app .turn:nth-of-type(odd){--edge:var(--blue);--tint:light-dark(#e5edff,#203653)}\n#app .turn:nth-of-type(even){--edge:light-dark(#00775f,#5bd3b5);--tint:light-dark(#dff4ed,#143932)}\n#app .material.on{background:var(--soft);color:var(--ink)}\n#app .stamp span{color:var(--blue)}\n#app .material:nth-child(even) .stamp span{color:light-dark(#00775f,#5bd3b5)}\n#app .btn.light,#app .material .square{color:var(--gray)}\n#app .remove{background:light-dark(#fff0ef,#422729);color:light-dark(#ae404c,#ffa79d)}\n#app .insert{background:light-dark(#e8f8f2,#16362f);color:light-dark(#096650,#9ce9d4)}\n#app .endline .btn,.handle{opacity:0}\n#app .endline:hover .btn,#app .endline .btn:focus-visible,.handle:focus-visible,.block:hover .handle{opacity:1}\n@media(pointer:coarse){.handle,#app .endline .btn{opacity:.7}}\n.gb-return{position:absolute;z-index:16;top:7px;right:10px;display:flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:550;white-space:nowrap;color:var(--dsw-alias-label-primary,#151b23);background:var(--dsw-alias-bg-layer-2,#f5f6f8);border:1px solid var(--dsw-alias-border-l2,#0002);cursor:pointer}\n.gb-return:is(:hover,:focus-visible){background:#e6efff;color:#18489b;border-color:#92b3ef}\n.gb-return:active{transform:translateY(1px)}\n#app .paperbar,#app .chatbar{height:46px;padding-right:117px}\n@container(max-width:435px){\n  #app .brand{padding-inline:12px 110px;gap:6px}\n  #app .brand b{font-size:17px}\n  #app .brand>svg{display:none}\n  #app #sync{font-size:11px;gap:3px;padding:0 3px}\n  #app #sync .ic,#app #sync .sep{display:none}\n}\n@container(max-width:337px){\n  #app #sync{font-size:0}\n  #app #sync .ic{display:block}\n  #app .chatbar .btn{padding-inline:3px;font-size:12px}\n}\n\n/* One continuous page. The margin follows the text it contributes to. */\n:host{--sky:light-dark(#205db6,#92baff);--sea:light-dark(#007567,#66d6bb);--tint:light-dark(#eef5ff,#202f47)}\n#app,.gb-return,#dialog{font-family:\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif}\n#app,#dialog{font-size:14px;line-height:1.55}\n#app .layout{display:flex;flex:1;min-width:0}\n#app .center{flex:1;min-width:0;display:flex;flex-direction:column}\n#app .asideOn .center{display:none}\n#app .gb-bar{gap:12px;padding-left:16px;padding-right:122px;min-height:46px}\n#app .gb-bar .btn{height:32px;gap:7px;font-size:13px;font-weight:500}\n#app .gb-bar>.btn:first-child{color:var(--ink)}\n#app .gb-bar .gb-mode{color:var(--ink);background:var(--muted);border:var(--rule)}\n#app .gb-solo,:host([data-mode=\"pair\"]) #app .gb-pair{display:none}\n:host([data-mode=\"pair\"]) #app .gb-solo{display:inline}\n#sheet{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}\n.gb-heading h1,.gb-route h1{font-weight:640;font-size:clamp(24px,3.4cqw,36px);letter-spacing:-.7px;line-height:1.42;margin:12px 0 0;color:var(--ink)}\n.gb-caption,.gb-foot,.gb-kicker,.gb-actions,.gb-caption b,.gb-choice,.gb-byline{display:flex;align-items:center;gap:9px}\n.gb-caption,.gb-foot,.gb-actions,.gb-byline{flex-wrap:wrap}\n.gb-kicker,.gb-caption,.gb-hint{color:var(--gray);font-size:13px}\n.gb-caption b{color:var(--ink);font-weight:580;font-size:15px}\n.gb-kicker{gap:6px;font-weight:500}\n.gb-kicker .ic,.gb-caption b .ic{color:var(--blue)}\n.gb-par{position:relative;margin:0 0 24px}\n.gb-par .block{margin:0;padding:0}\n.gb-par .edit{padding:4px 0;font-size:17px;line-height:1.9;letter-spacing:.025em;min-height:36px;border-radius:0}\n.gb-par .edit.lead{font-size:14px;color:var(--gray)}\n.gb-par .handle{left:-30px;top:6px}\n.gb-par .edit mark,#app .gb-par .edit mark.target{background:none;color:inherit;box-shadow:none;border:none;border-bottom:2px solid var(--blue);border-radius:0;padding:0}\n.gb-foot{padding:12px 0;border-top:var(--rule);margin-top:30px}\n.gb-foot .gb-clean,#app .gb-byline .btn{background:none;color:var(--blue);font-size:13px;margin:0;padding:0 5px}\n.gb-byline{margin-top:10px;gap:5px}\n#app .gb-byline .btn:first-child{color:var(--gray);background:var(--muted)}\n#app .gb-clean[hidden]{display:none}\n@media(prefers-reduced-motion:no-preference){\n .gb-proof,.gb-route,.gb-sources{animation:gbAppear .23s ease-out}\n @keyframes threadIn{from{stroke-dasharray:0 400}to{stroke-dasharray:400 0}}\n @keyframes gbAppear{from{opacity:.25;transform:translateY(4px)}}\n}\n#app .gb-proof{padding:0;margin:0;border:none;background:transparent}\n.gb-proof .gb-caption{font-size:12px;margin:0 0 12px}\n.gb-proof .gb-caption .btn{font-size:13px}\n.gb-before,.gb-next{display:grid;grid-template-columns:50px 1fr;gap:8px;line-height:1.85;overflow-wrap:anywhere;font-size:15px}\n.gb-before{color:var(--gray);padding:5px 0 12px}\n.gb-before del{text-decoration-color:color-mix(in srgb,var(--gray) 53%,transparent)}\n.gb-before span,.gb-next span{font-size:13px;font-weight:500;line-height:29px}\n.gb-before span{color:light-dark(#a9413f,#f5998c)}\n.gb-next{color:var(--sea);padding:12px 0;margin:0;border-block:var(--rule)}\n.gb-next textarea{background:none;border-radius:4px;padding:0;color:var(--ink);font-size:16px;min-height:58px;line-height:1.86;field-sizing:content;max-height:40vh;overflow:auto;resize:vertical;border:none}\n.gb-next textarea:focus{outline:1px solid transparent;box-shadow:0 2px var(--sea)}\n.gb-reading{font-size:16px;line-height:1.9;white-space:pre-wrap}\n.gb-actions{gap:4px;margin-top:16px}\n.gb-actions .btn{font-size:13px;padding-inline:9px;min-height:34px}\n#app .gb-actions .btn.primary{padding-inline:15px}\n.gb-route{max-width:610px;margin:0 auto;padding:clamp(28px,9vh,105px) clamp(20px,4.3cqw,40px) 50px}\n.gb-route h1{cursor:default;font-size:26px;margin-bottom:28px}\n.gb-route textarea,.gb-route blockquote,.gb-print{padding:15px 17px;background:var(--muted);color:var(--ink);border:var(--rule);margin:16px 0;border-radius:12px;font-size:16px;line-height:1.86;white-space:pre-wrap;overflow-wrap:anywhere}\n.gb-route blockquote{font-size:14px;max-height:23vh;overflow:auto}\n.gb-print{background:transparent;padding:20px 0;border-inline:0;border-radius:0}\n.gb-print h2{margin-bottom:12px}\n.gb-route .hint,.gb-choice{font-size:13px;line-height:1.7;color:var(--gray)}\n.gb-choice input{margin:0}\n#dialog{position:absolute;inset:0;margin:auto;max-height:calc(100% - 76px);max-width:calc(100% - 28px);z-index:13;box-shadow:0 0 0 100vmax #080a1259,0 14px 62px #0003;border:var(--rule)}\n#dialog .mbody,#dialog .mhead,#dialog .mfoot{padding:16px}\n#dialog h2{font-size:16px}\n#dialog .mhead{border-color:var(--line)}\n#dialog input:not([type=checkbox]),#dialog textarea{color:var(--ink)}\n#dialog :is(.menulist .btn,.result):hover{background:var(--muted)}\n#dialog .btn:hover:not(.primary){color:var(--blue)}\n#app .docitem button,#app .brand b,#app .identity,#app .docitem.selected button{color:inherit}\n#app .brand{height:50px}\n#app .brand b{font-size:17px}\n#app .brand>svg{width:22px}\n#app #nav{box-shadow:10px 0 40px #0001}\n#app .question,#app .btn:not(.primary):hover,#app .docitem.selected,#app .docitem:hover{background:var(--tint);color:var(--blue)}\n#app .gb-actions .primary:hover,.primary:hover{filter:brightness(1.12)}\n#app .gb-foot .btn{font-size:13px}\n@container(max-width:720px){\n .gb-par{margin-bottom:14px}\n .gb-sources{border-top:var(--rule)}\n}\n@container(max-width:820px){\n .gb-actions .btn{padding-inline:7px}\n .gb-par .edit{font-size:16px}\n}\n@container(max-width:440px){\n #app .gb-bar{padding-left:6px;gap:0;padding-right:112px}\n #app .gb-bar .btn{padding-inline:4px;gap:4px;font-size:12px}\n .gb-mode .ic,.gb-bar .btn:first-child>.ic:first-child{display:none}\n .gb-next,.gb-before{display:block}\n}\n\n.gb-foot[hidden]{display:none}\n.gb-library{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--gray);padding:6px}\n:host([data-mode=\"paper\"]) .gb-library{display:none}\n.gb-request{padding:14px 0;line-height:1.7;color:var(--gray)}\n.gb-route textarea:focus{outline:1px solid var(--blue)}\n#app .gb-foot .gb-clean,#app .gb-byline .btn.backChat{color:var(--blue);padding:0 9px;background:var(--tint)}\n@container(max-width:720px){\n}\n\n:host([data-mode]) .gb-library{display:inline-flex;border-radius:8px;font-weight:600;color:var(--ink);height:33px;padding:0 10px}\n.gb-library:hover{background:var(--muted)}\n#app .gb-loom{width:min(820px,86%);margin:auto;padding:clamp(26px,5vh,58px) 0 86px;container-type:inline-size}\n.gb-line{display:flex;gap:10px;align-items:center;min-width:0}\n.gb-where{font-size:13px;margin-bottom:12px}\n.gb-where .btn:first-child{margin-left:-10px;max-width:65%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-content:start}\n.gb-demo{font-size:12px;color:var(--gray);background:var(--muted);padding:2px 8px;border-radius:6px}\n.gb-title{margin:0 0 25px}\n.gb-title h2{font-size:clamp(23px,3.6cqw,31px);font-weight:630;letter-spacing:-.035em;line-height:1.4}\n.gb-title .btn,.gb-where .btn{font-size:13px;gap:6px}\n.gb-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:18px;align-items:stretch}\n.gb-cards:has(>.gb-quote:nth-child(5)){max-height:35vh;overflow:auto;padding:4px}\n.gb-quote{--thread:var(--sky);display:flex;flex-direction:column;position:relative;border:1px solid var(--line);border-radius:17px;overflow:hidden;background:color-mix(in srgb,var(--muted) 55%,var(--paper));transition:background .18s,border-color .18s,transform .2s}\n.gb-quote:nth-child(2n){--thread:var(--sea)}\n.gb-quote:nth-child(3n){--thread:light-dark(#7a56a1,#c5acfd)}\n.gb-quote.on{border-color:color-mix(in srgb,var(--thread) 56%,var(--line));background:color-mix(in srgb,var(--thread) 7%,var(--paper))}\n.gb-quote:hover,.gb-quote:focus-within{border-color:var(--thread);transform:translateY(-2px)}\n.gb-choose{padding:19px 21px 12px;display:flex;flex-direction:column;gap:13px;width:100%;flex:1;min-height:108px;overflow-wrap:anywhere}\n.inReview .gb-choose{padding-bottom:22px}\n.gb-source-label{display:flex;width:100%;gap:9px;align-items:center;font-size:13px;font-weight:550;color:var(--thread)}\n.gb-source-label>span{display:grid;place-items:center;border-radius:7px;background:color-mix(in srgb,var(--thread) 14%,transparent);width:24px;height:24px;flex:none;font:600 13px/1.2 Consolas,monospace}\n.gb-source-label i{margin-left:auto;display:grid;place-items:center;border:1.5px solid var(--gray);border-radius:50%;width:21px;height:21px;flex:none}\n.on .gb-source-label i{background:var(--thread);border-color:var(--thread);color:var(--paper)}\n.inReview .gb-source-label i{color:var(--gray);border:0;background:none}\n.gb-sentence{font-size:16px;line-height:1.78;color:var(--ink);white-space:pre-wrap}\n.gb-options{display:flex;justify-content:space-between;padding:0 12px 8px;gap:10px}\n#app .gb-options .btn{font-weight:400;font-size:12px;gap:5px;opacity:.9}\n.gb-river{height:clamp(39px,6.4vh,65px);position:relative}\n.gb-river svg{inset:0;width:100%;height:100%;position:absolute;overflow:visible;pointer-events:none}\n.gb-river g{color:var(--sky);opacity:.35}\n.gb-river g:nth-child(2n){color:var(--sea)}\n.gb-river g:nth-child(3n){color:light-dark(#7a56a1,#c5acfd)}\n.gb-river path{stroke:currentColor;stroke-width:1.6;stroke-dasharray:3 5;fill:none}\n.gb-river circle{fill:currentColor}\n.gb-river g.strong{opacity:.9}\n.gb-river g.strong path{stroke-dasharray:none}\n.gb-loom .gb-destination,#app .gb-loom .gb-proof{padding:21px 24px;border:1px solid var(--line);background:color-mix(in srgb,var(--muted) 35%,var(--paper));border-radius:18px;margin:0}\n.gb-destination>.gb-line{justify-content:space-between;flex-wrap:wrap}\n.gb-destination .btn.gb-name{padding:0 3px;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--ink);font-weight:600;font-size:15px}\n.gb-old{margin-top:10px;color:var(--gray);font-size:16px;line-height:1.75;overflow-wrap:anywhere}\n.gb-loom .gb-actions{padding-top:15px;margin-top:19px;border-top:var(--rule);gap:6px}\n.gb-loom .gb-actions .btn{height:37px;font-size:14px}\n#app .gb-loom .gb-actions .primary{height:40px;padding-inline:19px;border-radius:12px;font-weight:550}\n#app .gb-loom .primary:disabled{background:var(--muted);color:var(--gray);opacity:.8;border:var(--rule)}\n#app .gb-loom .outline{background:none;color:var(--blue);border:1px solid color-mix(in srgb,var(--blue) 45%,transparent)}\n.gb-loom .gb-before{display:flex;align-items:baseline;gap:13px;padding:0 0 12px}\n.gb-loom .gb-before span{flex:none;color:var(--gray)}\n.gb-loom .gb-next{display:block;padding:0;margin:0;border:none}\n.gb-loom .gb-next span{display:flex;gap:6px;align-items:center;color:var(--gray);font-size:14px;margin-bottom:7px}\n.gb-loom .gb-next textarea{border:1px solid color-mix(in srgb,var(--line) 85%,var(--gray));border-radius:12px;display:block;background:var(--paper);padding:13px 16px;min-height:94px;resize:vertical;font-size:18px;line-height:1.8}\n.gb-loom .gb-next textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 12%,transparent)}\n@media(prefers-reduced-motion:no-preference){\n .gb-river g.strong path{animation:threadIn .42s ease-out}\n .gb-loom.inReview .gb-proof,.gb-loom .gb-destination{animation:gbAppear .27s ease-out}\n}\n@container(max-width:640px){\n #app .gb-loom{width:calc(100% - 38px);padding:15px 0 48px}\n .gb-loom .gb-quote .gb-choose{padding:12px 15px;min-height:auto;gap:7px}\n .gb-cards{gap:10px}\n .gb-sentence,.gb-loom .gb-next textarea{font-size:15px}\n .gb-loom .gb-destination,#app .gb-loom .gb-proof{padding:13px 15px}\n .gb-loom .gb-actions .btn{font-size:13px}\n .gb-title{margin-bottom:17px}\n .gb-loom .gb-river{height:31px}\n}\n@container(max-width:420px){.gb-library .ic{display:none}.gb-title h2{font-size:20px}.gb-where{gap:2px}.gb-actions .grow{display:none}.gb-loom .gb-actions{justify-content:end}.gb-loom .gb-actions .primary{flex:auto}}\n\n#app .gb-note{margin:0 auto;max-width:796px;padding:clamp(26px,6vh,60px) clamp(30px,5cqw,54px) 110px}\n.gb-note h1{font-size:clamp(23px,4.8cqw,33px);margin:19px 0 26px;line-height:1.45}\n.gb-note>.gb-actions{gap:7px;margin:0 0 28px}\n.gb-tools .btn{border:var(--rule);background:var(--muted)}\n.gb-note .gb-clean{font-weight:550;min-height:38px}\n.gb-start{display:flex;align-items:center;flex-wrap:wrap;gap:13px;margin:22px 0}\n#app .gb-note .outline{background:none;color:var(--blue);border-color:var(--line)}\n.gb-byline .btn.source{width:max-content}\n.gb-caption .btn{font-size:13px}\n.gb-loom .gb-actions .btn.light{color:var(--gray)}\n.gb-route .btn.outline,.gb-loom .btn.link{color:var(--blue)}\n@media(prefers-reduced-motion:no-preference){\n .gb-note{animation:gbAppear .26s ease-out}\n}\n@container(max-width:400px){\n .gb-where .btn{font-size:12px;padding-inline:5px}\n .gb-where .btn:first-child{max-width:47%}\n .gb-where .btn:first-child>.ic,.gb-where .gb-demo{display:none}\n .gb-where{gap:0}\n .gb-title .btn{padding-inline:3px}\n}\n#app .gb-byline{flex-wrap:wrap;gap:6px;line-height:1.7}\n.gb-trace{width:100%;border-left:2px solid var(--line);padding:0 0 0 17px;overflow-wrap:anywhere;animation:gbAppear .2s ease-out}\n.gb-proofline{padding:7px 0 13px;font-size:14px}\n.gb-proofline:first-child{padding-top:0}\n.gb-proofline+.gb-proofline{border-top:var(--rule)}\n.gb-proofline b{font-size:13px;font-weight:500;color:var(--sky)}\n.gb-proofline:nth-child(even) b{color:var(--sea)}\n.gb-trace details{padding-block:6px}\n.gb-trace summary,#dialog summary{cursor:pointer;color:var(--gray)}\n.gb-trace p{white-space:pre-wrap;line-height:1.8}\n#app .gb-trace .btn,#dialog .gb-trace .btn{font-size:13px;color:var(--gray);padding:0 7px}\n#app .gb-trace .btn:hover,#dialog a,#dialog .link,.gb-history .btn.active{color:var(--blue)}\n.gb-history{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:5px}\n.gb-history .btn.active{background:var(--soft)}\n.gb-count{font-size:12px;background:var(--muted);font-weight:500;border-radius:7px;padding:2px 6px;color:var(--gray)}\n.gb-summary{margin:12px 3px;color:var(--gray);display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}\n.gb-summary span{overflow-wrap:anywhere}\n.gb-summary span:nth-of-type(odd){color:var(--sky)}\n.gb-summary span:nth-of-type(even){color:var(--sea)}\n.gb-loom .gb-choose:focus-visible{outline-offset:-4px;border-radius:17px;outline-color:var(--thread)}\n.gb-proof .gb-reading{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;padding:8px 0}\n#app .gb-quote .gb-options{transition:opacity .17s}\n@media (hover:hover) and (pointer:fine){\n #app .gb-quote:not(:focus-within):not(:hover) .gb-options{opacity:0}\n}\n#app .gb-sentence{font-weight:400}\n#app .gb-loom .gb-actions .btn:disabled{cursor:default}\n#dialog .gb-reading{line-height:1.9}\n#dialog :is(h3,h4){color:var(--ink)}\n#dialog .segments .btn.active,#dialog .btn.active{color:var(--blue);background:var(--soft)}\n#app .gb-tools{gap:8px}\n@container(max-width:460px){\n .gb-title .btn{font-size:12px}\n .gb-title .btn svg{display:none}\n .gb-loom .gb-actions{gap:4px}\n .gb-loom .gb-actions button{padding:0 7px;min-width:0}\n .gb-loom .gb-actions button:not(.square) .ic{display:none}\n .gb-loom .gb-actions .btn.primary{height:37px}\n .gb-title h2{font-size:20px}\n .gb-loom .gb-choose{padding:11px 13px}\n}\n@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n</style><div id=\"app\"></div><div id=\"fly\"></div><dialog id=\"dialog\"></dialog><div id=\"snack\" role=\"status\"></div><input type=\"file\" hidden id=\"upload\" accept=\".json,application/json\">\n";
+      // These hooks run in the editor's lexical scope, sharing its one version log,
+// proposal and material selection. The host owns navigation and sending.
+// Session storage lasts through refresh in this window. It never writes
+// conversation notes into the shared, persistent browser storage by default.
+let storeTimer,storeFailed=false,storeDirty=false;
+host.restore=()=>{
+  if(host.saved)return host.saved;
+  try{
+    const raw=sessionStorage.getItem(host.storeKey);
+    if(!raw)return;
+    const saved=JSON.parse(raw);
+    if(!Array.isArray(saved.docs)||!saved.docs.every(doc=>{
+      const last=doc.versions.at(-1);
+      return safeDoc({...doc,blocks:last.blocks,title:last.title})&&
+        Array.isArray(doc.blocks)&&doc.blocks.every(b=>typeof b.t==='string')&&
+        (!doc.proposal||typeof doc.proposal.text==='string'&&Array.isArray(doc.proposal.items))
+    }))throw Error();
+    host.recovered=true;
+    return saved
+  }catch{storeFailed=true}
+};
+host.flush=()=>{
+  clearTimeout(storeTimer);
+  if(!storeDirty)return;
+  try{
+    sessionStorage.setItem(host.storeKey,JSON.stringify(db));
+    storeFailed=false;storeDirty=false
+  }catch{
+    if(!storeFailed)toast('无法保存到此窗口，关闭前请备份笔记','gbBackup','备份');
+    storeFailed=true
+  }
+};
+host.save=()=>{
+  if(!db.logged)return;
+  storeDirty=true;clearTimeout(storeTimer);
+  storeTimer=setTimeout(host.flush,240)
+};
+function provenance(v){
+  const r=v.record,items=r.items||[];
+  const rows=items.map((it,i)=>{
+    const label=it.nid?it.title:it.title.includes('本人指定')?'dsh 草稿':it.original?'改写的摘句':it.messageId?'对话原文':it.title;
+    const view=it.nid?btn('answerOf:'+v.n+':'+i,'看回答','corner-up-left','light'):host.original(it);
+    return '<section class="gb-proofline"><div class="gb-line"><b>'+E(label)+'</b><div class="grow"></div>'+view+'</div>'+
+      '<p>'+E(it.text)+'</p>'+(it.condition?note(E(it.condition)):'')+'</section>'
+  }).join('');
+  return '<div class="gb-trace">'+rows+
+    (r.hand?'<details><summary>对照修改前的草稿</summary><p>'+E(r.generated||'空白')+'</p></details>':'')+
+    (r.before?'<details><summary>被替换的原文</summary><p>'+E(r.before)+'</p></details>':'')+
+    '<div class="gb-line">'+btn('version:'+v.n,'查看 v'+v.n,'history','light')+'<div class="grow"></div>'+
+    btn('source:'+v.n,'收起','chevron-up','light')+'</div></div>'
+}
+function storedVersion(d,n){
+  const v=d.versions.find(x=>x.n===n)||version(d);
+  const items=v.record.items||[];
+  const trail='<div class="gb-history">'+d.versions.slice().reverse().map(x=>
+    btn('version:'+x.n,'v'+x.n,'',x.n===v.n?'active':'light')).join('')+'</div>';
+  modal('历史版本',trail+
+    note(E(v.label)+'　'+fmt(v.time,true))+'<h3>'+E(v.title)+'</h3>'+
+    '<p class="gb-reading">'+E(words(v.blocks))+'</p>'+
+    (items.length?'<details><summary>查看 '+items.length+' 条来源</summary>'+provenance(v)+'</details>':''),
+    btn('compare:'+v.n,'比较版本','columns-2','light','',d.versions.length<2)+
+    '<div class="grow"></div>'+(v.n!==version(d).n?btn('restore:'+v.n,'恢复此版','history','outline','',!!d.proposal?.waiting):'')+
+    btn('close','完成','','primary'),'versions','big')
+}
+function inputChoices(d){
+  modal('整理所选内容',
+    '<div class="menulist">'+btn('gbAsk','带着原句继续追问','corner-up-left')+
+    (checked().length===2?btn('mutex','两句话的条件不一致','split'):'')+
+    btn('gbPlace','选择写入位置','notebook-pen')+'</div>')
+}
+function reviseTarget(p){
+  const b=block(p.bid);
+  if(p.after)return '<div class="gb-before"><span>接在这段后面</span><p>'+E(cut(b.t,100))+'</p></div>';
+  if(!p.before)return '';
+  return '<div class="gb-before"><span>原句</span><p>'+E(cut(b.t.slice(0,p.from).slice(-32),32))+
+    '<del>'+E(p.before)+'</del>'+E(cut(b.t.slice(p.from+p.before.length),32))+'</p></div>'
+}
+function readingText(d,p){
+  return d.blocks.map(b=>b.id!==p.bid?b.t:p.after?b.t+'\n\n'+p.text:
+    b.t.slice(0,p.from)+p.text+b.t.slice(p.from+p.before.length)).join('\n\n')
+}
+function reorder(from,to){
+  if(current().proposal||from===to||!Number.isInteger(from)||!Number.isInteger(to))return;
+  if(!current().tray[from]||!current().tray[to])return;
+  moveTray(from,to);
+  q('[data-do="gbPick:'+to+'"]')?.focus()
+}
+
+function storagePanel(){
+  host.flush();
+  modal('保存与恢复',
+    note(storeFailed?'窗口空间不足，请立即备份重要笔记。':'刷新后，回到同一对话可以继续编辑。关闭窗口前，请备份想留下的笔记。')+
+    '<div class="menulist">'+(current()?btn('gbBackup','备份这篇笔记','download'):'')+
+    btn('upload','从备份恢复','upload')+btn('gbForget','清除这个对话的笔记','trash-2','danger')+'</div>')
+}
+function noteMenu(d){
+  cache.item=d.id;
+  modal(d.title,'<div class="menulist">'+btn('rename:'+d.id,'重命名','pencil')+
+    btn('version:0','历史版本','history')+
+    (d.nodes.length?btn('graph','问题路径','git-branch'):'')+
+    (d.tray.length&&!d.proposal?btn('gbOrganize','整理摘句','quote'):'')+
+    btn('export','带回会话','corner-up-left')+
+    btn('gbCopyNote','复制正文','copy')+
+    btn('duplicate:'+d.id,'创建副本','file-plus-2')+
+    btn('settings','保存与恢复','hard-drive')+
+    btn('delete:'+d.id,'移入回收站','trash-2','danger')+'</div>')
+}
+function askForPlace(d){
+  const b=targetBlock(d);
+  const pos=d.blocks.map((z,i)=>'<option value="'+z.id+'" '+(z.id===b.id?'selected':'')+'>'+
+    (i+1)+'　'+E(cut(z.t||'空白段落',28))+'</option>').join('');
+  const mode=currentRange(d,b);
+  modal('写到哪里？','<label>位置<select id="gbBlock">'+pos+'</select></label>'+
+    '<label class="gb-choice"><input name="how" type="radio" value="all" '+(mode==='all'?'checked':'')+'>替换这段</label>'+
+    '<label class="gb-choice"><input name="how" type="radio" value="end" '+(mode==='end'?'checked':'')+'>写在这段后面</label>',
+    btn('close','取消')+btn('gbSetPlace','确定','','primary'))
+}
+function currentRange(d,b){
+  return !b.t.trim()?'all':u.placement||(d.example?'all':'end')
+}
+
+function braid(d,review){
+  const selected=checked(),b=targetBlock(d),p=d.proposal;
+  const items=review?p.items:d.tray;
+  const head=review?(p.before?'修改这段笔记':'写下这一段'):'选几句写进笔记';
+  const cards=items.map((it,i)=>{
+    const idx=d.tray.findIndex(row=>row.id===it.id);
+    const on=review||it.on;
+    const title=(it.title.includes('本人指定')?'dsh 草稿':it.nid?it.title:it.messageId?'对话原文':it.title.startsWith('手动')?'手动摘录':'选自对话')+(it.original?'（已改写）':'');
+    const action=review?'gbInspect:'+i:'gbPick:'+i;
+    const check=review?icon('chevron-right',15):on?icon('check',15):'';
+    return '<div class="gb-quote '+(on?'on':'')+'" data-index="'+i+'" draggable="'+!review+'">'+
+      '<button class="gb-choose" data-do="'+action+'" '+(review?'':'aria-pressed="'+!!it.on+'"')+'>'+
+        '<span class="gb-source-label"><span>'+(i+1)+'</span>'+E(title)+'<i>'+check+'</i></span>'+
+        '<span class="gb-sentence">'+E(cut(it.text,152))+'</span></button>'+
+      (review?'':'<div class="gb-options">'+btn('gbSource:'+idx,'查看原文','book-open','light')+
+        ib('editMat:'+idx,'ellipsis','整理这条摘句','light')+'</div>')+'</div>'
+  }).join('');
+  const controls=review?btn('peek',u.peek?'继续编辑':'预览整篇',u.peek?'pen-line':'eye','light'):(d.nodes.length?btn('showBoth','查看问答','messages-square','light'):btn('gbPaste','粘贴原句','plus','light'));
+  const submit=selected.length===1?'用这句起草':'合成一段';
+  const intro=selected.length&&selected.length<4?'<div class="gb-summary">'+
+    selected.map((it,i)=>'<span>'+E(cut(it.text,24))+'</span>').join(icon('plus',12))+'</div>':'';
+  const count=selected.length?'<span class="gb-count">'+selected.length+' 句</span>':'';
+  const originally=b?.t?.trim()||'';
+  const bottom=review?proposal(p):
+    '<div class="gb-destination">'+
+    '<div class="gb-line">'+btn('gbRead',E(d.title),'notebook-pen','gb-name','打开笔记')+count+'<div class="grow"></div>'+
+    (originally||d.blocks.length>1?btn('gbPlace',currentRange(d,b)==='all'?'替换这段':'在这段后面写','chevron-down','light'):'')+'</div>'+
+    (originally?'<p class="gb-old">'+E(cut(originally,165))+'</p>':intro)+
+    '<div class="gb-actions">'+
+    (selected.length?btn('gbAsk','追问','corner-up-left','light')+ib('gbChoices','ellipsis','更多整理方式','light'):'')+
+    '<div class="grow"></div>'+
+    (selected.length&&!d.example&&!d.request?btn('gbCommission','请 dsh 起草','sparkles','outline','',d.lock):'')+
+    (d.lock?btn('mutex','处理分歧','split','primary'):btn('gbStitch:'+b.id,selected.length?submit:'先选一句','git-merge','primary','',!selected.length))+'</div></div>';
+  return '<div id="sheet"><section class="gb-loom '+(review?'inReview':'')+'">'+
+    '<div class="gb-line gb-where">'+btn(review?'later':'gbRead',E(d.title),'chevron-left','light')+
+    (d.example?'<span class="gb-demo">示例</span>':'')+'<div class="grow"></div>'+
+    (d.example&&!review?btn('gbLive','整理我的对话','arrow-right','light'):ib('menu','ellipsis','笔记选项','light'))+'</div>'+
+    '<div class="gb-line gb-title"><h2>'+head+'</h2><div class="grow"></div>'+controls+'</div>'+
+    (d.request&&!review?'<div class="gb-request">收到回答后，点它下方的「摘到笔记」。'+btn('gbCancelRequest','取消合写','','light')+'</div>':'')+
+    (cards&&!(review&&u.peek)?'<div class="gb-cards">'+cards+'</div><div class="gb-river"><svg aria-hidden="true"></svg></div>':'')+
+    bottom+'</section></div>'
+}
+function flowLines(){
+  const canvas=q('.gb-river svg');
+  if(!canvas)return;
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;
+  if(!w||!h)return;
+  const cards=all('.gb-quote'),multirow=cards.at(-1)?.offsetTop!==cards[0]?.offsetTop;
+  if(multirow){
+    const selected=cards.filter(c=>c.classList.contains('on')).length;
+    canvas.innerHTML='<g class="'+(selected?'strong':'')+'"><path d="M'+w/2+' 0v'+h+'"/><circle cx="'+w/2+'" cy="'+(h-2)+'" r="2.5"/></g>';
+    return
+  }
+  canvas.innerHTML=cards.map((el,i)=>{
+    const r=el.getBoundingClientRect(),x=r.left+r.width/2-rect.left;
+    const enabled=el.classList.contains('on');
+    return '<g class="'+(enabled?'strong':'')+'"><path d="M'+x+' 0 C'+x+' '+h*.56+' '+w/2+' '+h*.34+' '+w/2+' '+h+'"/>'+
+      '<circle cx="'+x+'" cy="1" r="3"/><circle cx="'+w/2+'" cy="'+(h-1)+'" r="3"/></g>'
+  }).join('')
+}
+
+host.start=data=>{
+  host.retain(data);
+  if(host.saved||host.recovered)return;
+  const example=data.docs[0];
+  for(const d of data.docs)d.example=true;
+  example.tray=example.nodes.slice(1).map(n=>({
+    id:uid(),text:getA(n).extract,nid:n.id,aid:getA(n).id,title:n.title,range:'',condition:'',on:false
+  }));
+  if(host.frame?.blank===false){
+    const book=createDoc('会话笔记','');
+    data.docs.unshift(book);data.open=book.id
+  }
+};
+host.refreshNav=()=>{
+  if(!host.frame)return;
+  if(host.mode==='off'||!db.logged){
+    if(navigation?.sessionId===host.sessionId)publish(null);
+    return
+  }
+  if(frames.get(host.sessionId)!==host.frame)return;
+  const docs=db.docs.filter(d=>!d.trash&&(d.id===db.open||!d.example||d.proposal)).map(d=>({
+    id:d.id,title:d.title,pending:!!d.proposal,active:d.id===db.open
+  }));
+  const demo=db.docs.find(d=>!d.trash&&d.example&&d.kind==='attention');
+  if(demo&&!docs.some(d=>d.id===demo.id))docs.push({id:demo.id,title:demo.title});
+  publish({sessionId:host.sessionId,docs})
+};
+function targetBlock(d){
+  return block(d.proposal?.bid)||block(u.dropTarget)||block(u.sel?.bid)||d.blocks[0]
+}
+function primaryNote(){
+  const d=current();
+  if(d&&!d.example)return d;
+  let real=db.docs.find(doc=>!doc.example&&!doc.trash);
+  if(!real){real=createDoc('会话笔记','');db.docs.unshift(real)}
+  switchTo(real);
+  return real
+}
+function switchLayout(pair){
+  host.setMode(pair?'pair':'paper');
+  if(!host.frame&&pair&&api.sidebarRight.isFullscreen?.())api.sidebarRight.exitFullscreen?.()
+}
+function focusBody(){closeFly();closeDialog();u.panel='';u.left=false;u.graph=false}
+function readyFor(text){
+  focusBody();u.transport=text;switchLayout(true);
+  render(true);$('hostDraft')?.focus({preventScroll:true})
+}
+function question(value,question=''){
+  readyFor({type:'ask',value:question||'请帮我解释这段话，指出其中需要补充的条件。',context:value,include:true})
+}
+host.receive=item=>{
+  if(!$('app')||!db.logged)return;
+  if(u.transport&&u.transport.type!=='draft'&&u.transport.value.trim())return toast('请先处理当前输入，文字仍保留在这里');
+  if($('dialog').open)return toast('请先处理当前窗口');
+  const d=primaryNote();
+  readyFor({type:'clip',value:item.text,original:item.text,source:item.source,messageId:item.messageId,doc:d.id})
+};
+host.handoff=()=>{
+  if(!sync())return;
+  const d=current(),v=version(d);
+  if(!words(v.blocks).trim())return toast('先写下要带回会话的正文');
+  readyFor({type:'draft',doc:d.id,n:v.n,value:words(v.blocks),title:v.title,full:true,
+    needs:!!(d.proposal||pending(d).length)})
+};
+function outgoing(t){
+  return t.type==='draft'?(t.full?t.title+'\n\n':'')+t.value:
+    (t.type==='ask'&&t.include?t.context+'\n\n':'')+t.value
+}
+function commission(d){
+  if(!sync()||!checked().length||d.proposal||d.lock)return;
+  const b=targetBlock(d),items=clone(checked());
+  readyFor({type:'ask',title:'请 dsh 起草',include:true,
+    value:'仅用上面这些材料写成一段连贯的学习笔记。保留各自的适用条件，不确定处明确标注，只输出候选段落。',
+    context:items.map((it,i)=>'['+(i+1)+'] '+(it.condition?it.condition+'，':'')+it.text).join('\n'),
+    request:{items,bid:b.id,after:currentRange(d,b)==='end',n:version(d).n,doc:d.id,base:b.t,rev:d.rev}})
+}
+function applyReply(){
+  const d=current(),r=d.request,t=u.transport;
+  if(!r||t?.type!=='clip'||d.proposal)return;
+  if(!t.value.trim()||len(t.value)>50000)return toast('请检查回答是否为空或过长');
+  if(r.doc!==d.id||version(d).n!==r.n||d.rev!==r.rev||dirty(d)||block(r.bid)?.t!==r.base){
+    return toast('原段或摘句已变，请先放入候选重新选择')
+  }
+  const reply={id:uid(),aid:uid(),title:t.source+' · 本人指定的合写结果',text:t.value,condition:'',messageId:t.messageId};
+  if(t.value!==t.original&&t.original&&len(t.original)<=50000)reply.original=t.original;
+  const items=[...r.items,reply];
+  u.transport=null;u.dropTarget=r.bid;delete d.request;
+  u.read=false;beginProposal({bid:r.bid,before:r.after?'':r.base,from:0,text:t.value,generated:t.original||t.value,items,multi:true,after:r.after})
+}
+function sendToComposer(){
+  const t=u.transport,d=current();
+  if(!t||t.busy)return;
+  if(t.type==='draft'&&(t.doc!==d.id||version(d).n!==t.n||dirty(d)))return host.handoff();
+  if(t.type==='draft'&&t.needs&&!t.checked)return toast('请核对未写入的内容');
+  if(t.request&&!t.include)return toast('合写需要附上所选摘句');
+  if(!t.value.trim())return toast('不能插入空白文字');
+  const text=outgoing(t);
+  t.busy=true;
+  if(!host.append(text)){t.busy=false;return toast('输入框暂不可用，文字已保留','gbCopy','复制')}
+  if(t.type==='ask'){
+    if(t.request)d.request=t.request;
+    d.sentQuestions=d.sentQuestions||[];
+    d.sentQuestions.push({title:t.value,context:t.include?t.context:'',time:Date.now()})
+  }
+  u.transport=null;u.receipt=t.type==='ask'?'问题':'正文';persist();render(true);
+  toast('已放入草稿')
+}
+function clip(){
+  const t=u.transport,d=current();
+  if(!t||t.type!=='clip'||t.doc!==d.id)return;
+  const el=$('hostDraft'),part=el.value.slice(el.selectionStart,el.selectionEnd);
+  const text=(part||el.value).trim();
+  if(!text||len(text)>50000)return toast('每条摘句须在 1 至 50,000 字之间');
+  const changed=!!t.original&&t.original!==el.value;
+  const title=t.source+(changed?' · 已手改':part?' · 片段':'');
+  if(d.tray.some(r=>r.text===text&&r.title===title&&r.messageId===t.messageId))return toast('这一句已经摘过了');
+  const keepOriginal=changed&&t.original.length<=50000?t.original:undefined;
+  d.tray.push({id:uid(),aid:uid(),nid:'',text,title,original:keepOriginal,messageId:t.messageId,condition:'',on:false});
+  u.transport=null;u.read=false;u.organize=true;u.tray=true;u.receipt='';u.dropTarget=targetBlock(d).id;u.hideTools=true;
+  persist();render(true);q('.gb-quote:last-child')?.scrollIntoView({block:'nearest'})
+}
+host.original=t=>(t.original?'<details><summary>查看手改前原文</summary><p>'+E(t.original)+'</p></details>':'')+
+  (t.messageId?btn('gbLocate:'+encodeURIComponent(t.messageId),'回到原答','corner-up-left','link'):'');
+host.byline=v=>{
+  const isOpen=u.trace===v.n;
+  const action=btn('source:'+v.n,isOpen?'收起来源':v.record.items?.length?v.record.items.length+' 条来源':'修改记录','quote','source');
+  return '<div class="gb-byline">'+action.replace('<button','<button aria-expanded="'+isOpen+'"')+(isOpen?provenance(v):'')+'</div>'
+};
+host.beforeCommit=(p,b)=>{
+  u.read=true;u.organize=false;
+  u.receipt='';u.dropTarget=b.id;u.last=null;
+  current().tray.forEach(it=>{it.on=false})
+};
+host.edited=t=>{
+  u.receipt='';
+  if(!checked().length&&!current().proposal)u.dropTarget=t.dataset.b;
+  const send=q('.gb-clean');if(send)send.hidden=false;
+  const proof=t.parentElement?.querySelector('.gb-byline');if(proof)proof.hidden=true;
+  host.draw()
+};
+function compose(d){
+  if(!sync()||!checked().length||d.lock)return;
+  if(d.proposal)return act('plan:tray');
+  const b=targetBlock(d),items=clone(checked());
+  u.dropTarget=b.id;
+  u.plan={kind:'tray',items,bid:b.id,n:version(d).n,range:currentRange(d,b),
+    method:d.example?'auto':'join',rev:d.rev};
+  make()
+}
+host.act=(k,v,w)=>{
+  const d=current(),t=u.transport;
+  switch(k){
+  case 'menu':noteMenu(d);return true;
+  case 'gbChoices':inputChoices(d);return true;
+  case 'source':if($('dialog').open){closeDialog();return true}
+    u.trace=u.trace===Number(v)?null:Number(v);render();q('[data-do="source:'+v+'"]')?.focus({preventScroll:true});return true;
+  case 'version':case 'history':storedVersion(d,Number(v));return true;
+  case 'editMat':{
+    const i=Number(v),it=d.tray[i];
+    if(!it)return true;
+    modal('整理摘句','<p class="gb-reading">'+E(it.text)+'</p><div class="menulist">'+
+      btn('up:'+i,'前移','arrow-up','','',!i)+btn('down:'+i,'后移','arrow-down','','',i===d.tray.length-1)+
+      btn('drop:'+i,'移除','x','danger')+'</div>');return true
+  }
+  case 'drop':{const i=Number(v);closeDialog();reviseTray(list=>list.splice(i,1));toast('摘句已移除','undoTray','撤销');return true}
+  case 'up':case 'down':closeDialog();reorder(Number(v),Number(v)+(k==='up'?-1:1));return true;
+  case 'gbCopyNote':closeDialog();copyText(words(d.blocks));return true;
+  case 'gbPlace':askForPlace(d);return true;
+  case 'gbSetPlace':u.dropTarget=$('gbBlock').value;u.placement=q('input[name="how"]:checked').value;closeDialog();render();return true;
+  case 'settings':storagePanel();return true;
+  case 'gbBackup':if(!d)return true;pack();return true;
+  case 'gbForget':
+    modal('清除这个对话的所有笔记？',note('笔记、摘句、修改记录和回收站都会清除。dsh 的聊天记录会保留。'),
+      btn('close','取消')+btn('gbClearNow','确认清除','trash-2','danger'));return true;
+  case 'gbClearNow':{
+    try{sessionStorage.removeItem(host.storeKey)}catch{return toast('无法清除，请检查存储权限')}
+    storeDirty=false;clearTimeout(storeTimer);clearTimeout(saveTimer);clearTimeout(task?.timer);task=null;
+    db=initial();host.saved=null;host.recovered=false;host.start(db);
+    switchTo(current());return true
+  }
+  case 'gbCommission':commission(d);return true;
+  case 'gbReply':applyReply();return true;
+  case 'gbCancelRequest':delete d.request;persist();render();return true;
+  case 'gbRead':closeDialog();u.read=true;u.organize=false;render(true);return true;
+  case 'gbOrganize':closeDialog();u.graph=false;u.read=false;u.organize=true;render(true);return true;
+  case 'gbInspect':{
+    const it=d.proposal.items[Number(v)];
+    if(it.nid&&nd(it.nid))see(it.nid,nd(it.nid).answers.findIndex(a=>a.id===it.aid));
+    else modal('原文',box(E(it.text),'pre')+host.original(it));
+    return true
+  }
+  case 'resume':u.read=false;break;
+  case 'later':u.read=true;break;
+  case 'reject':u.read=false;break;
+  case 'gbMore':modal('编辑选项',btn('copyPatch','复制这段文字','copy')+btn('bind',d.proposal.bind?'已关联前提':'关联前提','link-2'));return true;
+  case 'gbNav':if(innerWidth<1024){act('left')}else api.layout.toggleSidebar();return true;
+  case 'gbPair':switchLayout(host.mode!=='pair');return true;
+  case 'gbLive':primaryNote();switchLayout(true);return true;
+  case 'gbAsk':question(checked().map(x=>x.text).join('\n\n'),'请比较这些说法，哪些可以合并，哪些需要保留各自的条件？');return true;
+  case 'gbReturn':u.transport=null;render(true);return true;
+  case 'gbCopy':if(t)copyText(outgoing(t));return true;
+  case 'gbAppend':sendToComposer();return true;
+  case 'gbClip':clip();return true;
+  case 'gbLocate':if(host.locate(decodeURIComponent(v)))closeDialog();else toast('原答当前未加载，保留摘句供核对');return true;
+  case 'gbPaste':host.receive({text:'',source:'手动粘贴'});return true;
+  case 'gbPick':{
+    const it=d.tray[Number(v)];if(!it)return true;
+    if(d.proposal&&u.proposalOpen)return true;
+    const scroll=q('.gb-cards')?.scrollTop||0;
+    reviseTray(()=>it.on=!it.on);q('.gb-cards')?.scrollTo(0,scroll);
+    q('[data-do="gbPick:'+v+'"]')?.focus({preventScroll:true});return true
+  }
+  case 'gbStitch':if(!block(v))return true;u.dropTarget=v;compose(d);return true;
+  case 'gbDiagram':u.seeGraph=!u.seeGraph;render();return true;
+  case 'gbRequests':
+    modal('追问记录',note('这些问题可能还没发出。')+
+      d.sentQuestions.map((item,i)=>box(E(item.title)+(item.context?note(E(item.context)):'')+
+        btn('gbRepeat:'+i,'基于此问','corner-up-left','link'))).join(''));return true;
+  case 'gbRepeat':{const input=d.sentQuestions[Number(v)];question(input.context,input.title);return true}
+  case 'gbSource':{
+    const item=d.tray[Number(v)];
+    if(item.nid)act('origin:'+v);
+    else modal(item.title,box(E(item.text),'pre')+host.original(item),
+      btn('gbFrom:'+v,'基于这句追问','corner-up-left','primary'));
+    return true
+  }
+  case 'gbFrom':question(d.tray[Number(v)].text);return true;
+  case 'fromOld':{const n=nd(v),a=n.answers[Number(w)];question([n.title,a.text,a.extra].filter(Boolean).join('\n'),'请再解释这一步。');return true}
+  case 'hostFollow':{const n=nd(v),a=getA(n);question([n.title,a.text,a.extra].filter(Boolean).join('\n'),'请把这里的推理再展开一步。');return true}
+  case 'askSel':case 'explain':question(u.sel.text,k==='askSel'?'这里还需要满足什么条件？':'请解释选中的内容，并给一个具体例子。');return true;
+  case 'collectMore':if(!d.nodes.length){act('gbPaste');return true}break;
+  case 'origin':if(!d.tray[Number(v)]?.nid){act('gbSource:'+v);return true}break;
+  case 'tray':case 'composeHere':closeDialog();if(d.tray.length)act('gbOrganize');else act('gbPaste');return true;
+  case 'useReply':u.read=false;u.organize=true;break;
+  case 'close':if(!$('dialog').open&&t){u.transport=null;render();return true}break;
+  }
+  return false
+};
+function transport(d,t){
+  const clip=t.type==='clip',ask=t.type==='ask';
+  const title=t.type==='ask'&&t.title?t.title:(clip?'摘到笔记':ask?'带到 dsh 追问':'带回会话');
+  const returning=clip&&d.request&&!d.proposal;
+  return '<div id="sheet"><div class="gb-route"><div class="gb-kicker">'+
+    icon(clip?'quote':'corner-up-left',16)+(clip?'放入「'+E(d.title)+'」':ask?'会话草稿':'笔记 · v'+t.n)+'</div>'+
+    '<h1>'+title+'</h1>'+
+    (clip?note(t.original?'选中想保留的句子，或直接修改。':'粘贴你想留下的那段话。'):
+      ask?'<label class="gb-choice"><input id="gbInclude" type="checkbox" '+(t.include?'checked':'')+'>附上这次选取的内容</label>'+
+        (t.include?'<blockquote>'+E(t.context)+'</blockquote>':''):
+        '<label class="gb-choice"><input type="checkbox" id="gbTitle" '+(t.full?'checked':'')+'>包含标题</label>')+
+    (clip||ask?'<textarea id="hostDraft" rows="'+(ask?4:7)+'" aria-label="'+(ask?'追问内容':'摘句原文')+'" placeholder="粘贴想保留的原句">'+E(t.value)+'</textarea>':
+      '<div class="gb-print">'+(t.full?'<h2>'+E(t.title)+'</h2>':'')+E(t.value)+'</div>')+
+    (t.needs?'<label class="gb-choice"><input id="gbReady" type="checkbox" '+(t.checked?'checked':'')+'>仍有提案或待核内容，仅带回当前确认稿</label>':'')+
+    (returning?note('这是刚才请 dsh 写的那一段吗？点「用这版改稿」可以先看效果。'):'')+
+    (!clip?note('会接在已有文字后面，由你发送。'):'')+
+    '<div class="gb-actions">'+btn('gbReturn','返回笔记','chevron-left','light')+'<div class="grow"></div>'+
+    (!clip?btn('gbCopy','复制','copy','light'):'')+
+    (clip?btn('gbClip','摘下这句','plus',returning?'light':'primary')+(returning?btn('gbReply','用这版改稿','git-merge','primary'):''):btn('gbAppend','放入草稿','corner-up-left','primary','',t.needs&&!t.checked))+'</div></div></div>'
+}
+host.revise=p=>{
+  const warning=reason(p),b=block(p.bid);
+  const reading=u.peek?readingText(current(),p):'';
+  return '<section class="patch gb-proof">'+
+    (u.peek?'<p class="gb-reading">'+E(reading)+'</p>':
+      reviseTarget(p)+
+      '<label class="gb-next"><span>'+icon('pen-line',15)+(p.after?'新增段落':p.before?'修改后':'正文')+'</span><textarea id="patchText" aria-label="修改提案文字" rows="'+
+      Math.max(2,Math.min(8,Math.ceil(len(p.text)/24)))+'" placeholder="写下自己的表述">'+E(p.text)+'</textarea></label>')+
+    '<div id="blocker" class="hint">'+E(warning)+'</div><div class="gb-actions">'+
+    btn('later','稍后再改','clock','light')+btn('reject','放弃修改','','light')+ib('gbMore','ellipsis','更多修改操作','light')+'<div class="grow"></div>'+
+    btn('accept',p.after?'添加到笔记':p.before?'替换原句':'写进笔记','check','primary','',!!warning)+'</div></section>'
+};
+host.sheet=d=>{
+  const v=version(d),b=targetBlock(d),t=u.transport;
+  const bar='<div class="paperbar gb-bar">'+
+    (host.frame?'<button type="button" class="gb-library" data-do="gbNav" title="展开或收起导航">'+icon('panel-left',16)+' GitBrain '+icon('chevron-down',12)+'</button>':btn('left','笔记库'+icon('chevron-down',13),'notebook-tabs'))+
+    '<div class="grow"></div>'+(host.frame?'<button class="btn gb-mode" data-do="gbPair">'+icon('columns-2',16)+
+      '<span class="gb-pair">对照会话</span><span class="gb-solo">专注写作</span></button>':'')+'</div>';
+  if(t)return '<section class="center">'+bar+transport(d,t)+'</section>';
+  const editing=d.proposal&&u.proposalOpen;
+  const locating=editing&&!block(d.proposal.bid);
+  const arranging=!d.proposal&&d.tray.length&&(u.organize||!u.read&&!originOf(d,b));
+  if(!u.panel&&!u.graph&&!locating&&(editing||arranging)){
+    return '<section class="center">'+bar+braid(d,!!editing)+'</section>'
+  }
+  const history='<button class="btn light" data-do="version:0" id="sync" title="历史版本">'+syncLabel()+'</button>';
+  const ready=d.tray.length&&!d.proposal;
+  const tools=(ready?btn('gbOrganize','摘句 '+d.tray.length,'quote','light'):'')+
+    (d.nodes.length?btn('showBoth','问答','messages-square','light'):'')+
+    (d.sentQuestions?.length?btn('gbRequests','追问记录','history','light'):'')+
+    (d.kind==='attention'?btn('gbDiagram',u.seeGraph?'收起图解':'看图解','activity','light'):'');
+  return '<section class="center">'+bar+(u.graph?graph(d):'')+'<div id="sheet">'+
+    '<article class="gb-note"><div class="gb-caption">'+
+    (d.example?'<span class="gb-demo">示例</span>'+btn('gbLive','整理我的对话','arrow-right','light'):btn('left','笔记库','notebook-tabs','light'))+
+    '<div class="grow"></div>'+history+ib('menu','ellipsis','笔记选项','light')+
+    '</div><h1 data-do="rename" tabindex="0" role="button">'+E(d.title)+'</h1>'+
+    (tools?'<div class="gb-actions gb-tools">'+tools+'</div>':'')+
+    (d.alt?btn('drafts','查看草稿','file-clock','amber'):'')+
+    (d.kind==='formula'?btn('condition','调整前提','sliders-horizontal','link'):'')+
+    (pending(d).length?btn('conditions',pending(d).length+' 段待复核','list','link'):'')+
+    (d.proposal?locating?proposal(d.proposal):btn('resume','继续修改','pen-line','primary'):'')+
+    (!d.example&&!d.tray.length&&!words(d.blocks).trim()?'<div class="gb-start">'+
+      btn('gbPaste','粘贴原句','quote','outline')+note('也可以在对话中选中文字，点「摘到笔记」。')+'</div>':'')+
+    d.blocks.map((item,i)=>'<div class="gb-par">'+paragraph(d,item,i)+'</div>').join('')+
+    '<div class="gb-foot">'+btn('addBlock','添加段落','plus','light')+
+    (!d.example&&d.tray.length?btn('gbPaste','粘贴原句','quote','light'):'')+'<div class="grow"></div>'+
+    '<button class="btn gb-clean backChat" data-do="export" '+(!words(d.blocks).trim()?'hidden':'')+'>'+icon('corner-up-left',16)+'带回会话</button></div>'+
+    (u.seeGraph&&d.kind==='attention'?figure():'')+'</article></div></section>'
+};
+let pendingDraw;
+host.draw=()=>{
+  host.refreshNav();
+  cancelAnimationFrame(pendingDraw);
+  pendingDraw=requestAnimationFrame(flowLines)
+};
+host.listen=()=>{
+  let dragged;
+  root.addEventListener('dragstart',e=>{
+    const item=e.target.closest('.gb-quote[draggable=true]');
+    if(!item)return;
+    dragged=Number(item.dataset.index);
+    e.dataTransfer.effectAllowed='move'
+  },{signal:controller.signal});
+  root.addEventListener('dragover',e=>{
+    if(dragged!=null&&e.target.closest('.gb-quote'))e.preventDefault()
+  },{signal:controller.signal});
+  root.addEventListener('drop',e=>{
+    const item=e.target.closest('.gb-quote');
+    if(dragged==null||!item)return;
+    e.preventDefault();reorder(dragged,Number(item.dataset.index));dragged=null
+  },{signal:controller.signal});
+  root.addEventListener('dragend',()=>{dragged=null},{signal:controller.signal});
+  window.addEventListener('pagehide',host.flush,{signal:controller.signal});
+  root.addEventListener('input',e=>{
+    if(e.target.id==='hostDraft'&&u.transport)u.transport.value=e.target.value
+  },{signal:controller.signal});
+  root.addEventListener('change',e=>{
+    const t=u.transport;
+    if(!t)return;
+    const key={gbTitle:'full',gbInclude:'include',gbReady:'checked'}[e.target.id];
+    if(key){t[key]=e.target.checked;render()}
+  },{signal:controller.signal});
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!e.isComposing&&!composing&&!$('dialog').open&&u.transport){
+      e.preventDefault();e.stopImmediatePropagation();act('gbReturn')
+    }
+  },{capture:true,signal:controller.signal});
+  $('dialog').addEventListener('close',()=>{$('app').inert=$('dialog').open},{signal:controller.signal});
+};
+
       const icons={
  "activity": "<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>",
  "alarm-clock": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>",
@@ -292,16 +967,18 @@ function initial(){
 const key='gitbrain.prototype.note.3';
 let storage=true,saved,db;
 try{if(host)throw Error();saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch{storage=false}
-db=db||initial();
 const current=()=>db.docs.find(d=>d.id===db.open&&!d.trash);
 const version=d=>d.versions.at(-1);
 const nd=id=>current()?.nodes.find(n=>n.id===id);
 const block=id=>current()?.blocks.find(b=>b.id===id);
 const getA=n=>n?.answers[n.at],checked=()=>current().tray.filter(x=>x.on);
+db=db||host?.restore()||initial();
+if(host)host.start(db);
 function dirty(d){const v=version(d);return d.title!==v.title||JSON.stringify(d.blocks)!==JSON.stringify(v.blocks)}
 function pending(d){return d.links.filter(l=>d.blocks.find(b=>b.id===l.source)?.t!==l.base||!d.blocks.some(b=>b.id===l.target))}
 function persist(){
  try{if(host)throw Error();localStorage.setItem(key,JSON.stringify(db));storage=true}catch{storage=false}
+ if(host)host.save();
  if($('sync'))$('sync').innerHTML=syncLabel()
 }
 function fresh(d,opening=false){
@@ -320,7 +997,7 @@ function closeDialog(){if($('dialog').open)$('dialog').close();scene=''}
 function modal(title,body,footer='',name='',size=''){
  const m=$('dialog');scene=name;m.className=size;
  m.innerHTML='<div class="mhead"><h2>'+E(title)+'</h2>'+ib('close','x','关闭')+'</div><div class="mbody">'+body+'</div><div id="dialogNotice" role="status"></div>'+(footer?'<div class="mfoot">'+footer+'</div>':'');
- if(!m.open)m.showModal();q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
+ if(!m.open){if(host){m.show();$('app').inert=true}else m.showModal()}q('[autofocus]',m)?.focus();q('.mbody',m).scrollTop=0;
 }
 const foot=(act,l,dis=false,back='close',bk='取消')=>btn(back,bk,'','outline')+btn(act,l,'','primary','',dis);
 const note=t=>'<p class="hint">'+t+'</p>', box=(t,cls='')=>'<div class="box '+cls+'">'+t+'</div>';
@@ -350,6 +1027,7 @@ function switchTo(d,opening=false){
  persist();render(true)
 }
 function syncLabel(){
+ if(host&&current())return (dirty(current())?'编辑中 · ':'')+'v'+version(current()).n+icon('history',14);
  const d=current();if(!d)return '';
  return (!storage?icon('cloud-off')+'本次会话':dirty(d)?icon('clock')+(online?'本机已存':'等待同步'):icon('check-check')+'已保存')+'<span class="sep"></span>v'+version(d).n
 }
@@ -412,7 +1090,7 @@ function nav(d){
  btn('search',host?'搜索笔记':'搜索笔记<kbd>Ctrl K</kbd>','search','search')+
  '<div class="nscroll"><div class="section">我的笔记<span>'+recent.length+'</span></div>'+recent.map(item).join('')+
  (d?'<div class="line"></div><button class="section historytitle" data-do="history">'+icon('history')+'版本历史'+icon(u.history?'chevron-down':'chevron-right',14)+'</button><div class="timeline">'+d.versions.slice().reverse().slice(0,u.history?50:3).map((v,i)=>'<button data-do="version:'+v.n+'"><i></i><span><em>v'+v.n+'</em> '+E(v.label)+(i===0?'<small>当前</small>':'')+'<time>'+fmt(v.time)+'</time></span></button>').join('')+'</div>':'')+'</div>'+
- '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'体验版设置':'演示设置','settings')+'</div></div></aside>'
+ '<div class="navbottom">'+btn('host',host?'粘贴会话原句':'从 dsh 取材','quote')+btn('trash','回收站','trash-2')+btn('settings',host?'保存与恢复':'演示设置','settings')+'</div></div></aside>'
 }
 function paperbar(d){
  return '<div class="paperbar"><button data-do="left" title="打开笔记库" class="identity">'+logo+'GitBrain '+icon('chevron-down',14)+'</button><div class="grow"></div>'+
@@ -427,15 +1105,16 @@ function paragraph(d,b,i){
  const matches=mark&&b.t.slice(mark.from,mark.from+mark.text.length)===mark.text;
  const html=matches&&mark.text?E(b.t.slice(0,mark.from))+'<mark class="'+(active?'target':'')+'">'+E(mark.text)+'</mark>'+E(b.t.slice(mark.from+mark.text.length)):E(b.t);
  const source=originOf(d,b),links=pending(d).filter(l=>l.target===b.id);
- const badge=source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
+ const badge=source&&host?host.byline(source):source?btn('source:'+source.n,'已写入 v'+source.n+' · '+(source.record.items?.length||0)+' 条来源','quote','source','为何这样写')+(source.n===version(d).n?btn('export','带回会话','corner-up-left','source backChat'):''):'';
  const ref=links.length?btn('conditions','待查','circle-alert','source amber'):'';
- const art=d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
+ const art=!host&&d.kind==='attention'&&d.diagramId===b.id&&!u.hideArt;
  return '<div class="block" id="b'+b.id+'">'+ib('selectBlock:'+b.id,'grip-vertical','选择整段或更多操作','handle')+
  '<div class="edit '+(d.kind==='attention'&&i===0?'lead':'')+'" role="textbox" aria-label="第 '+(i+1)+' 段" data-b="'+b.id+'" data-place="输入正文，或选中文字提问…" contenteditable="plaintext-only" spellcheck="false">'+html+'</div>'+badge+ref+
- (area?tray(d):'')+
+ (!host&&area?tray(d):'')+
  (active?proposal(p):'')+(art?figure():'')+'</div>'
 }
 function workspace(d){
+ if(host)return host.sheet(d);
  const p=d.proposal;
  return '<section class="center">'+
  paperbar(d)+(u.graph?graph(d):'')+'<div id="sheet"><article><div class="dochead"><h1 data-do="rename" tabindex="0" role="button">'+E(d.title)+'</h1></div>'+
@@ -478,7 +1157,7 @@ function render(reset=false){
  if(anchor&&block(anchor)&&!reset)focusEdit(anchor,offset);
  if(writing&&$('prompt')&&!reset){$('prompt').focus({preventScroll:true});$('prompt').setSelectionRange(...writing)}
  if(u.fly&&!reset&&u.fly!=='selection')placeFly();
- entrance();if(host)syncPane();scheduleLinks()
+ entrance();if(host){syncPane();host.draw()}scheduleLinks()
 
 }
 function focusEdit(id,offset){
@@ -646,7 +1325,7 @@ function addMaterial(text,n=null,tag='手动粘贴',range=''){
 function tray(d){
  return '<section id="tray"><div class="hrow"><b>摘句</b><span class="hint">选中 '+checked().length+' / '+d.tray.length+'</span><div class="grow"></div>'+ib('manual','plus','粘贴材料')+ib('tray','chevron-down','收起取材')+'</div><div class="tlist">'+
  (d.tray.map((t,i)=>'<div class="material '+(t.on?'on':'')+'" draggable="true" data-index="'+i+'"><label class="stamp"><input aria-label="采用材料 '+(i+1)+'" type="checkbox" data-take="'+i+'" '+(t.on?'checked':'')+'><span>'+String(i+1).padStart(2,'0')+'</span></label><div><button class="link" data-do="origin:'+i+'">'+E(t.title)+(t.nid?' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1):'')+'</button><p data-use="'+i+'">'+E(t.text)+'</p>'+E(t.condition)+'</div>'+ib('editMat:'+i,'ellipsis','移动或移除摘句')+'</div>').join('')||note('在不同回答下摘取原句，或粘贴两段材料，再选出想要写入的部分。'))+'</div>'+
- '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&!host?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
+ '<div class="hrow trayFoot">'+(u.last?ib('undoTray','undo-2','撤销上次取舍'):'')+(mobile()&&(!host||d.tray.some(t=>t.nid))?btn('collectMore','再摘一句','plus','link'):'')+'<div class="grow"></div>'+(checked().length?btn('scope','替换整段'+icon('chevron-down',12),'','light')+btn('stitch',checked().length===1?'改写此段':'合写 '+checked().length+' 句','','primary','',d.lock):note('勾选要写进这一段的原句'))+'</div></section>'
 }
 function reviseTray(fn){
  const d=current();u.last=clone(d.tray);fn(d.tray);d.rev++;d.lock=false;
@@ -723,6 +1402,7 @@ function reason(p,d=current()){
  return ''
 }
 function proposal(p){
+ if(host&&!p.waiting&&!p.stale&&block(p.bid)&&!reason(p).startsWith('原文'))return host.revise(p);
  const r=reason(p),b=block(p.bid);
  const conflict=p.stale||!b||r.startsWith('原文')||r.startsWith('材料');
  const chosen=p.after?'确认新增一段':p.before===original?'确认替换此句':'确认写入此处';
@@ -749,6 +1429,7 @@ function confirmPatch(recovered=false){
  if(p.bind&&block(p.bind))d.links.push({id:uid(),source:p.bind,target:newB.id,base:block(p.bind).t});
  if(p.condition){const l=d.links.find(l=>l.id===p.condition);l.base=p.observed}
  d.proposal=null;u.proposalOpen=false;u.tray=false;u.hideTools=true;u.sel={bid:newB.id,from:0,text:newB.t};
+ if(host)host.beforeCommit(p,newB);
  append(d,'确认写入',{target:newB.id,items:p.items,generated:p.generated,hand:p.generated!==p.text,before:p.before,after:p.text});
  render();spotlight(newB.id)
 }
@@ -762,7 +1443,7 @@ function realign(){
 function historyModal(n=0,source=false){
  const d=current(),v=d.versions.find(v=>v.n===+n)||version(d),r=v.record,items=r.items||[];
  const strip='<div class="chips">'+d.versions.slice().reverse().map(x=>btn('version:'+x.n,'v'+x.n,'',x.n===v.n?'active':'')).join('')+'</div>';
- const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p></div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
+ const proof='<h4>参与写作 · '+items.length+' 条</h4>'+items.map((t,i)=>'<div class="box">'+(t.nid?btn('answerOf:'+v.n+':'+i,E(t.title)+' · 回答 '+(nd(t.nid).answers.findIndex(a=>a.id===t.aid)+1),'git-branch','link'):E(t.title))+'<p>'+E(t.text)+'</p>'+(host?host.original(t):'')+'</div>').join('')+(r.hand?note('你在草拟后修改了文字。原提案为 '+E(r.generated||'空白')):'')+
  '<h4>可核查依据</h4>'+note('问题和回答说明写作过程，不能证明结论正确。'+(d.kind==='attention'?'公式可另查 <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1706.03762">Attention Is All You Need §3.2.1</a>。':'暂未记录外部依据。'));
  modal((source?'为何这样写':'版本历史')+' · v'+v.n,strip+note(fmt(v.time,true)+'　'+E(v.label)+' · 本人确认')+
  (r.before?box('− '+E(r.before)+'<br>＋ '+E(r.after)):'')+
@@ -815,6 +1496,7 @@ function trash(){
  modal('回收站',note('本地演示 · 保留 30 天，到期后在下次打开原型时清理。')+db.docs.filter(d=>d.trash).map(d=>box('<b>'+E(d.title)+'</b>'+note('到期 '+fmt(d.trash+30*864e5,true))+btn('undoDelete:'+d.id,'还原','undo-2')+btn('purge:'+d.id,'永久删除','trash-2','danger'))).join('')+(!db.docs.some(d=>d.trash)?box('回收站为空'):''))
 }
 function exportView(){
+ if(host)return host.handoff();
  const d=current();if(!sync())return;const v=version(d),needs=!!(d.proposal||pending(d).length);
  cache.exportN=v.n;
  modal('已确认的正文 · v'+v.n,'<label><input type="checkbox" id="withTitle" checked>包含标题</label>'+
@@ -891,7 +1573,7 @@ function demo(){
  [['stream','回答中断'],['empty','空提案'],['receipt','回执丢失'],['clipboard','复制受阻'],['expire','身份过期'],['disk','存储已满']].map(([k,t])=>btn('fault:'+k,t,'','outline')).join('')+btn('offline',online?'模拟断网':'恢复连接','cloud-off','outline')+'</div>',btn('close','关闭'),'demo')
 }
 function sample(k){
- const d=initial().docs[k==='formula'?1:0];db.docs.unshift(d);online=true;fault='';
+ const d=initial().docs[k==='formula'?1:0];if(host)d.example=true;db.docs.unshift(d);online=true;fault='';
  switchTo(d,k==='fresh');
  if(['missing','withdraw','lost'].includes(k)){
   const items=d.nodes.slice(1).map(n=>({id:uid(),title:n.title,text:getA(n).extract,nid:n.id,aid:getA(n).id,condition:'',on:true}));
@@ -990,6 +1672,7 @@ function takeToHost(){
 }
 
 function reviewHost(value=''){
+ if(host)return host.receive({text:value,source:'手动粘贴'});
 
  modal('摘到笔记',note('只把本次选中的文字放进当前笔记的候选区。可先删去不需要的部分。')+
  '<textarea rows="5" id="hostExcerpt" placeholder="粘贴想保留的原句">'+E(value)+'</textarea>'+box(E(current()?.title||'新笔记')),foot('clipHere','放入候选区'))
@@ -1056,6 +1739,7 @@ root.addEventListener('pointermove',()=>{if(drag)scheduleLinks()});
 function act(cmd){
  const [k,v,w]=cmd.split(':'),i=Number(v),d=current(),n=nd(u.focus),a=getA(n),p=d?.proposal,x=db.docs.find(y=>y.id===v)||d;
  if(!db.logged&&k!=='login')return;
+ if(host&&host.act(k,v,w))return;
  switch(k){
  case 'close':return closeDialog();
  case 'left':u.left=!u.left;if(mobile()&&u.left)u.panel='';break;
@@ -1174,7 +1858,7 @@ function act(cmd){
  case 'method':u.plan.method=v;return planForm();
  case 'make':return make();
  case 'expanded':closeDialog();return plan('tray');
- case 'accept':return confirmPatch();
+ case 'accept':if(p)return confirmPatch();return;
  case 'receipt':return confirmPatch(true);
  case 'peek':u.peek=!u.peek;break;
  case 'later':p.parked=true;u.proposalOpen=false;break;
@@ -1199,7 +1883,7 @@ function act(cmd){
  }
  case 'copyDownload':return download('笔记.txt',$('manualCopy').value);
  case 'pack':return pack();
- case 'packDownload':{const doc=clone(d);doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
+ case 'packDownload':{const doc=clone(d);delete doc.sentQuestions;delete doc.request;doc.proposal=null;delete doc.alt;doc.nodes.forEach(y=>{y.draft='';y.answers.forEach(a=>{delete a.input;delete a.omit})});download(d.title+'.json',JSON.stringify({format:'GitBrain-local-1',doc}),'application/json');return closeDialog()}
  case 'host':if(!d)return toast('请先新建笔记');return host?reviewHost():hostClips();
  case 'grant':{
   const texts=all('[data-host]:checked').map(el=>$('frag'+el.dataset.host).value).filter(t=>t.trim());if(!texts.length)return toast('请指定片段');
@@ -1261,6 +1945,7 @@ root.addEventListener('compositionend',e=>{composing=false;if(e.target.dataset.b
 root.addEventListener('input',e=>{
  const t=e.target,d=current();
  if(t.dataset.b&&!composing){
+  if(host)host.edited(t);
   u.hideTools=true;const b=block(t.dataset.b);b.t=t.innerText.replace(/\r\n?/g,'\n');u.sel={bid:b.id,text:b.t,from:0};closeFly();
   schedule()
  }
@@ -1294,7 +1979,7 @@ function detectSelection(){
 root.addEventListener('pointerup',e=>{if(e.target.closest('.edit,[data-answer]'))setTimeout(detectSelection,0)});
 root.addEventListener('keydown',e=>{
  if(e.isComposing||composing)return;
- if($('dialog').open){if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
+ if($('dialog').open){if(host&&e.key==='Escape'){closeDialog();return}if(e.key==='Enter'&&e.target.id==='rename')q('.mfoot .primary').click();return}
  if(!db.logged)return;
  const mod=e.ctrlKey||e.metaKey;
  if(e.key==='Escape'){if(u.chatOnly)act('showBoth');else if(u.left)act('left');else if(u.fly==='selection'){closeFly();u.take=null}else if(u.fly)act('clearSel');else if(u.proposalOpen&&!current().proposal?.waiting)act('later');else if(u.graph)act('graph');else if(u.tray)act('tray');else if(u.panel)act('ask');return}
@@ -1335,49 +2020,117 @@ window.addEventListener('resize',()=>{if(host)return;
 db.docs=db.docs.filter(d=>!d.trash||Date.now()-d.trash<30*864e5);
 render();
 
-      const observer=new ResizeObserver(syncPane);
+      // Keep this outside #app so changing notebooks or opening a branch
+      // never replaces the exit control. Do not close the in-memory tab.
+      host.listen();
+      const leave=document.createElement('button');
+      leave.type='button';
+      leave.className='gb-return';
+      leave.title='返回 dsh，会保留本窗口中的编辑';
+      leave.innerHTML=icon('x',16)+'返回会话';
+      function returnToChat(){
+        host.flush();
+        if(host.frame){
+          restoreNavigation();host.setMode('off');
+          requestAnimationFrame(()=>{if(host.mode==='off')host.frame.opener?.focus({preventScroll:true})});
+          return
+        }
+        const sidebar=api.sidebarRight;
+        const session=sidebar.mounted?.getSnapshot?.();
+        if(session!==undefined&&session!==host.sessionId)return;
+        const target=sidebar.focusedTarget?.(root.host);
+        if(target?.host==='float')sidebar.dock(target.paneId);
+        if(sidebar.isFullscreen?.())sidebar.exitFullscreen?.();
+        if(sidebar.isExpanded())sidebar.toggleExpanded();
+      }
+      leave.addEventListener('click',returnToChat);
+      root.insertBefore(leave,$('app'));
+      root.addEventListener('keydown',e=>{
+        if(e.key!=='Escape'||e.isComposing||composing||e.repeat||e.defaultPrevented)return;
+        // Dialogs and local layers have their own Escape behavior.
+        if($('dialog').open||u.chatOnly||u.left||u.fly||u.proposalOpen||u.graph||u.panel)return;
+        e.preventDefault();e.stopPropagation();returnToChat()
+      },{capture:true,signal:controller.signal});
+      const observer=new ResizeObserver(()=>{syncPane();host.draw()});
       observer.observe(host.root.host);
       return {
+        mode(next){host.mode=next;syncPane();host.draw();host.refreshNav()},
+        navigate(cmd){
+          if($('dialog').open)return toast('请先处理当前窗口');
+          if(u.transport?.type==='ask'||u.transport?.type==='clip')return toast('请先处理当前输入');
+          if(current()&&dirty(current())&&!sync())return;
+          if(cmd==='doc:'+current()?.id&&!u.transport)return;
+          u.transport=null;act(cmd)
+        },
         receive(text){
           if(!db.logged)return;
           if($('dialog').open)return toast('请先处理当前窗口，再重新摘句');
-          reviewHost(text)
+          host.receive(text)
         },
         dispose(){
-          observer.disconnect();controller.abort();clearTimeout(task?.timer);clearTimeout(saveTimer);clearTimeout(toastTimer);
+          if(navigation?.sessionId===host.sessionId)publish(null);
+          host.flush();observer.disconnect();cancelAnimationFrame(pendingDraw);controller.abort();clearTimeout(task?.timer);clearTimeout(saveTimer);clearTimeout(toastTimer);
           host.root.replaceChildren()
         }
       }
     }
-    function Notebook({sessionId}){
-      const ref=useRef(null);
+    function SideDoor({sessionId}){
+      if(!frames.has(sessionId))return h(Notebook,{sessionId});
+      return h('button',{type:'button',style:{...actionStyle,margin:20},onClick:()=>{
+        if(api.sidebarRight.isExpanded())api.sidebarRight.toggleExpanded();
+        open(sessionId)
+      }},'打开 GitBrain 写作空间')
+    }
+    function Notebook({sessionId,frame,mode}){
+      const ref=useRef(null),surface=useRef(null);
       useLayoutEffect(()=>{
         const el=ref.current;
         const root=el.shadowRoot||el.attachShadow({mode:'open'});
-        const content=mount({root,append(text){
-          const binding=api.sessions.binding(sessionId);
-          const conversation=api.sessions.scope(sessionId)?.get('conversation');
-          if(!binding||!conversation?.input)return false;
-          return conversation.input.requestDraftInitialization(binding,{prompt:text,whenDraftExists:'append'})==='applied'
-        }});
+        const binding=api.sessions.binding(sessionId);
+        const storeKey='gitbrain.note.4/'+sessionId;
+        const host={root,sessionId,frame,mode,storeKey,saved:binding&&notebooks.get(binding),
+          retain(data){if(binding)notebooks.set(binding,data)},
+          setMode(next){if(frame)frame.mode(next)},
+          locate(messageId){
+            const anchor=anchors.get(sessionId+'/'+messageId);
+            if(!anchor?.isConnected)return false;
+            frame?.mode('pair');
+            requestAnimationFrame(()=>{anchor.scrollIntoView({block:'center'});anchor.focus()});return true
+          },
+          append(text){
+            const scope=api.sessions.scope(sessionId);
+            const input=scope?.get('conversation')?.input;
+            if(!binding||!input||binding!==api.sessions.binding(sessionId))return false;
+            try{
+              if(input.requestDraftInitialization(binding,{prompt:text,whenDraftExists:'append'})!=='applied')return false
+            }catch{return false}
+            requestAnimationFrame(()=>{if(api.sessions.binding(sessionId)===binding)input.for?.(scope)?.focus?.()});
+            return true
+          }
+        };
+        const content=surface.current=mount(host);
         mounted.set(sessionId,content);
         const item=pending.get(sessionId);
-        if(item){pending.delete(sessionId);content.receive(item.text)}
+        if(item){pending.delete(sessionId);content.receive(item)}
         return ()=>{if(mounted.get(sessionId)===content)mounted.delete(sessionId);content.dispose()}
-      },[sessionId]);
-      return h('div',{ref,'data-gitbrain':'note',style:{width:'100%',height:'100%',minWidth:0,display:'block',overflow:'hidden'}})
+      },[sessionId,frame]);
+      useLayoutEffect(()=>{surface.current?.mode(mode)},[mode]);
+      return h('div',{ref,'data-gitbrain':'note','data-mode':mode||'side',style:{width:'100%',height:'100%',minWidth:0,display:'block',overflow:'hidden'}})
     }
     return {
-      inject:['slots','sidebarRightTabs','sidebarRight','sessions'],
+      inject:['slots','sidebarRightTabs','sidebarRight','sessions','uiConversation','layout'],
       apply(ctx){
         api=ctx;
+        ctx.slots.inject('sidebar.session.action',()=>ctx.slots.register({name:'sidebar.session.action',id,order:110},Sidebar));
+        ctx.slots.inject(frameSeat,()=>ctx.slots.register({name:frameSeat,id,order:90},Frame));
+        ctx.slots.inject(entrySeat,()=>ctx.slots.register({name:entrySeat,id,order:40},Entry));
         ctx.effect(()=>ctx.sidebarRightTabs.register({
           id,kind,keepMounted:true,title:()=> 'GitBrain',
           guide:[{id:'notebook',order:80,title:()=> 'GitBrain',description:()=> '把会话里的原句整理成笔记 · 体验版'}]
         }), 'GitBrain page');
-        ctx.slots.inject(seat,()=>ctx.slots.register({name:seat,key:id},Notebook));
+        ctx.slots.inject(seat,()=>ctx.slots.register({name:seat,key:id},SideDoor));
         ctx.slots.inject(selectionSeat,()=>ctx.slots.register({name:selectionSeat,id:id+'.pick',order:100},Pick));
-        ctx.slots.inject(replySeat,()=>ctx.slots.register({name:replySeat,id:id+'.reply',order:20},Manual))
+        ctx.slots.inject(replySeat,()=>ctx.slots.register({name:replySeat,id:id+'.reply',order:20},Reply))
       }
     }
   }

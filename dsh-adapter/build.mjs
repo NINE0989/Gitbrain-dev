@@ -10,10 +10,10 @@ const csp = html.match(/<meta\b[^>]*content-security-policy[^>]*>/i)?.[0] || '';
 assert(/default-src\s+'none'/i.test(csp) && !/https?:/i.test(csp), '请检查原型的离线内容安全策略');
 const id = 'dsh-gitbrain-prototype';
 const manifest = {
-  name: id, version: '0.3.0', private: true,
-  description: 'GitBrain · 个人笔记交互原型（演示数据）',
+  name: id, version: '0.4.0', private: true,
+  description: 'GitBrain · 摘录会话、整理笔记和追问（小组体验版）',
   type: 'module', main: './host.js',
-  engines: { dsh: '0.2.1-rc.3 || 0.3.0-rc.1' },
+  engines: { dsh: '0.3.0-rc.1' },
   exports: {
     '.': './host.js', './client': './client.js',
     './package.json': './package.json', './cordis.patch.yml': './cordis.patch.yml'
@@ -32,9 +32,11 @@ const js = html.split('const host=null; ')[1].split('\n})();</script>')[0];
 const client = read('client.template.js')
   .replaceAll('__PACKAGE_ID__', JSON.stringify(id))
   .replace('__GB_COMPONENT__',()=>JSON.stringify('<style>'+sheet+read('native.css')+'</style>'+mount))
+  .replace('__GB_NATIVE__',()=>read('session.js'))
   .replace('__GB_SCRIPT__',()=>js);
 const files = {
   'package.json': JSON.stringify(manifest, null, 2) + '\n',
+  'LICENSE-icons.txt': read('../LICENSE-icons.txt'),
   'host.js': 'export function apply() {}\n',
   'cordis.patch.yml': '- insert:\n    - id: gitbrain-prototype\n      name: ' + id + '\n',
   'client.js': client
@@ -46,7 +48,7 @@ runInNewContext(client, {window:{__ModuleLoader__:{load:value=>{row=value}}}});
 assert.equal(row.id,id);
 const plugin=row.factory(name=>{
   assert.equal(name,'react');
-  return {createElement:(tag,props)=>({tag,props})};
+  return {createContext:()=>null,createElement:(tag,props)=>({tag,props})};
 });
 const dispose=[],entries=new Map();
 plugin.apply({
@@ -58,6 +60,7 @@ plugin.apply({
   }
 });
 assert.equal(type.id,id);
+assert(entries.get('conversation.hero.frame') && entries.get('conversation.input.left'));
 assert(type.keepMounted && entries.get('sidebar.right.pane.tab'));
 assert(entries.get('conversation.chat.assistant-actions'));
 assert(entries.get('conversation.chat.selection-actions'));
@@ -72,4 +75,4 @@ for (const [name, text] of Object.entries(files)) {
   if (!check) writeFileSync(new URL(path, import.meta.url), text);
   assert(read(path) === text, path + ' 与源码不一致，请重新构建');
 }
-console.log('GitBrain · 面板注册、两种摘句入口、卸载和包一致性通过（模拟宿主）');
+console.log('GitBrain · 主视图、侧栏、摘句、卸载和包一致性通过（模拟宿主）');
