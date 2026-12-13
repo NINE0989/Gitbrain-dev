@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>GitBrain · 把新决定记下来</title>
+<style>html,body,#demo{height:100%;width:100%;margin:0}html{color-scheme:light dark}/* Deliberately scoped to the exercise. */
+.gb-story{--bg:light-dark(#fafbfc,#161719);--line:light-dark(#dbdfe5,#383a40);--ink:light-dark(#171c24,#f3f5f8);--dim:light-dark(#5c6470,#a9afb9);--paper:light-dark(white,#222427);--accent:light-dark(#1851c2,#95bbff);--ok:light-dark(#176b50,#6fdfbb);height:100%;overflow:auto;background:var(--bg);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;container-type:inline-size;scrollbar-gutter:stable both-edges}
+.gb-story *{box-sizing:border-box}
+.gb-story :is(h1,h2,p,footer,header){display:block;line-height:inherit;font:inherit;letter-spacing:0;margin:0;padding:0;color:inherit;border:none;background:none;height:auto;text-align:left;cursor:auto}
+.gb-story [hidden]{display:none!important}
+.gb-story svg{flex:none}
+.gb-story .gb-story-brand{font-size:20px;font-weight:680;display:flex;align-items:center;gap:9px;padding:20px 4%;letter-spacing:-.45px}
+.gb-story .gb-story-brand svg{color:var(--accent)}
+.gb-story .gb-story-brand span{font-size:13px;color:var(--dim);margin-left:8px;font-weight:400}
+.gb-story .gb-scene{max-width:1010px;margin:auto;padding:clamp(26px,8vh,104px) 32px 36px}
+.gb-story header{margin-bottom:clamp(26px,5vh,54px)}
+.gb-story h1{font-size:clamp(25px,3.5cqw,34px);font-weight:650;letter-spacing:-.03em;margin:6px 0 8px;line-height:1.45}
+.gb-story header p{color:var(--dim);font-size:16px}
+.gb-story .gb-small{font-size:13px;color:var(--dim)}
+.gb-story h2{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;margin:0 0 21px}
+.gb-story .gb-scenes{display:grid;grid-template-columns:1fr 1.06fr;gap:clamp(32px,7.2cqw,90px);align-items:start}
+.gb-story .gb-moment{position:relative;margin-left:8px;padding:0 0 24px 25px;border-left:1px solid var(--line)}
+.gb-story .gb-moment:last-child{padding-bottom:0;border-color:transparent}
+.gb-story .gb-moment:before{content:"";position:absolute;top:6px;left:-5px;background:var(--dim);width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 5px var(--bg)}
+.gb-story .gb-moment:last-child:before{background:var(--accent)}
+.gb-story .gb-moment b,.gb-story small{font-weight:450;color:var(--dim);font-size:13px;line-height:22px}
+.gb-story .gb-moment p{font-size:17px;line-height:1.75;margin:6px 0 0;border-radius:5px;transition:background .22s,box-shadow .22s}
+.gb-story .gb-moment:first-of-type p{color:var(--dim)}
+.gb-story .gb-moment.linked p{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.gb-story button{border:0;border-radius:10px;padding:8px 12px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-weight:500;font-size:14px;line-height:1.6;cursor:pointer;background:none;color:var(--dim);white-space:nowrap;transition:background .15s,transform .15s}
+.gb-story button:enabled:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.gb-story button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.gb-story button:disabled{cursor:default}
+.gb-story .gb-take{margin-top:18px}
+.gb-story .gb-take:enabled,.gb-story .gb-save:enabled{background:light-dark(#205acb,#a0c0fc);padding:10px 17px;color:light-dark(white,#0e2147);font-weight:600}
+.gb-story .gb-take:enabled:hover,.gb-story .gb-save:enabled:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.gb-story .gb-take:disabled{padding-inline:0;color:var(--ok)}
+.gb-story .gb-paper{padding:24px 26px 16px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 8px 27px #00000006;transition:border-color .22s}
+.gb-story .gb-paper-top,.gb-story .gb-actions-row{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.gb-story .gb-paper-top strong{font-size:17px;font-weight:620}
+.gb-story .gb-previous{font-size:18px;line-height:1.9;margin:21px 0 22px;white-space:pre-wrap;overflow-wrap:anywhere}
+.gb-story .gb-actions-row{border-top:1px solid var(--line);padding-top:12px;margin-inline:-7px;justify-content:flex-end;gap:2px}
+.gb-story .gb-actions-row button:first-child{margin-right:auto}
+.gb-story .gb-outcome:not(:empty){color:var(--accent);font-size:13px;padding-bottom:13px}
+.gb-story .gb-paper.editing{border-color:var(--accent)}
+.gb-story .editing .gb-previous{font-size:14px;line-height:1.65;color:var(--dim);margin-block:13px;text-decoration:line-through}
+.gb-story .editing label{color:var(--dim);font-size:13px}
+.gb-story textarea{display:block;min-height:90px;max-height:24vh;resize:vertical;field-sizing:content;padding:10px 13px;width:100%;font:17px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;outline:0;margin:5px 0 17px}
+.gb-story textarea:focus{border-color:var(--accent)}
+.gb-story .done small{color:var(--ok)}
+.gb-story footer{margin-top:clamp(26px,7vh,85px);color:var(--dim);font-size:13px}
+.gb-story footer button{padding-left:0;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+ .gb-story .editing textarea,.gb-story .done .gb-previous{animation:gbFade .24s ease-out}
+ @keyframes gbFade{from{transform:translateY(6px);opacity:.3}}
+}
+@container(max-width:770px){
+ .gb-story .gb-scene{padding:18px 22px 35px;max-width:560px}
+ .gb-story .gb-scenes{grid-template-columns:1fr;gap:30px}
+ .gb-story h2{margin-bottom:12px}
+ .gb-story .gb-paper{padding:18px}
+ .gb-story .gb-moment p,.gb-story .gb-previous{font-size:16px}
+ .gb-story .gb-actions-row button{font-size:13px;padding:7px}
+ .gb-story .gb-moment{padding-bottom:15px}
+}
+</style>
+<div id="demo"></div><script>// Same offline exercise for the extension and the shareable HTML preview.
+function decisionExample(container,options={}){
+  const before='先做一个独立网站，把聊天记录复制进去整理。';
+  const after='先做 dsh 插件，直接在对话里记笔记。网站暂缓。';
+  const glyph=(name,size=18)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+({
+    note:'<rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 8h4m-4 4h4m-4 4h4m4-8h5m-5 4h4"/>',
+    chat:'<path d="M4 16a9 9 0 1 1 4 4l-5 1 1-5Z"/><path d="M8 10h8m-8 4h5"/>',
+    done:'<path d="m5 12 4 4L19 6"/>',
+    arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+    pen:'<path d="m15 5 4 4M4 20l4-1L21 6l-3-3L5 16l-1 4ZM13 20h8"/>',
+    back:'<path d="m9 5-5 5 5 5m-5-5h10a5 5 0 1 1 0 10h-2"/>',
+    source:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 1 0 7 7l2-2"/>',
+    mark:'<path d="M5 7v3c0 6 7 1 7 7m7-10v3c0 6-7 1-7 7"/><circle cx="5" cy="5" r="2.6"/><circle cx="19" cy="5" r="2.6"/><circle cx="12" cy="19" r="2.6"/>'
+  })[name]+'</svg>';
+  const state=options.state||{};
+  const history=state.history||[];
+  let saved=state.saved||'',editing=!!state.editing,showing=false;
+  const local=options.standalone;
+  container.innerHTML='<section class="gb-story">'+
+    (local?'<div class="gb-story-brand">'+glyph('mark',24)+' GitBrain <span>交互示例</span></div>':'')+
+    '<div class="gb-scene">'+
+      '<header><div class="gb-small">'+(local?'离线体验':'交互示例')+'</div>'+
+      '<h1>把聊天里的新决定记下来</h1>'+
+      '<p>你们原本打算做网站，刚刚改了主意。更新笔记，明天就不用翻聊天记录了。</p></header>'+
+      '<div class="gb-scenes">'+
+        '<section class="gb-discuss"><h2>'+glyph('chat')+'小组讨论 <small>虚构示例</small></h2>'+
+          '<div class="gb-moment" data-turn="old"><b>昨天</b><p>'+before+'</p></div>'+
+          '<div class="gb-moment" data-turn="new"><b>今天</b><p>'+after+'</p>'+
+            '<button type="button" class="gb-take" data-example="update">用这句更新笔记 '+glyph('arrow',17)+'</button>'+
+          '</div></section>'+
+        '<section class="gb-notes"><h2>'+glyph('note')+'我的笔记</h2>'+
+          '<div class="gb-paper"><div class="gb-paper-top"><strong>第一版做什么？</strong><small aria-live="polite"></small></div>'+
+          '<p class="gb-previous"></p><div class="gb-new-line"><label>修改后<textarea aria-label="笔记内容" maxlength="500" rows="3"></textarea></label></div>'+
+          '<div class="gb-outcome"></div><div class="gb-actions-row"></div>'+
+          '</div></section>'+
+      '</div><footer>'+(local?'示例修改只在当前页面有效，不影响小组文件。':'<button type="button" data-example="own">开始写我的笔记 '+glyph('arrow',15)+'</button>')+'</footer>'+
+    '</div></section>';
+  const get=s=>container.querySelector(s);
+  const input=get('textarea'),panel=get('.gb-paper'),action=get('.gb-take');
+  input.value=state.draft??after;
+  function persistState(){
+    Object.assign(state,{saved,history,editing,draft:input.value});
+    options.changed?.()
+  }
+  const button=(cmd,label,k='',style='')=>'<button class="'+style+'" type="button" data-example="'+cmd+'">'+(k?glyph(k,16):'')+label+'</button>';
+  function refresh(){
+    const previous=get('.gb-previous');
+    previous.textContent=saved||before;
+    panel.classList.toggle('editing',editing);
+    panel.classList.toggle('done',!!saved&&!editing);
+    get('.gb-new-line').hidden=!editing;
+    get('.gb-paper-top small').textContent=editing?'还没保存':saved?'已更新':'昨天记下的';
+    action.disabled=editing||!!saved;
+    action.innerHTML=editing?glyph('pen',16)+' 正在编辑':saved?glyph('done',16)+' 已记到笔记':'用这句更新笔记 '+glyph('arrow',17);
+    get('.gb-actions-row').innerHTML=editing?button('cancel','取消')+button('save','保存修改','done','gb-save'):
+      button('source',showing?'收起出处':'查看出处','source')+(saved?button('edit','编辑','pen')+button('undo','撤销','back'):'');
+    get('.gb-outcome').textContent=showing?'来自小组讨论 · '+(saved?'今天':'昨天'):'';
+    for(const el of container.querySelectorAll('[data-turn]'))el.classList.toggle('linked',showing&&el.dataset.turn===(saved?'new':'old'));
+    if(editing)get('[data-example=save]').disabled=!input.value.trim()||input.value.trim()===(saved||before);
+    persistState()
+  }
+  input.oninput=()=>{get('[data-example=save]').disabled=!input.value.trim()||input.value.trim()===(saved||before);persistState()};
+  container.onclick=e=>{
+    const cmd=e.target.closest('[data-example]')?.dataset.example;
+    if(!cmd)return;
+    if(cmd==='own')return options.start?.();
+    if(cmd==='source')showing=!showing;
+    else {
+      showing=false;
+      if(cmd==='edit'||cmd==='update'){
+        input.value=cmd==='edit'?saved:after;editing=true
+      }
+      if(cmd==='save'){if(!input.value.trim())return;history.push(saved);saved=input.value.trim();editing=false}
+      if(cmd==='cancel')editing=false;
+      if(cmd==='undo'){saved=history.pop()||'';input.value=saved||after;editing=false}
+    }
+    refresh();
+    if(editing){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}
+    if(cmd==='source'&&showing)get('.linked').scrollIntoView({block:'nearest'});
+    if(cmd==='update'||cmd==='edit'||cmd==='save')panel.scrollIntoView({block:'nearest'})
+  };
+  container.onkeydown=e=>{
+    if(e.key==='Escape'&&editing&&!e.isComposing){e.preventDefault();e.stopPropagation();editing=false;refresh();action.focus({preventScroll:true})}
+  };
+  refresh()
+}
+
+decisionExample(document.getElementById('demo'),{standalone:true});</script></html>

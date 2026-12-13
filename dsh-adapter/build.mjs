@@ -4,13 +4,25 @@ import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8').replaceAll('\r\n','\n');
+const demo = read('example.js'), demoCSS = read('example.css');
+const offline = `<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>GitBrain · 把新决定记下来</title>
+<style>html,body,#demo{height:100%;width:100%;margin:0}html{color-scheme:light dark}${demoCSS}</style>
+<div id="demo"></div><script>${demo}
+decisionExample(document.getElementById('demo'),{standalone:true});</script></html>
+`;
+const demoURL=new URL('../preview/first-try.html',import.meta.url);
+if (!process.argv.includes('--check')) writeFileSync(demoURL,offline);
+assert.equal(read('../preview/first-try.html'),offline);
 const html = read('../index.html');
 assert(/<!doctype html>/i.test(html) && /<\/html>/i.test(html), '先生成单文件 index.html');
 const csp = html.match(/<meta\b[^>]*content-security-policy[^>]*>/i)?.[0] || '';
 assert(/default-src\s+'none'/i.test(csp) && !/https?:/i.test(csp), '请检查原型的离线内容安全策略');
 const id = 'dsh-gitbrain-prototype';
 const manifest = {
-  name: id, version: '0.4.0', private: true,
+  name: id, version: '0.5.0', private: true,
   description: 'GitBrain · 摘录会话、整理笔记和追问（小组体验版）',
   type: 'module', main: './host.js',
   engines: { dsh: '0.3.0-rc.1' },
@@ -31,8 +43,8 @@ const mount = html.split('<body>')[1].split('<script>')[0];
 const js = html.split('const host=null; ')[1].split('\n})();</script>')[0];
 const client = read('client.template.js')
   .replaceAll('__PACKAGE_ID__', JSON.stringify(id))
-  .replace('__GB_COMPONENT__',()=>JSON.stringify('<style>'+sheet+read('native.css')+'</style>'+mount))
-  .replace('__GB_NATIVE__',()=>read('session.js'))
+  .replace('__GB_COMPONENT__',()=>JSON.stringify('<style>'+sheet+read('native.css')+demoCSS+'</style>'+mount))
+  .replace('__GB_NATIVE__',()=>demo+'\n'+read('session.js'))
   .replace('__GB_SCRIPT__',()=>js);
 const files = {
   'package.json': JSON.stringify(manifest, null, 2) + '\n',

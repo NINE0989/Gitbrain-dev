@@ -142,7 +142,7 @@ window.__ModuleLoader__.load({
         return ()=>{if(frames.get(sessionId)===frame){frames.delete(sessionId);if(navigation?.sessionId===sessionId)publish(null)}}
       },[sessionId,frame,blank]);
       if(!sessionId)return null;
-      return h('button',{type:'button','data-gb-entry':'',title:'打开 GitBrain · 整理这次会话',
+      return h('button',{type:'button','data-gb-entry':'',title:'GitBrain · 把有用的回答记成笔记',
         style:actionStyle,onClick:e=>{if(frame)frame.opener=e.currentTarget;open(sessionId)}},
         h('svg',{viewBox:'0 0 20 20',width:17,height:17,fill:'none',stroke:'currentColor',strokeWidth:1.6,'aria-hidden':true},
           h('path',{d:'M4 5.5v3C4 13 10 10 10 15M16 5.5v3C16 13 10 10 10 15'}),
@@ -207,7 +207,7 @@ window.__ModuleLoader__.load({
       root.addEventListener('keydown',e=>{
         if(e.key!=='Escape'||e.isComposing||composing||e.repeat||e.defaultPrevented)return;
         // Dialogs and local layers have their own Escape behavior.
-        if($('dialog').open||u.chatOnly||u.left||u.fly||u.proposalOpen||u.graph||u.panel)return;
+        if($('gb-demo-slot')?.querySelector('.editing')||$('dialog').open||u.chatOnly||u.left||u.fly||u.proposalOpen||u.graph||u.panel)return;
         e.preventDefault();e.stopPropagation();returnToChat()
       },{capture:true,signal:controller.signal});
       const observer=new ResizeObserver(()=>{syncPane();host.draw()});
@@ -216,7 +216,7 @@ window.__ModuleLoader__.load({
         mode(next){host.mode=next;syncPane();host.draw();host.refreshNav()},
         navigate(cmd){
           if($('dialog').open)return toast('请先处理当前窗口');
-          if(u.transport?.type==='ask'||u.transport?.type==='clip')return toast('请先处理当前输入');
+          if(u.capture||u.transport?.type==='ask'||u.transport?.type==='clip')return toast('请先处理当前输入');
           if(current()&&dirty(current())&&!sync())return;
           if(cmd==='doc:'+current()?.id&&!u.transport)return;
           u.transport=null;act(cmd)

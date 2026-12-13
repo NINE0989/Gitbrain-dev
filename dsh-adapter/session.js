@@ -96,10 +96,10 @@ function storagePanel(){
 function noteMenu(d){
   cache.item=d.id;
   modal(d.title,'<div class="menulist">'+btn('rename:'+d.id,'重命名','pencil')+
-    btn('version:0','历史版本','history')+
+    btn('version:0','历史版本','history')+btn('gbStory','试试更新笔记','book-open')+
     (d.nodes.length?btn('graph','问题路径','git-branch'):'')+
     (d.tray.length&&!d.proposal?btn('gbOrganize','整理摘句','quote'):'')+
-    btn('export','带回会话','corner-up-left')+
+    btn('export','分享正文','corner-up-left')+
     btn('gbCopyNote','复制正文','copy')+
     btn('duplicate:'+d.id,'创建副本','file-plus-2')+
     btn('settings','保存与恢复','hard-drive')+
@@ -188,7 +188,8 @@ host.start=data=>{
   example.tray=example.nodes.slice(1).map(n=>({
     id:uid(),text:getA(n).extract,nid:n.id,aid:getA(n).id,title:n.title,range:'',condition:'',on:false
   }));
-  if(host.frame?.blank===false){
+  {
+    data.intro=host.frame?.blank!==false;
     const book=createDoc('会话笔记','');
     data.docs.unshift(book);data.open=book.id
   }
@@ -210,6 +211,82 @@ host.refreshNav=()=>{
 function targetBlock(d){
   return block(d.proposal?.bid)||block(u.dropTarget)||block(u.sel?.bid)||d.blocks[0]
 }
+// A single quote can go straight into a note. Multiple sources stay opt-in.
+function startCapture(d,item){
+  if(!sync())return;
+  focusBody();u.read=true;u.organize=false;u.trace=null;
+  const raw=item.text.trim();
+  const parts=raw.split(/(?<=[。！？!?])|\n+/u).map(s=>s.trim()).filter(Boolean);
+  const long=len(raw)>180;
+  const target=d.blocks.filter(z=>z.t.trim()).at(-1)||d.blocks[0];
+  u.capture={...item,doc:d.id,base:version(d).n,target:target.id,before:target.t,
+    original:long?'':raw,value:long?'':raw,parts:long?parts:[],long,replace:false};
+  u.story=false;
+  if(host.mode==='off')switchLayout(true);
+  render(true);
+  if(!raw)$('gbQuote')?.focus({preventScroll:true})
+}
+function captureView(d,t){
+  const pick=t.long&&!t.original&&!t.manual;
+  const existing=d.blocks.some(row=>row.t.trim());
+  const label=t.replace?'保存修改':'保存到笔记';
+  const selector=pick?'<div class="gb-parts">'+t.parts.slice(0,t.limit||12).map((text,i)=>
+    '<button data-do="gbPart:'+i+'">'+E(cut(text,158))+icon('plus',15)+'</button>').join('')+
+    (t.parts.length>(t.limit||12)?btn('gbMoreParts','查看更多','chevron-down','light'):'')+'</div>':'';
+  return '<section class="gb-capture '+(t.replace?'replacing':'')+'"><div class="gb-line"><strong>'+
+    (pick?'想留下哪一句？':t.replace?'更新笔记':'摘到笔记')+'</strong><div class="grow"></div>'+
+    ib('gbCancel','x','取消本次摘录','light')+'</div>'+
+    (pick?selector+btn('gbManual','自己摘写','pen-line','light'):
+      ((existing&&!d.proposal)?'<div class="gb-kind">'+btn('gbAdd','另记一条','','', '',false)+
+        btn('gbReplace','更新已有内容','','','',false)+'</div>':'')+
+      (t.replace?'<div class="gb-was">'+(d.blocks.length>1?'<label>替换<select id="gbSelect">'+d.blocks.map((b,i)=>'<option value="'+b.id+'" '+(t.target===b.id?'selected':'')+'>'+(i+1)+'　'+E(cut(b.t||'空白段落',36))+'</option>').join('')+'</select></label>':'<span>原文</span>')+'<del>'+E(t.before)+'</del></div>':'')+
+      '<textarea id="gbQuote" aria-label="要记下的内容" placeholder="粘贴或写下要记住的话" rows="3">'+E(t.value)+'</textarea>'+
+      '<div class="gb-actions">'+(t.long?btn('gbResetPart','重选原句','chevron-left','light'):'')+
+      (!t.replace&&t.original?btn('gbCollect','收藏原句','bookmark','light','先收进摘句，稍后可以一起整理'):'')+
+      '<div class="grow"></div>'+
+      (d.proposal?btn('gbCancel','先处理未完成的修改','','primary'):
+        btn('gbSave',label,'check','primary','',!t.value.trim()||t.replace&&t.value===t.before)))+
+      (pick?'':'</div>')+'</section>'
+}
+function commitCapture(collect){
+  const d=current(),t=u.capture;
+  if(!t||d.id!==t.doc)return;
+  const text=t.value.trim();
+  if(!text||len(text)>50000)return toast('请留下 1 到 50,000 个字');
+  const source=t.original||text;
+  const s={id:uid(),aid:uid(),messageId:t.messageId,nid:'',text:source,title:t.source,
+    on:false,condition:'',range:''};
+  const prev=d.tray.find(it=>it.text===source&&it.messageId===s.messageId);
+  if(collect){
+    if(!prev)d.tray.push(s);
+    u.capture=null;u.read=true;persist();render(true);
+    return toast(prev?'已经收藏过了':'已收藏原句','gbOrganize','整理摘句')
+  }
+  const target=block(t.target);
+  if(d.proposal||version(d).n!==t.base||!target||target.t!==t.before||dirty(d))return toast('笔记已经变了，先复制你的修改。','gbCopyCapture','复制');
+  const after=!t.replace&&!!target.t.trim();
+  const p={id:uid(),n:t.base,bid:target.id,from:0,before:after?'':target.t,after,items:[prev||s],
+    text,generated:source,rev:d.rev,stale:''};
+  const issue=reason(p,d);if(issue)return toast(issue);
+  if(!prev)d.tray.push(s);
+  d.proposal=p;
+  u.capture=null;u.read=true;u.recent=t.base+1;
+  confirmPatch()
+}
+function undoOne(){
+  const d=current(),v=version(d),old=d.versions.at(-2);
+  if(!old||v.n!==u.recent||dirty(d)||d.proposal)return toast('笔记已经变了，请从历史版本恢复');
+  d.blocks=clone(old.blocks);d.links=clone(old.links);d.title=old.title;
+  u.recent=null;u.trace=null;u.dropTarget=null;u.sel=null;
+  append(d,'撤销修改',{restored:old.n,force:true});render(true);toast('已撤销')
+}
+function insertWarning(){
+  const t=u.transport;
+  if(!t||t.type==='clip')return;
+  modal('放进 dsh 输入框？',note('不会自动发送。发送后，dsh 可能把文字当作任务执行。如果只想留下笔记，可以直接取消。')+
+    box(E(outgoing(t)),'pre'),btn('close','取消')+btn('gbInsert','只放入草稿','corner-up-left','primary'))
+}
+
 function primaryNote(){
   const d=current();
   if(d&&!d.example)return d;
@@ -224,7 +301,7 @@ function switchLayout(pair){
 }
 function focusBody(){closeFly();closeDialog();u.panel='';u.left=false;u.graph=false}
 function readyFor(text){
-  focusBody();u.transport=text;switchLayout(true);
+  focusBody();u.transport=text;
   render(true);$('hostDraft')?.focus({preventScroll:true})
 }
 function question(value,question=''){
@@ -234,7 +311,10 @@ host.receive=item=>{
   if(!$('app')||!db.logged)return;
   if(u.transport&&u.transport.type!=='draft'&&u.transport.value.trim())return toast('请先处理当前输入，文字仍保留在这里');
   if($('dialog').open)return toast('请先处理当前窗口');
+  if(u.capture&&u.capture.value.trim())return toast('请先保存或取消这次摘录');
+  db.intro=false;
   const d=primaryNote();
+  if(!d.request||!item.text)return startCapture(d,item);
   readyFor({type:'clip',value:item.text,original:item.text,source:item.source,messageId:item.messageId,doc:d.id})
 };
 host.handoff=()=>{
@@ -277,7 +357,7 @@ function sendToComposer(){
   if(t.request&&!t.include)return toast('合写需要附上所选摘句');
   if(!t.value.trim())return toast('不能插入空白文字');
   const text=outgoing(t);
-  t.busy=true;
+  t.busy=true;switchLayout(true);
   if(!host.append(text)){t.busy=false;return toast('输入框暂不可用，文字已保留','gbCopy','复制')}
   if(t.type==='ask'){
     if(t.request)d.request=t.request;
@@ -306,10 +386,10 @@ host.original=t=>(t.original?'<details><summary>查看手改前原文</summary><
 host.byline=v=>{
   const isOpen=u.trace===v.n;
   const action=btn('source:'+v.n,isOpen?'收起来源':v.record.items?.length?v.record.items.length+' 条来源':'修改记录','quote','source');
-  return '<div class="gb-byline">'+action.replace('<button','<button aria-expanded="'+isOpen+'"')+(isOpen?provenance(v):'')+'</div>'
+  return '<div class="gb-byline">'+action.replace('<button','<button aria-expanded="'+isOpen+'"')+(u.recent===v.n&&v.n===version(current()).n?btn('gbUndo','撤销','undo-2','light'):'')+(isOpen?provenance(v):'')+'</div>'
 };
 host.beforeCommit=(p,b)=>{
-  u.read=true;u.organize=false;
+  u.read=true;u.organize=false;u.recent=version(current()).n+1;
   u.receipt='';u.dropTarget=b.id;u.last=null;
   current().tray.forEach(it=>{it.on=false})
 };
@@ -331,7 +411,27 @@ function compose(d){
 }
 host.act=(k,v,w)=>{
   const d=current(),t=u.transport;
+  if(u.capture&&['doc','new','menu','left','version','history','export','rename','settings','gbPaste'].includes(k)){
+    toast('请先保存或取消这次摘录');return true
+  }
+  if(['doc','new','left','search'].includes(k))db.intro=false;
   switch(k){
+  case 'gbCancel':u.capture=null;render(true);return true;
+  case 'gbCopyCapture':copyText(u.capture.value);return true;
+  case 'gbCollect':commitCapture(true);return true;
+  case 'gbSave':commitCapture(false);return true;
+  case 'gbUndo':undoOne();return true;
+  case 'gbManual':u.capture.manual=true;render();$('gbQuote')?.focus();return true;
+  case 'gbResetPart':u.capture.manual=false;u.capture.original='';u.capture.value='';render();return true;
+  case 'gbMoreParts':u.capture.limit=(u.capture.limit||12)+12;render();return true;
+  case 'gbPart':u.capture.original=u.capture.value=u.capture.parts[Number(v)];render();return true;
+  case 'gbAdd':case 'gbReplace':{
+    const c=u.capture;c.replace=k==='gbReplace';
+    if(!c.replace){const b=d.blocks.filter(z=>z.t.trim()).at(-1)||d.blocks[0];c.target=b.id;c.before=b.t}
+    render();return true
+  }
+  case 'gbStory':closeDialog();u.story=true;render(true);return true;
+  case 'gbBegin':u.story=false;db.intro=false;u.read=true;persist();render(true);return true;
   case 'menu':noteMenu(d);return true;
   case 'gbChoices':inputChoices(d);return true;
   case 'source':if($('dialog').open){closeDialog();return true}
@@ -346,7 +446,7 @@ host.act=(k,v,w)=>{
   }
   case 'drop':{const i=Number(v);closeDialog();reviseTray(list=>list.splice(i,1));toast('摘句已移除','undoTray','撤销');return true}
   case 'up':case 'down':closeDialog();reorder(Number(v),Number(v)+(k==='up'?-1:1));return true;
-  case 'gbCopyNote':closeDialog();copyText(words(d.blocks));return true;
+  case 'gbCopyNote':closeDialog();if(sync())copyText(words(d.blocks));return true;
   case 'gbPlace':askForPlace(d);return true;
   case 'gbSetPlace':u.dropTarget=$('gbBlock').value;u.placement=q('input[name="how"]:checked').value;closeDialog();render();return true;
   case 'settings':storagePanel();return true;
@@ -375,13 +475,14 @@ host.act=(k,v,w)=>{
   case 'later':u.read=true;break;
   case 'reject':u.read=false;break;
   case 'gbMore':modal('编辑选项',btn('copyPatch','复制这段文字','copy')+btn('bind',d.proposal.bind?'已关联前提':'关联前提','link-2'));return true;
-  case 'gbNav':if(innerWidth<1024){act('left')}else api.layout.toggleSidebar();return true;
+  case 'gbNav':if(innerWidth<1024){if(!u.capture)act('left')}else api.layout.toggleSidebar();return true;
   case 'gbPair':switchLayout(host.mode!=='pair');return true;
-  case 'gbLive':primaryNote();switchLayout(true);return true;
+  case 'gbLive':db.intro=false;primaryNote();return true;
   case 'gbAsk':question(checked().map(x=>x.text).join('\n\n'),'请比较这些说法，哪些可以合并，哪些需要保留各自的条件？');return true;
   case 'gbReturn':u.transport=null;render(true);return true;
   case 'gbCopy':if(t)copyText(outgoing(t));return true;
-  case 'gbAppend':sendToComposer();return true;
+  case 'gbAppend':insertWarning();return true;
+  case 'gbInsert':closeDialog();sendToComposer();return true;
   case 'gbClip':clip();return true;
   case 'gbLocate':if(host.locate(decodeURIComponent(v)))closeDialog();else toast('原答当前未加载，保留摘句供核对');return true;
   case 'gbPaste':host.receive({text:'',source:'手动粘贴'});return true;
@@ -420,7 +521,7 @@ host.act=(k,v,w)=>{
 };
 function transport(d,t){
   const clip=t.type==='clip',ask=t.type==='ask';
-  const title=t.type==='ask'&&t.title?t.title:(clip?'摘到笔记':ask?'带到 dsh 追问':'带回会话');
+  const title=t.type==='ask'&&t.title?t.title:(clip?'摘到笔记':ask?'继续追问':'分享笔记');
   const returning=clip&&d.request&&!d.proposal;
   return '<div id="sheet"><div class="gb-route"><div class="gb-kicker">'+
     icon(clip?'quote':'corner-up-left',16)+(clip?'放入「'+E(d.title)+'」':ask?'会话草稿':'笔记 · v'+t.n)+'</div>'+
@@ -433,10 +534,10 @@ function transport(d,t){
       '<div class="gb-print">'+(t.full?'<h2>'+E(t.title)+'</h2>':'')+E(t.value)+'</div>')+
     (t.needs?'<label class="gb-choice"><input id="gbReady" type="checkbox" '+(t.checked?'checked':'')+'>仍有提案或待核内容，仅带回当前确认稿</label>':'')+
     (returning?note('这是刚才请 dsh 写的那一段吗？点「用这版改稿」可以先看效果。'):'')+
-    (!clip?note('会接在已有文字后面，由你发送。'):'')+
+    (!clip?note('复制后可以粘贴到任意文档。'):'')+
     '<div class="gb-actions">'+btn('gbReturn','返回笔记','chevron-left','light')+'<div class="grow"></div>'+
-    (!clip?btn('gbCopy','复制','copy','light'):'')+
-    (clip?btn('gbClip','摘下这句','plus',returning?'light':'primary')+(returning?btn('gbReply','用这版改稿','git-merge','primary'):''):btn('gbAppend','放入草稿','corner-up-left','primary','',t.needs&&!t.checked))+'</div></div></div>'
+    (!clip?btn('gbAppend','放入 dsh 草稿','corner-up-left','light','',t.needs&&!t.checked):'')+
+    (clip?btn('gbClip','摘下这句','plus',returning?'light':'primary')+(returning?btn('gbReply','用这版改稿','git-merge','primary'):''):btn('gbCopy','复制','copy','primary','',t.needs&&!t.checked))+'</div></div></div>'
 }
 host.revise=p=>{
   const warning=reason(p),b=block(p.bid);
@@ -456,11 +557,14 @@ host.sheet=d=>{
     (host.frame?'<button type="button" class="gb-library" data-do="gbNav" title="展开或收起导航">'+icon('panel-left',16)+' GitBrain '+icon('chevron-down',12)+'</button>':btn('left','笔记库'+icon('chevron-down',13),'notebook-tabs'))+
     '<div class="grow"></div>'+(host.frame?'<button class="btn gb-mode" data-do="gbPair">'+icon('columns-2',16)+
       '<span class="gb-pair">对照会话</span><span class="gb-solo">专注写作</span></button>':'')+'</div>';
+  if(!u.panel&&!t&&!u.capture&&(u.story||db.intro)){
+    return '<section class="center">'+bar+'<div id="gb-demo-slot"></div></section>'
+  }
   if(t)return '<section class="center">'+bar+transport(d,t)+'</section>';
   const editing=d.proposal&&u.proposalOpen;
   const locating=editing&&!block(d.proposal.bid);
   const arranging=!d.proposal&&d.tray.length&&(u.organize||!u.read&&!originOf(d,b));
-  if(!u.panel&&!u.graph&&!locating&&(editing||arranging)){
+  if(!u.capture&&!u.panel&&!u.graph&&!locating&&(editing||arranging)){
     return '<section class="center">'+bar+braid(d,!!editing)+'</section>'
   }
   const history='<button class="btn light" data-do="version:0" id="sync" title="历史版本">'+syncLabel()+'</button>';
@@ -471,25 +575,27 @@ host.sheet=d=>{
     (d.kind==='attention'?btn('gbDiagram',u.seeGraph?'收起图解':'看图解','activity','light'):'');
   return '<section class="center">'+bar+(u.graph?graph(d):'')+'<div id="sheet">'+
     '<article class="gb-note"><div class="gb-caption">'+
-    (d.example?'<span class="gb-demo">示例</span>'+btn('gbLive','整理我的对话','arrow-right','light'):btn('left','笔记库','notebook-tabs','light'))+
-    '<div class="grow"></div>'+history+ib('menu','ellipsis','笔记选项','light')+
-    '</div><h1 data-do="rename" tabindex="0" role="button">'+E(d.title)+'</h1>'+
-    (tools?'<div class="gb-actions gb-tools">'+tools+'</div>':'')+
+    (u.capture?'':(d.example?'<span class="gb-demo">示例</span>'+btn('gbLive','整理我的对话','arrow-right','light'):btn('left','笔记库','notebook-tabs','light'))+
+    '<div class="grow"></div>'+history+ib('menu','ellipsis','笔记选项','light'))+
+    '</div><h1 '+(u.capture?'class="gb-fixed-title"':'data-do="rename" tabindex="0" role="button"')+'>'+E(d.title)+'</h1>'+
+    (u.capture?captureView(d,u.capture):(tools?'<div class="gb-actions gb-tools">'+tools+'</div>':''))+
     (d.alt?btn('drafts','查看草稿','file-clock','amber'):'')+
     (d.kind==='formula'?btn('condition','调整前提','sliders-horizontal','link'):'')+
     (pending(d).length?btn('conditions',pending(d).length+' 段待复核','list','link'):'')+
     (d.proposal?locating?proposal(d.proposal):btn('resume','继续修改','pen-line','primary'):'')+
-    (!d.example&&!d.tray.length&&!words(d.blocks).trim()?'<div class="gb-start">'+
+    (!u.capture&&!d.example&&!d.tray.length&&!words(d.blocks).trim()?'<div class="gb-start">'+
       btn('gbPaste','粘贴原句','quote','outline')+note('也可以在对话中选中文字，点「摘到笔记」。')+'</div>':'')+
-    d.blocks.map((item,i)=>'<div class="gb-par">'+paragraph(d,item,i)+'</div>').join('')+
-    '<div class="gb-foot">'+btn('addBlock','添加段落','plus','light')+
+    (u.capture?'':d.blocks.map((item,i)=>'<div class="gb-par">'+paragraph(d,item,i)+'</div>').join(''))+
+    '<div class="gb-foot" '+(u.capture?'hidden':'')+'>'+btn('addBlock','添加段落','plus','light')+
     (!d.example&&d.tray.length?btn('gbPaste','粘贴原句','quote','light'):'')+'<div class="grow"></div>'+
-    '<button class="btn gb-clean backChat" data-do="export" '+(!words(d.blocks).trim()?'hidden':'')+'>'+icon('corner-up-left',16)+'带回会话</button></div>'+
+    '<button class="btn gb-clean backChat" data-do="gbCopyNote" '+(!words(d.blocks).trim()?'hidden':'')+'>'+icon('copy',16)+'复制笔记</button></div>'+
     (u.seeGraph&&d.kind==='attention'?figure():'')+'</article></div></section>'
 };
 let pendingDraw;
 host.draw=()=>{
   host.refreshNav();
+  const lesson=$('gb-demo-slot');
+  if(lesson&&!lesson.childElementCount)decisionExample(lesson,{state:db.story||(db.story={}),changed:host.save,start:()=>act('gbBegin')});
   cancelAnimationFrame(pendingDraw);
   pendingDraw=requestAnimationFrame(flowLines)
 };
@@ -512,9 +618,11 @@ host.listen=()=>{
   root.addEventListener('dragend',()=>{dragged=null},{signal:controller.signal});
   window.addEventListener('pagehide',host.flush,{signal:controller.signal});
   root.addEventListener('input',e=>{
-    if(e.target.id==='hostDraft'&&u.transport)u.transport.value=e.target.value
+    if(e.target.id==='hostDraft'&&u.transport)u.transport.value=e.target.value;
+    if(e.target.id==='gbQuote'&&u.capture){const c=u.capture;c.value=e.target.value;const save=q('[data-do=gbSave]');if(save)save.disabled=!c.value.trim()||c.replace&&c.before===c.value}
   },{signal:controller.signal});
   root.addEventListener('change',e=>{
+    if(e.target.id==='gbSelect'&&u.capture){u.capture.target=e.target.value;u.capture.before=block(e.target.value).t;render();return}
     const t=u.transport;
     if(!t)return;
     const key={gbTitle:'full',gbInclude:'include',gbReady:'checked'}[e.target.id];
