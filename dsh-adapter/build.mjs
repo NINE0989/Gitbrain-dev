@@ -22,7 +22,7 @@ const csp = html.match(/<meta\b[^>]*content-security-policy[^>]*>/i)?.[0] || '';
 assert(/default-src\s+'none'/i.test(csp) && !/https?:/i.test(csp), '请检查原型的离线内容安全策略');
 const id = 'dsh-gitbrain-prototype';
 const manifest = {
-  name: id, version: '0.7.0', private: true,
+  name: id, version: '0.7.1', private: true,
   description: 'GitBrain · 摘录会话、整理笔记和追问（小组体验版）',
   type: 'module', main: './host.js',
   engines: { dsh: '0.3.0-rc.1' },

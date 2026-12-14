@@ -44,13 +44,24 @@ window.__ModuleLoader__.load({
     return reply.value;
   }
   let workspaceKey;
+  // A cold host may not have finished connecting or checking its drive.
+  // Retry only the two idempotent startup reads, never mutations or requests to a model.
+  async function readOnceMore(payload) {
+    try {return await call('storage',{payload})}
+    catch (error) {
+      if (!['disk','offline'].includes(error.code)) throw error;
+      await new Promise(resolve=>setTimeout(resolve,350));
+      return call('storage',{payload});
+    }
+  }
   async function getWorkspace(){
-    const result=await call('storage',{payload:{op:'workspace'}});
+    const result=await readOnceMore({op:'workspace'});
     workspaceKey=result.key;
     return {path:result.path};
   }
   async function storage(op,params={}){
     if(!workspaceKey)await getWorkspace();
+    if(op==='read')return readOnceMore({op,key:workspaceKey,...params});
     return call('storage',{payload:{op,key:workspaceKey,...params}});
   }
   return {
