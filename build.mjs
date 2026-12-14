@@ -23,7 +23,7 @@ if(!process.argv.includes('--web')){
  const client=read('src/client.template.js').replace('__BRIDGE_INJECT__',"'connection'").replace('__BRIDGE__',()=>read('src/client-bridge.js')).replace('__CANVAS_APP__',()=>js)
  new Function(client)
  assert(!/__BRIDGE__|__CANVAS_APP__|__BRIDGE_INJECT__/.test(client))
- const manifest={name:id,version:'0.1.0',description:'GitBrain · 对话画布',private:true,type:'module',main:'./host.js',engines:{dsh:'0.3.0-rc.1'},
+ const manifest={name:id,version:'0.1.1',description:'GitBrain · 对话画布',private:true,type:'module',main:'./host.js',engines:{dsh:'0.3.0-rc.1'},
  exports:{'.':'./host.js','./client':'./client.js','./package.json':'./package.json','./cordis.patch.yml':'./cordis.patch.yml'},
  dsh:{manifestVersion:1,bundle:{patch:'./cordis.patch.yml'},client:{platform:'web',inject:['@deepseek-ai/dsh-client-connection','@deepseek-ai/dsh-client-ui-layout','@deepseek-ai/dsh-client-ui-renderer','@deepseek-ai/dsh-client-ui-conversation','@deepseek-ai/dsh-api-session-controller']}}}
  mkdirSync('package',{recursive:true})

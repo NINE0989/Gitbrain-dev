@@ -1,6 +1,6 @@
 {
   "name": "dsh-gitbrain-canvas",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "GitBrain · 对话画布",
   "private": true,
   "type": "module",
