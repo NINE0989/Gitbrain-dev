@@ -22,7 +22,7 @@ const csp = html.match(/<meta\b[^>]*content-security-policy[^>]*>/i)?.[0] || '';
 assert(/default-src\s+'none'/i.test(csp) && !/https?:/i.test(csp), '请检查原型的离线内容安全策略');
 const id = 'dsh-gitbrain-prototype';
 const manifest = {
-  name: id, version: '0.6.0', private: true,
+  name: id, version: '0.7.0', private: true,
   description: 'GitBrain · 摘录会话、整理笔记和追问（小组体验版）',
   type: 'module', main: './host.js',
   engines: { dsh: '0.3.0-rc.1' },
@@ -33,7 +33,7 @@ const manifest = {
   dsh: {
     manifestVersion: 1,
     bundle: { patch: './cordis.patch.yml' },
-    client: { platform: 'web', inject: ['@deepseek-ai/dsh-client-ui-sidebar-right','@deepseek-ai/dsh-client-ui-renderer','@deepseek-ai/dsh-client-ui-conversation','@deepseek-ai/dsh-api-session-controller'] }
+    client: { platform: 'web', inject: ['@deepseek-ai/dsh-client-connection','@deepseek-ai/dsh-client-ui-sidebar-right','@deepseek-ai/dsh-client-ui-renderer','@deepseek-ai/dsh-client-ui-conversation','@deepseek-ai/dsh-api-session-controller'] }
   }
 };
 // The same notebook runs inside a scoped root. The conversation example is only shown on demand.
@@ -42,14 +42,21 @@ const sheet = html.split('<style>')[1].split('</style>')[0].replaceAll(':root','
 const mount = html.split('<body>')[1].split('<script>')[0];
 const js = html.split('const host=null; ')[1].split('\n})();</script>')[0];
 const client = read('client.template.js')
+  .replace('__GB_BRIDGE__',()=>read('client-bridge.js'))
   .replaceAll('__PACKAGE_ID__', JSON.stringify(id))
   .replace('__GB_COMPONENT__',()=>JSON.stringify('<style>'+sheet+read('native.css')+demoCSS+'</style>'+mount))
   .replace('__GB_NATIVE__',()=>demo+'\n'+read('session.js'))
-  .replace('__GB_SCRIPT__',()=>js);
+  .replace('__GB_SCRIPT__',()=>js
+    .replace(/^try\{if\(host\)throw Error\(\);saved=localStorage\..*$/m,'storage=false;')
+    .replace(/^ try\{if\(host\)throw Error\(\);localStorage\..*$/m,'')
+    .replace(/function download\(name,text,type='text\/plain'\)\{[\s\S]*?\n\}/,'function download(name,text,type){return writeBackup(name,text,type)}'));
+assert(!/\b(?:localStorage|sessionStorage)\b/.test(client));
+assert(client.includes('return writeBackup(name,text,type)'));
+new Function(client);
 const files = {
   'package.json': JSON.stringify(manifest, null, 2) + '\n',
   'LICENSE-icons.txt': read('../LICENSE-icons.txt'),
-  'host.js': 'export function apply() {}\n',
+  'host.js': read('host.js'),
   'cordis.patch.yml': '- insert:\n    - id: gitbrain-prototype\n      name: ' + id + '\n',
   'client.js': client
 };

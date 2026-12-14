@@ -1,40 +1,76 @@
 // These hooks run in the editor's lexical scope, sharing its one version log,
 // proposal and material selection. The host owns navigation and sending.
-// Session storage lasts through refresh in this window. It never writes
-// conversation notes into the shared, persistent browser storage by default.
-let storeTimer,storeFailed=false,storeDirty=false;
-host.restore=()=>{
-  if(host.saved)return host.saved;
+// The dsh profile supplies an owner-only disk workspace. A conflict must not
+// trigger a silent overwrite. Backups stay available even without the host.
+let storeTimer,storeFailed='',storeDirty=false,storeLoaded=false,queuedCapture=null;
+let folder='',etag='',saving=null;
+host.restore=()=>null;
+function checkedDatabase(text){
+  const saved=JSON.parse(text);
+  if(!saved.logged||!Array.isArray(saved.docs)||!saved.docs.every(doc=>{
+    const last=doc.versions.at(-1);
+    return safeDoc({...doc,blocks:last.blocks,title:last.title})&&
+      Array.isArray(doc.blocks)&&doc.blocks.every(b=>typeof b.t==='string')&&
+      (!doc.proposal||typeof doc.proposal.text==='string'&&Array.isArray(doc.proposal.items))
+  }))throw Error('笔记格式不完整，未覆盖原件。');
+  return saved
+}
+function failedStore(error){
+  storeFailed=error.message||'笔记未保存。';
+  if(!controller.signal.aborted)toast(storeFailed,'settings','保存与恢复')
+}
+host.readStore=async()=>{
+  storeLoaded=false;
+  $('app').inert=true;$('app').style.visibility='hidden';
   try{
-    const raw=sessionStorage.getItem(host.storeKey);
-    if(!raw)return;
-    const saved=JSON.parse(raw);
-    if(!Array.isArray(saved.docs)||!saved.docs.every(doc=>{
-      const last=doc.versions.at(-1);
-      return safeDoc({...doc,blocks:last.blocks,title:last.title})&&
-        Array.isArray(doc.blocks)&&doc.blocks.every(b=>typeof b.t==='string')&&
-        (!doc.proposal||typeof doc.proposal.text==='string'&&Array.isArray(doc.proposal.items))
-    }))throw Error();
-    host.recovered=true;
-    return saved
-  }catch{storeFailed=true}
-};
-host.flush=()=>{
-  clearTimeout(storeTimer);
-  if(!storeDirty)return;
-  try{
-    sessionStorage.setItem(host.storeKey,JSON.stringify(db));
-    storeFailed=false;storeDirty=false
-  }catch{
-    if(!storeFailed)toast('无法保存到此窗口，关闭前请备份笔记','gbBackup','备份');
-    storeFailed=true
+    folder=(await host.bridge.workspace()).path;
+    const saved=await host.bridge.read(host.sessionId);
+    if(controller.signal.aborted)return;
+    clearTimeout(saveTimer);clearTimeout(storeTimer);clearTimeout(task?.timer);task=null;
+    db=saved.data?checkedDatabase(saved.data):initial();
+    if(!saved.data)host.start(db);
+    etag=saved.etag;storeFailed='';storeDirty=false;
+    u=fresh(current());cache={};render(true);
+  }catch(error){failedStore(error)}
+  finally{
+    if(!controller.signal.aborted){
+      storeLoaded=true;
+      $('app').inert=false;$('app').style.visibility='';
+      const item=queuedCapture;queuedCapture=null;
+      if(item)host.receive(item)
+    }
   }
 };
-host.save=()=>{
-  if(!db.logged)return;
-  storeDirty=true;clearTimeout(storeTimer);
-  storeTimer=setTimeout(host.flush,240)
+host.flush=async()=>{
+  clearTimeout(storeTimer);
+  if(saving)return saving;
+  if(!storeDirty||!storeLoaded||storeFailed)return;
+  saving=(async()=>{
+    try{
+      while(storeDirty){
+        storeDirty=false;
+        const result=await host.bridge.save(host.sessionId,JSON.stringify(db),etag);
+        etag=result.etag;
+      }
+    }catch(error){storeDirty=true;failedStore(error)}
+    finally{saving=null}
+  })();
+  return saving
 };
+host.save=()=>{
+  if(!db.logged||!storeLoaded)return;
+  storeDirty=true;clearTimeout(storeTimer);
+  if(!storeFailed)storeTimer=setTimeout(host.flush,240)
+};
+async function writeBackup(name,text){
+  if(!window.showSaveFilePicker)return toast('当前环境无法选择文件，请在工作区保留副本');
+  try{
+    const target=await window.showSaveFilePicker({suggestedName:name.replace(/[\\/:*?"<>|]/g,'_')});
+    const stream=await target.createWritable();
+    await stream.write(text);await stream.close();
+    if(!controller.signal.aborted)toast('备份已保存')
+  }catch(error){if(error.name!=='AbortError')toast('未保存备份，请选择可写的非系统盘目录')}
+}
 function provenance(v,full=false){
   const r=v.record,items=r.items||[];
   const rows=items.map((it,i)=>{
@@ -87,7 +123,6 @@ function reorder(from,to){
   q('[data-do="gbPick:'+to+'"]')?.focus()
 }
 
-const archiveKey='gitbrain.saved.note/';
 function copyForArchive(d){
   const doc=clone(d);
   delete doc.sentQuestions;delete doc.request;delete doc.alt;doc.proposal=null;
@@ -97,29 +132,74 @@ function copyForArchive(d){
   }
   return doc
 }
-function localBooks(){
-  let items=[];
+async function localBooks(){
+  modal('本机副本',note('正在打开工作区…'));
+  const panel=$('dialog').querySelector('.mbody');
   try{
-    for(const k of Object.keys(localStorage)){
-      if(!k.startsWith(archiveKey)||!/^[a-z0-9]+$/.test(k.slice(archiveKey.length)))continue;
-      try{
-        const row=JSON.parse(localStorage.getItem(k));
-        if(safeDoc(row.doc))items.push({...row,key:k.slice(archiveKey.length)})
-      }catch{}
-    }
-  }catch{return toast('无法打开本机存储')}
-  modal('本机副本',note('保存在此设备上的独立副本。打开后可以在当前对话继续写。')+
-    (items.length?items.sort((a,b)=>b.time-a.time).map(({doc,time,key})=>
-      '<div class="gb-line">'+btn('gbLoad:'+key,E(cut(doc.title,18)),'notebook-tabs','link')+
-      '<div class="grow"></div><small>'+fmt(time)+'</small>'+ib('gbRemove:'+key,'trash-2','删除这份副本')+'</div>'+note(E(cut(words(doc.blocks),48)))
-    ).join(''):note('还没有在本机保留的副本。')))
+    const items=await host.bridge.list();
+    if(!panel.isConnected||!$('dialog').open)return;
+    modal('本机副本',note('打开后可在当前对话继续写，原副本不变。')+
+      (items.length?items.map(({title,time,id})=>
+        '<div class="gb-line">'+btn('gbLoad:'+id,E(cut(title,18)),'notebook-tabs','link')+
+        '<div class="grow"></div><small>'+fmt(time)+'</small>'+ib('gbRemove:'+id,'trash-2','删除这份副本')+'</div>'
+      ).join(''):note('还没有在本机保留的副本。')))
+  }catch(error){toast(error.message)}
+}
+async function loadLocal(id){
+  try{
+    const doc=JSON.parse((await host.bridge.open(id)).data);
+    if(!safeDoc(doc))throw Error('这份副本已经不可用。');
+    if(controller.signal.aborted||!storeLoaded||!$('dialog').open)return;
+    if(current()&&!sync())return;
+    doc.id=uid();doc.trash=0;doc.example=false;doc.proposal=null;
+    db.docs.unshift(doc);db.intro=false;switchTo(doc)
+  }catch(error){toast(error.message)}
+}
+async function saveLocal(d){
+  try{
+    const doc=copyForArchive(d);if(!safeDoc(doc))throw Error('请先检查笔记是否完整。');
+    await host.bridge.archive(doc.title,JSON.stringify(doc));
+    if(controller.signal.aborted)return;
+    closeDialog();toast('副本已保存在本机','gbLocal','查看')
+  }catch(error){toast(error.message,'gbBackup','另存备份')}
 }
 function storagePanel(){
   host.flush();
   modal('保存与恢复',
-    note(storeFailed?'窗口空间不足，请立即备份重要笔记。':'刷新后，回到同一对话可以继续编辑。关闭窗口前，请备份想留下的笔记。')+
-    '<div class="menulist">'+(current()?btn('gbBackup','备份这篇笔记','download'):'')+
+    note(storeFailed?E(storeFailed)+' 当前修改未保存，切换前请另存备份。':storeDirty||saving?'正在保存…':'笔记按对话自动保存。')+
+    '<div class="menulist">'+btn('gbFolder','工作区目录','folder')+
+    note(E(folder||'尚未连接工作区'))+
+    (current()?btn('gbBackup','备份这篇笔记','download'):'')+
     btn('gbLocal','打开本机副本','hard-drive')+btn('upload','从备份恢复','upload')+btn('gbForget','清除这个对话的笔记','trash-2','danger')+'</div>')
+}
+async function switchFolder(){
+  const path=$('gbFolderPath').value.trim();
+  if(!path)return toast('请输入完整目录路径。');
+  await host.flush();
+  if(controller.signal.aborted||!$('dialog').open)return;
+  if(storeDirty&&storeFailed&&!$('gbProceed')?.checked)return toast('尚有未保存修改，请先备份并确认。');
+  $('dialog').inert=true;
+  try{
+    await host.bridge.configure(path);
+    if(controller.signal.aborted)return;
+    closeDialog();await host.readStore();
+    if(!storeFailed)toast('已打开工作区')
+  }catch(error){toast(error.message)}
+  finally{if(!controller.signal.aborted)$('dialog').inert=false}
+}
+async function clearBooks(){
+  await host.flush();
+  if(controller.signal.aborted||!$('dialog').open)return;
+  if(storeFailed)return toast(storeFailed);
+  const next=initial();host.start(next);
+  $('dialog').inert=true;
+  try{
+    const res=await host.bridge.save(host.sessionId,JSON.stringify(next),etag);
+    if(controller.signal.aborted)return;
+    etag=res.etag;clearTimeout(saveTimer);clearTimeout(task?.timer);task=null;
+    db=next;cache={};switchTo(current())
+  }catch(error){failedStore(error)}
+  finally{if(!controller.signal.aborted)$('dialog').inert=false}
 }
 function noteMenu(d){
   cache.item=d.id;
@@ -210,8 +290,6 @@ function flowLines(){
 }
 
 host.start=data=>{
-  host.retain(data);
-  if(host.saved||host.recovered)return;
   const example=data.docs[0];
   for(const d of data.docs)d.example=true;
   example.tray=example.nodes.slice(1).map(n=>({
@@ -448,7 +526,7 @@ host.act=(k,v,w)=>{
   case 'gbCancel':u.capture=null;render(true);return true;
   case 'gbCopyCapture':copyText(u.capture.value);return true;
   case 'gbCollect':commitCapture(true);return true;
-  case 'gbSave':commitCapture(false);if(!u.capture&&!db.storageNotice){db.storageNotice=true;persist();toast('笔记仅在此窗口保留','gbStore','另存到本机')}return true;
+  case 'gbSave':commitCapture(false);return true;
   case 'gbUndo':undoOne();return true;
   case 'gbManual':u.capture.manual=true;render();$('gbQuote')?.focus();return true;
   case 'gbResetPart':u.capture.manual=false;u.capture.original='';u.capture.value='';render();return true;
@@ -479,40 +557,27 @@ host.act=(k,v,w)=>{
   case 'gbPlace':askForPlace(d);return true;
   case 'gbSetPlace':u.dropTarget=$('gbBlock').value;u.placement=q('input[name="how"]:checked').value;closeDialog();render();return true;
   case 'settings':storagePanel();return true;
+  case 'gbFolder':
+    modal('工作区目录',note('请选择 C 盘以外的空目录或已有笔记版工作区。切换后打开目标目录中的笔记，原目录不变。')+
+      '<input id="gbFolderPath" aria-label="工作区路径" autofocus value="'+E(folder||'D:/GitBrain/Notebook')+'">'+
+      (storeDirty&&storeFailed?'<label><input type="checkbox" id="gbProceed"> 已另存备份，放弃当前未保存的修改</label>':''),
+      foot('gbSwitch','切换目录'));return true;
+  case 'gbSwitch':switchFolder();return true;
   case 'gbStore':
     if(!sync())return true;
-    modal('在这台设备上保留副本？',box(E(d.title))+note('这份副本包含当前正文、历史和原句。后续编辑不会更新副本。使用同一浏览器配置的人也能打开它。')+
-      note('下次可在「笔记」里打开「本机副本」。清理网站数据或更换地址后可能无法找回，重要笔记请另行备份。'),
+    modal('在这台设备上保留副本？',box(E(d.title))+note('副本包含已确认的正文、历史和原句。后续编辑不会更改副本。可在其他对话的「笔记 → 本机副本」中打开。'),
       foot('gbCommitLocal','保留副本'));return true;
-  case 'gbCommitLocal':{
-    try{
-      const doc=copyForArchive(d);if(!safeDoc(doc))throw Error();
-      localStorage.setItem(archiveKey+uid(),JSON.stringify({time:Date.now(),doc}))
-    }catch{return toast('没能保留副本，请下载备份','gbBackup','备份')}
-    closeDialog();toast('副本已保存在本机','gbLocal','查看');return true
-  }
+  case 'gbCommitLocal':saveLocal(d);return true;
   case 'gbLocal':localBooks();return true;
-  case 'gbLoad':{
-    try{
-      const {doc}=JSON.parse(localStorage.getItem(archiveKey+v));if(!safeDoc(doc))throw Error();
-      if(d&&!sync())return true;
-      doc.id=uid();doc.trash=0;doc.example=false;doc.proposal=null;
-      db.docs.unshift(doc);db.intro=false;switchTo(doc)
-    }catch{toast('这份副本已经不可用')}return true
-  }
+  case 'gbLoad':loadLocal(v);return true;
   case 'gbRemove':modal('删除这份本机副本？',note('已在对话里打开的笔记会保留。'),foot('gbRemoveNow:'+v,'删除副本'));return true;
   case 'gbRemoveNow':
-    try{localStorage.removeItem(archiveKey+v);localBooks()}catch{toast('删除失败')}return true;
+    host.bridge.remove(v).then(()=>{if(!controller.signal.aborted)localBooks()}).catch(e=>toast(e.message));return true;
   case 'gbBackup':if(!d)return true;pack();return true;
   case 'gbForget':
     modal('清除这个对话的所有笔记？',note('笔记、摘句、修改记录和回收站都会清除。dsh 的聊天记录会保留。'),
       btn('close','取消')+btn('gbClearNow','确认清除','trash-2','danger'));return true;
-  case 'gbClearNow':{
-    try{sessionStorage.removeItem(host.storeKey)}catch{return toast('无法清除，请检查存储权限')}
-    storeDirty=false;clearTimeout(storeTimer);clearTimeout(saveTimer);clearTimeout(task?.timer);task=null;
-    db=initial();host.saved=null;host.recovered=false;host.start(db);
-    switchTo(current());return true
-  }
+  case 'gbClearNow':clearBooks();return true;
   case 'gbCommission':commission(d);return true;
   case 'gbReply':applyReply();return true;
   case 'gbCancelRequest':delete d.request;persist();render();return true;

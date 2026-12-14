@@ -1,6 +1,6 @@
 {
   "name": "dsh-gitbrain-prototype",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "GitBrain · 摘录会话、整理笔记和追问（小组体验版）",
   "type": "module",
@@ -22,6 +22,7 @@
     "client": {
       "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-conversation",

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const selectionSeat='conversation.chat.selection-actions',replySeat='conversation.chat.assistant-actions';
     const FrameContext=createContext(null);
     const mounted=new Map(), pending=new Map(), frames=new Map(), anchors=new Map();
-    const notebooks=new WeakMap();
+    __GB_BRIDGE__
     let api;
     const actionStyle={display:'inline-flex',alignItems:'center',gap:5,padding:'5px 8px',borderRadius:9,
       color:'var(--dsw-alias-label-primary)',background:'transparent',border:'none',fontSize:13,cursor:'pointer'};
@@ -182,14 +182,16 @@ window.__ModuleLoader__.load({
       // Keep this outside #app so changing notebooks or opening a branch
       // never replaces the exit control. Do not close the in-memory tab.
       host.listen();
+      host.readStore();
       const leave=document.createElement('button');
       leave.type='button';
       leave.className='gb-return';
-      leave.title='返回 dsh，会保留本窗口中的编辑';
+      leave.title='返回 dsh';
       leave.setAttribute('aria-label','关闭笔记，回到对话');
       leave.innerHTML=icon('x',19);
-      function returnToChat(){
-        host.flush();
+      async function returnToChat(){
+        await host.flush();
+        if(controller.signal.aborted)return;
         if(host.frame){
           restoreNavigation();host.setMode('off');
           requestAnimationFrame(()=>{if(host.mode==='off')host.frame.opener?.focus({preventScroll:true})});
@@ -217,6 +219,7 @@ window.__ModuleLoader__.load({
       return {
         mode(next){host.mode=next;syncPane();host.draw();host.refreshNav()},
         navigate(cmd){
+          if(!storeLoaded)return;
           if($('dialog').open)return toast('请先处理当前窗口');
           if(u.capture||u.transport?.type==='ask'||u.transport?.type==='clip')return toast('请先处理当前输入');
           if(current()&&dirty(current())&&!sync())return;
@@ -225,6 +228,7 @@ window.__ModuleLoader__.load({
         },
         receive(text){
           if(!db.logged)return;
+          if(!storeLoaded){queuedCapture=text;return}
           if($('dialog').open)return toast('请先处理当前窗口，再重新摘句');
           host.receive(text)
         },
@@ -248,9 +252,7 @@ window.__ModuleLoader__.load({
         const el=ref.current;
         const root=el.shadowRoot||el.attachShadow({mode:'open'});
         const binding=api.sessions.binding(sessionId);
-        const storeKey='gitbrain.note.4/'+sessionId;
-        const host={root,sessionId,frame,mode,storeKey,saved:binding&&notebooks.get(binding),
-          retain(data){if(binding)notebooks.set(binding,data)},
+        const host={root,sessionId,frame,mode,bridge:createBridge(api),
           setMode(next){if(frame)frame.mode(next)},
           locate(messageId){
             const anchor=anchors.get(sessionId+'/'+messageId);
@@ -279,7 +281,7 @@ window.__ModuleLoader__.load({
       return h('div',{ref,'data-gitbrain':'note','data-mode':mode||'side',style:{width:'100%',height:'100%',minWidth:0,display:'block',overflow:'hidden'}})
     }
     return {
-      inject:['slots','sidebarRightTabs','sidebarRight','sessions','uiConversation','layout'],
+      inject:['slots','connection','sidebarRightTabs','sidebarRight','sessions','uiConversation','layout'],
       apply(ctx){
         api=ctx;
         ctx.slots.inject('sidebar.session.action',()=>ctx.slots.register({name:'sidebar.session.action',id,order:110},Sidebar));

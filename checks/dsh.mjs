@@ -36,6 +36,11 @@ try{
   const click=async (b,delay=380)=>{await b.click();await sleep(delay)};
   const cmd=(id,delay)=>click(el(id),delay);
   await click(entry,730);
+  const workspace=process.env.GITBRAIN_TEST_DIRECTORY;
+  if(workspace&&!await at('[data-example=update]').isVisible()){
+    await cmd('menu');await cmd('settings');await cmd('gbFolder');
+    await at('#gbFolderPath').fill(workspace+'-initial');await cmd('gbSwitch',750);
+  }
   const demo=action=>click(at('[data-example="'+action+'"]'));
   await snap('start');
   await demo('update');
@@ -115,6 +120,27 @@ try{
   assert(!await view.isVisible());
   assert(await composer.isVisible());
   assert(!await page.locator('[data-gb-library]').count());
+  if(workspace){
+    // Only the isolated QA profile may set a destination. Subsequent runs
+    // can start in a new, empty workspace without removing previous tests.
+    await click(entry,550);
+    await cmd('menu');await cmd('settings');await cmd('gbFolder');
+    const field=at('#gbFolderPath'),old=await field.inputValue();
+    assert(!/^C:/i.test(old));
+    await field.fill('C:/GitBrain/NotAllowed');await cmd('gbSwitch',600);
+    assert(await field.isVisible());assert((await at('#dialogNotice').innerText()).includes('C 盘'));
+    await field.fill(workspace);await cmd('gbSwitch',600);
+    await at('[data-example=own]').waitFor({state:'visible'});
+    await demo('own');
+    await cmd('menu');await cmd('settings');await cmd('gbFolder');
+    await field.fill(old);await cmd('gbSwitch',650);
+    await at('#sync').waitFor({state:'attached'});
+    assert((await at('#sync').innerText()).includes('v4'));
+    await cmd('menu');await cmd('settings');await cmd('gbFolder');
+    await field.fill(workspace);await cmd('gbSwitch',650);
+    assert((await at('#sync').innerText()).includes('v1'));
+    console.log('PASS workspace switch, restore and C drive rejection');
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS',theme,'— open, select, revise, return, resume, preview, confirm v4, check origins and append');
 }catch(error){
