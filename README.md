@@ -1,12 +1,12 @@
 # GitBrain · 把聊天里的新决定记下来
 
-[直接试一次](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [安装 dsh 笔记版](dsh-adapter/README.md) · [小组研究与功能稿](https://github.com/NINE0989/Gitbrain-dev/tree/codex/product-discovery)
+[直接试一次](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [安装 dsh 笔记版](dsh-adapter/README.md) · [试试对话画布](https://github.com/NINE0989/Gitbrain-dev/tree/codex/conversation-canvas) · [小组研究与功能稿](https://github.com/NINE0989/Gitbrain-dev/tree/codex/product-discovery)
 
 昨天想做网站，今天决定先试插件。原来的话还在聊天里，笔记里要留下哪一句？用虚构例子试试「用这句更新笔记」，保存后可以查看出处或撤销。示例没有连接模型，刷新会重置。预览服务打不开时下载 [单文件](preview/first-try.html) 双击打开。
 
 [![跟着一次讨论更新笔记](preview/first-look.png)](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html)
 
-这是个人试验分支 codex/notebook-prototype。真实 dsh 插件从回答和选中文字开始。右上 × 关闭。0.7.0 按对话自动保存到 D:/GitBrain/Notebook，在「保存与恢复 → 工作区目录」可更改。手动保留的本机副本可在其他对话打开。插件不会自动发送。可对照 [上一版 20 秒过程录像](preview/gitbrain-dsh.webm) 查看真实宿主内的两条示例消息。录像使用 0.5.0，0.6.0 收起了底栏，常用操作在正文与右上角的更多菜单里。
+这是个人试验分支 codex/notebook-prototype。真实 dsh 插件从回答和选中文字开始。右上 × 关闭。0.7.1 按对话自动保存到 D:/GitBrain/Notebook，在「保存与恢复 → 工作区目录」可更改。手动保留的本机副本可在其他对话打开。插件不会自动发送。可对照 [上一版 20 秒过程录像](preview/gitbrain-dsh.webm) 查看真实宿主内的两条示例消息。录像使用 0.5.0，0.6.0 收起了底栏，常用操作在正文与右上角的更多菜单里。
 
 ## 早期独立网页的走查路径
 

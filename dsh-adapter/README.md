@@ -1,13 +1,13 @@
-# GitBrain 笔记版 0.7.0
+# GitBrain 笔记版 0.7.1
 
-[先试一次更新笔记](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [下载插件包](https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/refs/heads/codex/notebook-prototype/dsh-adapter/dist/dsh-gitbrain-prototype-0.7.0.tgz)
+[先试一次更新笔记](https://htmlpreview.github.io/?https://github.com/NINE0989/Gitbrain-dev/blob/3ca3e0ef99787b905fc012b5ca8666fc5995f2cc/preview/first-try.html) · [下载插件包](https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/dba8fe0c181c665e6fa89eedc9f1728f1f9ebd8d/dsh-adapter/dist/dsh-gitbrain-prototype-0.7.1.tgz)
 
 ## 安装与退出
 
 验证环境为 Windows 的 DeepSeek Harness 0.3.0-rc.1 自带 Web 客户端和独立测试配置。请先核对版本。旧版浏览器数据不会自动迁移。请在停用、卸载旧版前先将需要的笔记备份为私有包，安装新版后在「保存与恢复」中导入。打开「插件 → 添加插件」，粘贴下面一整行，点「安装 → 立即启用」。
 
 ~~~
-https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/refs/heads/codex/notebook-prototype/dsh-adapter/dist/dsh-gitbrain-prototype-0.7.0.tgz
+https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/dba8fe0c181c665e6fa89eedc9f1728f1f9ebd8d/dsh-adapter/dist/dsh-gitbrain-prototype-0.7.1.tgz
 ~~~
 
 若无法在线下载，将 tgz 传给同伴，对方在同一输入框粘贴其电脑上文件的完整路径，不用解压。仓库首页和分支页不能当作此插件的包地址。只安装可信代码。[dsh 插件管理说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-plugin-manager/README.zh.md)
@@ -30,4 +30,4 @@ https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/refs/heads/codex/noteboo
 
 ## 复验
 
-仓库根目录运行 node build.mjs --check 与 node dsh-adapter/build.mjs --check。设置 PLAYWRIGHT_MODULE 为 Playwright 的模块路径，GITBRAIN_TEST_LOG 指向仅本机可读的隔离 dsh Web 空会话启动日志。在全新的隔离配置里运行 node checks/dsh.mjs。复跑或使用 --light 时可设置 GITBRAIN_TEST_DIRECTORY 指向 D 盘一个全新测试目录，以便同时验证目录切换与 C 盘拒绝。不要公开含访问凭证的日志。该检查使用合成文本，不验证付费推理、身份或云端同步。安装包 SHA256 为 155ffedd4779d95f61585c819ace1b65aa9eba735cbb766739230fe302923674。
+仓库根目录运行 node build.mjs --check、node dsh-adapter/build.mjs --check 和 node checks/workspace.mjs。设置 PLAYWRIGHT_MODULE 为 Playwright 的模块路径，GITBRAIN_TEST_LOG 指向仅本机可读的隔离 dsh Web 空会话启动日志。在全新的隔离配置里运行 node checks/dsh.mjs。复跑或使用 --light 时可设置 GITBRAIN_TEST_DIRECTORY 指向 D 盘一个全新测试目录，以便同时验证目录切换与 C 盘拒绝。不要公开含访问凭证的日志。该检查使用合成文本，不验证付费推理、身份或云端同步。安装包 SHA256 为 50ecadfbc20e71ca675c2556c289ee7e0d49d3c557c7e1ff42fdeed1ad875fc3。
