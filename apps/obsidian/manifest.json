@@ -1,0 +1,9 @@
+{
+  "id": "gitbrain",
+  "name": "GitBrain",
+  "version": "0.0.1",
+  "minAppVersion": "1.8.7",
+  "description": "Review a proposed change to selected text before applying it.",
+  "author": "GitBrain",
+  "isDesktopOnly": true
+}

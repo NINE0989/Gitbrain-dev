@@ -1,0 +1,8 @@
+{
+  "name": "@gitbrain/obsidian",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "@gitbrain/core": "*" },
+  "devDependencies": { "obsidian": "^1.8.7", "esbuild": "^0.27.0" }
+}

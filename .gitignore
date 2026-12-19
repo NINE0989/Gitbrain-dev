@@ -4,3 +4,16 @@
 *.local.json
 .DS_Store
 Thumbs.db
+
+# Local project outside GitBrain
+/WaistCam/
+
+# Dependencies, build output and local configuration
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.env*
+!.env.example
+*.log

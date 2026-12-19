@@ -1,0 +1,27 @@
+{
+  "name": "gitbrain",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @gitbrain/web",
+    "typecheck": "tsc -p packages/core && tsc --noEmit",
+    "test": "node --test tests/*.test.ts tests/m0/*.test.ts",
+    "test:m0": "npm run typecheck && node --test tests/m0/*.test.ts",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run typecheck && npm test && npm run build",
+    "test:e2e": "npm run build -w @gitbrain/web && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^24.0.0",
+    "fake-indexeddb": "^6.2.4",
+    "typescript": "~5.9.3"
+  }
+}
