@@ -126,3 +126,40 @@ test('a different saved revision blocks an open review',async({page,context})=>{
   await expect(page.getByRole('alert')).toContainText('已经变化')
   await expect(page.locator('.prose')).not.toContainText('旧结果')
 })
+
+test('decision changes invalidate pending branch answers and offer a conflict review',async({page,context})=>{
+  let reply!:()=>void
+  const waiting=new Promise<void>(resolve=>{ reply=resolve })
+  let requested=false
+  await page.route('**/api/assist',async r=>{
+    requested=true
+    await waiting
+    return r.fulfill({json:{answer:'旧答案不能进入分支'}})
+  })
+  await page.goto('/#demo')
+  await local(page)
+  await page.getByLabel('指令').press('Enter')
+  await expect.poll(()=>requested).toBe(true)
+  const other=await context.newPage()
+  await other.goto('/#demo')
+  await open(other)
+  await other.getByRole('button',{name:'决策',exact:true}).click()
+  await other.getByLabel('收束结果').fill('试用期限为七天')
+  await other.getByLabel('决策理由').fill('控制支出')
+  await other.getByText('确认决策').click()
+  await expect(other.locator('dialog[open]')).toHaveCount(0)
+  reply()
+  await expect(page.getByRole('alert')).toContainText('相关决策已更新')
+  await expect(page.locator('.answer-prose')).toHaveCount(0)
+  await open(other)
+  await other.getByRole('button',{name:'决策',exact:true}).click()
+  await other.getByLabel('收束结果').fill('试用期限为三天')
+  await expect(other.getByText(/核对有无冲突/)).toBeVisible()
+  await other.getByLabel('修订决策').selectOption({index:1})
+  await other.getByLabel('决策理由').fill('成本调整')
+  await other.getByText('确认替代').click()
+  await open(other)
+  await other.getByText(/决策记录 ·/).click()
+  await expect(other.locator('.synth-history')).toContainText('v2')
+  await expect(other.locator('.synth-history')).toContainText('试用期限为三天')
+})

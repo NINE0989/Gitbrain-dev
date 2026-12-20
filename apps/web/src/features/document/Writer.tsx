@@ -69,9 +69,11 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
     setError('')
     setStatus('等待回答…')
     let answer = '', applied = '', last = 0
+    let checkMemory:(()=>void)|undefined
     function flush() {
       if (!ticket.current() || answer === applied || !answer.trim()) return
       if (editor.isDestroyed || editor.view.composing || editor.state.doc !== expected) { interrupt(); return }
+      checkMemory?.()
       // Only replace this request's suffix. An edit invalidates the whole ticket.
       const body = editor.schema.nodeFromJSON(parseMarkdown(editor,answer,true))
       const transaction = editor.state.tr.replaceWith(start,expected.content.size,body.content)
@@ -82,7 +84,8 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
       last = performance.now()
     }
     try {
-      const response = await assist({action:first?'start':'continue',instruction,context:[],query,turns:[]},ticket.signal)
+      const {response,ensureCurrent} = await assist({action:first?'start':'continue',instruction,context:[],query,turns:[]},ticket.signal)
+      checkMemory=ensureCurrent
       await readAnswer(response,delta=>{
         if (!ticket.current()) return
         if (!applied && delta.trim()) setStatus('正在写入…')

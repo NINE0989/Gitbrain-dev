@@ -1,6 +1,6 @@
 import {createContext, useContext, useEffect, useSyncExternalStore} from 'react'
 import type {Editor} from '@tiptap/react'
-import {ledger} from '../convergence/ledger.ts'
+import {ledger,ledgerVersion} from '../convergence/ledger.ts'
 import {NodeId} from '../convergence/surfaces.ts'
 import {decisionContext,harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
 import {cached, clearVectors, localBge} from '@gitbrain/local-inference'
@@ -45,12 +45,30 @@ export function useAssist() {
   const id=useContext(TopicContext)
   const node=useContext(NodeId)
   return async (input:AssistInput,signal:AbortSignal)=>{
-    if (input.action!=='converge' && input.action!=='start') {
-      const decisions=decisionContext(ledger(id),[node],input.query?.focus ?? '')
+    const withMemory=input.action!=='converge' && input.action!=='start'
+    const read=()=>withMemory?decisionContext(ledger(id),[node],input.query?.focus ?? ''):[]
+    let baseline=withMemory?ledgerVersion(id):''
+    const decisions=read()
+    const ensureCurrent=()=>{
+      signal.throwIfAborted()
+      if (!withMemory || ledgerVersion(id)===baseline) return
+      const latest=ledgerVersion(id)
+      if (JSON.stringify(read())!==JSON.stringify(decisions))
+        throw Error('相关决策已更新，已停止使用旧回答。请重新发送。')
+      baseline=latest
+    }
+    if (withMemory) {
       input={...input,context:[...input.context,...decisions]}
     }
     const prepared=await runtime(id).prepare(input,signal,enabled('web'))
-    return requestAssist(prepared,signal)
+    ensureCurrent()
+    if (!enabled('web')) prepared.webMode='off'
+    const response=await requestAssist(prepared,signal)
+    try {ensureCurrent()} catch(err) {
+      await response.body?.cancel().catch(()=>{})
+      throw err
+    }
+    return {response,ensureCurrent}
   }
 }
 

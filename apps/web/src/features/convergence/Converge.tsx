@@ -1,7 +1,7 @@
 import {useContext, useEffect, useMemo, useRef, useState} from 'react'
 import {
   collect, completedAnswer, convergenceInput, currentEntries, decisionContext, generationSlot, goals,
-  openBranches, prompts, ranges, reviewCandidates, type Anchor, type DraftQuery, type Goal, type Plan,
+  openBranches, prompts, ranges, type Anchor, type DraftQuery, type Goal, type Plan,
   type RangeKind, type RecordEntry, type SourceRef
 } from '@gitbrain/runtime'
 import {Overlay} from '../document/Panels.tsx'
@@ -9,6 +9,7 @@ import {Answer} from '../document/Answer.tsx'
 import {TopicContext, useAssist} from '../intelligence/client.ts'
 import {checkLedger, ledger, record} from './ledger.ts'
 import {snapshots, Surfaces, verify, type Destination} from './surfaces.ts'
+import {useDecisionHints} from './hints.ts'
 import {Icon} from '../../icons.tsx'
 
 type Props={
@@ -49,7 +50,7 @@ export function Converge({current,anchor,localQuery,close,notify,create}:Props) 
   const active=entries.filter(x=>x.status==='active')
   const chosen=range==='global'?ids:[current]
   const refs=useMemo(()=>{try{return collect(nodes,plan)}catch{return []}},[nodes,plan])
-  const candidates=useMemo(()=>reviewCandidates(value,log),[value,log])
+  const candidates=useDecisionHints(decision?value:'',log)
   const defaultTitle=goals[goal]+' · '+(local?anchor!.text.slice(0,32):range==='node'?node.title:'画布整理')
   const destinations:Partial<Record<Destination,string>>=local
     ? {append:'追加到段后',replace:'替换原选区',new:'新建节点'}
@@ -90,7 +91,7 @@ export function Converge({current,anchor,localQuery,close,notify,create}:Props) 
       if (!decision && dest==='parent') request.context.push({label:'父节点原选区',text:origin!.text})
       await check()
       ticket.signal.throwIfAborted()
-      const result=await completedAnswer(await assist(request,ticket.signal))
+      const result=await completedAnswer((await assist(request,ticket.signal)).response)
       await check()
       if (!ticket.current()) return
       setValue(result);setPreview(true)
@@ -176,7 +177,10 @@ export function Converge({current,anchor,localQuery,close,notify,create}:Props) 
             onChange={e=>setValue(e.target.value)} placeholder="生成后可在这里修改，也可以直接写下你的结论。"/>}
         {decision?<fieldset disabled={!!busy}>
           <textarea aria-label="决策理由" rows={2} value={reason} onChange={e=>setReason(e.target.value)} placeholder="记录作出决定的理由（必填）"/>
-          {candidates.length>0 && <p>可能相关，请核对是否有冲突：{candidates.map(x=>x.value.slice(0,48)).join('、')}</p>}
+          {candidates.length>0 && <details open className="synth-refs">
+            <summary>有 {candidates.length} 项相关决策，请核对有无冲突</summary>
+            {candidates.map(x=><p key={x.id}>{ranges[x.scope]} · {x.value.slice(0,120)}</p>)}
+          </details>}
           {!!active.length && <select aria-label="修订决策" value={replaces} onChange={e=>setReplaces(e.target.value)}>
             <option value="">新增决定</option>
             {active.map(x=><option value={x.id} key={x.id}>替代 · {ranges[x.scope]} · {x.value.slice(0,54)}</option>)}

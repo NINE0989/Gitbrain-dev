@@ -124,19 +124,18 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
     const request=task.controller
     setError('')
     try {
-      const response=await assist({action:'selection',text:quote || scope.text,instruction,context,query,turns:history},request.signal)
+      const {response,ensureCurrent}=await assist({action:'selection',text:quote || scope.text,instruction,context,query,turns:history},request.signal)
       const answer=await completedAnswer(response)
       if (request.signal.aborted || editor.isDestroyed || scope.snapshot!==editor.state.doc) return
-      {
-        const next={question:instruction,answer,quote:quote || undefined}
-        tasks.remember(scope,next,task.anchor.id)
-        tasks.finish(task)
-        if (expand) { promote([...turns,next]); return }
-        if (visible.current===scope) {
-          select()
-          setInput('')
-          field.current?.focus({preventScroll:true})
-        }
+      ensureCurrent()
+      const next={question:instruction,answer,quote:quote || undefined}
+      tasks.remember(scope,next,task.anchor.id)
+      tasks.finish(task)
+      if (expand) { promote([...turns,next]); return }
+      if (visible.current===scope) {
+        select()
+        setInput('')
+        field.current?.focus({preventScroll:true})
       }
     } catch (error) {
       if (!request.signal.aborted) tasks.finish(task,error instanceof Error && !(error instanceof TypeError)

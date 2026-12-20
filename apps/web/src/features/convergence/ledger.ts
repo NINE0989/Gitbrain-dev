@@ -1,8 +1,11 @@
 import {revise, type RecordEntry} from '@gitbrain/runtime'
 
 const key=(topic:string)=>'gitbrain:decisions:1:'+topic
+export function ledgerVersion(topic:string) {
+  return localStorage.getItem(key(topic))||'[]'
+}
 export function ledger(topic:string):RecordEntry[] {
-  const data=JSON.parse(localStorage.getItem(key(topic))||'[]')
+  const data=JSON.parse(ledgerVersion(topic))
   if (!Array.isArray(data)) throw Error('无法读取决策记录。')
   return data
 }

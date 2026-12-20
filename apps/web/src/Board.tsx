@@ -20,7 +20,7 @@ type Point = { x:number; y:number }
 export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
 type Card = Point & { id:string; order?:number; width?:number; stack?:boolean; deleted?:boolean; deletedTitle?:string; collapsed?:boolean; folds?:string[]; parent?:string; quote?:string; branch?:string; turn?:number; title?:string }
 export type NodeProps = Workspace & {
-  parent?:string;origin?:string;reveal:()=>void
+  present:()=>boolean; parent?:string;origin?:string;reveal:()=>void
   current:boolean; child:boolean; overview:()=>void; focus:boolean; setFocus:(value:boolean)=>void
   collapsed:boolean; folds?:string[]; fold:(keys:string[],all:boolean)=>void; expand:()=>void; fork:(request:Fork,background:boolean)=>void
 }
@@ -373,6 +373,7 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       {cards.map((card,index)=>{
         const active=current===card.id, paper=paperWidth(card)
         const show=(workspace:Workspace)=><NodeId.Provider value={card.id}>{render({...workspace,
+          present:()=>!JSON.parse(localStorage.getItem(prefix+card.id) || '{}').deleted,
           parent:card.parent,origin:card.branch,reveal:()=>{activate(card.id);setFocus(false);setCamera(center(card))},child:!!card.parent,current:active,focus:focus && active,
           setFocus,overview:()=>frame(cards),collapsed:!!card.collapsed,folds:card.folds,fold:(keys,all)=>setFolds(card,all,keys),expand:()=>{if(card.collapsed || card.folds?.length) setFolds(card,false)},fork:(request,background)=>fork(card,request,background)})}</NodeId.Provider>
         const top=topOf(card)

@@ -47,7 +47,7 @@ const extensions = [StarterKit.configure({
   heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
 }), Markdown, LiveMarkdown, BranchMarks, Outline]
 
-function NodeEditor({ id, parent, origin, reveal, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
   const head = versions[0]!
@@ -278,7 +278,7 @@ function NodeEditor({ id, parent, origin, reveal, initial, doc, prompt, current,
     },
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
       revision:head.number,branches:branches.rows,locked:busy || stale || writer.running || editor.isDestroyed}),
-    verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number,
+    verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
     write(mode,value,refs,anchor) {
       const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
       if (branch) branches.merge(branch,before)
