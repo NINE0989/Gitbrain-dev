@@ -1,10 +1,9 @@
 import { modelSessions } from './model-session.mjs'
-import { messagesFor } from './messages.mjs'
+import { messagesFor, completion, sourceNotes, providerRequest, requestError, statusError, publicTokens } from '../../packages/providers/src/index.mjs'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
-import { providerRequest, requestError, statusError } from './transport.mjs'
-import { publicTokens } from './stream.mjs'
+
 
 // Local prototype only. Never expose the provider key to the client bundle.
 function credentials() {
@@ -64,10 +63,11 @@ function install(server) {
       const messages = messagesFor(input)
       if (!messages) return send(400, { error: '请重新检查选区、上下文和问题。' })
       if (JSON.stringify(messages).length > 36000) return send(413, { error: '选文或问答过长，请缩小范围后重试。' })
+      const payload=completion(config,stream,messages,input)
       const response = await providerRequest(endpoint, {
         method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(90000)]),
-        body: JSON.stringify({ model, stream, max_tokens: 4096, messages })
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(payload.tools?180000:90000)]),
+        body: JSON.stringify(payload)
       }, proxy)
       if (!response.ok) {
         await response.body?.cancel().catch(()=>{})
@@ -76,7 +76,8 @@ function install(server) {
       if (stream) {
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control':'no-store, no-transform' })
         res.flushHeaders()
-        for await (const delta of publicTokens(response.body)) {
+        const progress=phase=>{if(!res.destroyed) res.write(JSON.stringify({phase})+'\n')}
+        for await (const delta of publicTokens(response.body,progress)) {
           if (res.destroyed) return
           res.write(JSON.stringify({ delta }) + '\n')
         }
@@ -86,10 +87,11 @@ function install(server) {
       const answer = result?.message?.content
       if (result?.finish_reason !== 'stop' || typeof answer !== 'string' || !answer.trim())
         return send(502, { error: '没有收到完整结果，请重试。' })
-      send(200, { answer })
+      send(200, { answer:answer+sourceNotes(answer,result.message.annotations,result.message.server_tool_calls) })
     } catch (error) { send(502, { error: requestError(error) }) }
   })
 }
 export default defineConfig({
+  worker: { format: "es" },
   plugins: [{ name: 'gitbrain-local-assist', configureServer: install, configurePreviewServer: install }]
 })

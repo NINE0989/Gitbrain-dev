@@ -1,0 +1,11 @@
+{
+  "name": "@gitbrain/providers",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "dependencies": {
+    "@gitbrain/core": "*",
+    "@gitbrain/runtime": "*"
+  }
+}

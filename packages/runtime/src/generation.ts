@@ -22,7 +22,7 @@ export function generationSlot() {
   }
 }
 
-export async function readAnswer(response: Response, append: (fragment:string) => void) {
+export async function readAnswer(response: Response, append: (fragment:string) => void, progress?:(phase:'searching'|'reading')=>void) {
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     throw Error(data.error || '请求失败，请重试。')
@@ -39,6 +39,7 @@ export async function readAnswer(response: Response, append: (fragment:string) =
       for (const line of lines) {
         if (!line.trim()) continue
         const item = JSON.parse(line)
+        if (item.phase==='searching' || item.phase==='reading') progress?.(item.phase)
         if (item.error) throw Error(item.error)
         if (typeof item.delta === 'string' && item.delta) append(item.delta)
         if (item.done) return

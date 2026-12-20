@@ -27,6 +27,16 @@ import './style.css'
 import './canvas.css'
 import './display.css'
 
+// Links stay editable in the manuscript. Ctrl/Cmd-click follows them there.
+document.addEventListener('click',event=>{
+  if (!(event.target instanceof Element)) return
+  const link=event.target.closest<HTMLAnchorElement>('.prose a, .answer-prose a')
+  if (!link) return
+  event.preventDefault()
+  if (!link.closest('.answer-prose') && !event.ctrlKey && !event.metaKey) return
+  if (['https:','http:'].includes(link.protocol)) window.open(link.href,'_blank','noopener,noreferrer')
+},true)
+
 type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
 const extensions = [StarterKit.configure({
   heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false

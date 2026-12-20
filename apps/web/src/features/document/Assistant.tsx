@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
+import { enabled } from '../intelligence/preferences.ts'
 import { Icon } from '../../icons.tsx'
 import { useAnchor } from './Anchor.ts'
 import { currentQuery, type Turn } from './context.ts'
@@ -123,7 +124,7 @@ export function Assistant({fork,editor,title,directions,scope,branch,tasks,remov
     try {
       const response=await fetch('/api/assist',{method:'POST',signal:request.signal,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'selection',text:quote || scope.text,instruction,context,query,turns:history})})
+        body:JSON.stringify({action:'selection',text:quote || scope.text,instruction,context,query,turns:history,webMode:enabled('web')?'auto':'off'})})
       const data=await response.json()
       if (request.signal.aborted || editor.isDestroyed || scope.snapshot!==editor.state.doc) return
       if (!response.ok || typeof data.answer!=='string' || !data.answer.trim()) tasks.finish(task,data.error || '请求失败，请重试。')

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { Editor, EditorEvents } from '@tiptap/react'
 import { generationSlot, readAnswer } from '@gitbrain/runtime'
+import { enabled } from '../intelligence/preferences.ts'
 import { Icon } from '../../icons.tsx'
 import { currentQuery } from './context.ts'
 import type { Draft } from './workspace.ts'
@@ -81,12 +82,14 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
     try {
       const response = await fetch('/api/assist',{method:'POST',signal:ticket.signal,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:first?'start':'continue',instruction,context:[],query,turns:[]})})
+        body:JSON.stringify({action:first?'start':'continue',instruction,context:[],query,turns:[],webMode:enabled('web')?'auto':'off'})})
       await readAnswer(response,delta=>{
         if (!ticket.current()) return
         if (!applied && delta.trim()) setStatus('正在写入…')
         answer += delta
         if (!applied || performance.now()-last>=65) flush()
+      },phase=>{
+        if (ticket.current()) setStatus(phase==='searching'?'正在联网查找…':'正在核对来源…')
       })
       flush()
       if (!ticket.current()) return

@@ -135,3 +135,8 @@ dialog[aria-label="设置"] .settings-nav button[aria-pressed=true] { background
   .settings-end { flex-wrap:wrap }
   .settings-end .primary { padding-inline:14px }
 }
+
+.intelligence label {display:flex; align-items:center; gap:10px; font-weight:600}
+.intelligence input[type=checkbox] {width:18px;height:18px;accent-color:#333}
+.intelligence p {margin:0;line-height:1.7;color:#555}
+.prose a,.answer-prose a {text-decoration:underline; text-underline-offset:3px;cursor:pointer;color:#374958}
