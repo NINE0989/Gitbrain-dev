@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "GitBrain 摘录",
+  "version": "0.1.0",
+  "description": "预览并复制当前网页选区，在 GitBrain 中确认导入。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_title": "摘到 GitBrain",
+    "default_popup": "popup.html"
+  }
+}

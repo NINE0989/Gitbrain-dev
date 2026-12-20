@@ -1,0 +1,15 @@
+{
+  "name": "@gitbrain/browser-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@gitbrain/bridge": "*",
+    "@gitbrain/core": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

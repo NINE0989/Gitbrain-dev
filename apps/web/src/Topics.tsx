@@ -1,3 +1,4 @@
+import { PasteBridge } from './features/bridge/PasteBridge.tsx'
 import { DisplaySettings } from './DisplaySettings.tsx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
@@ -50,6 +51,7 @@ function Home({ open }: { open:(question:string)=>void }) {
     return ()=>document.removeEventListener('pointerdown',outside)
   },[])
   return <div className="home" onKeyDown={e=>{ if (e.key==='Escape') setShow(false) }}>
+    <PasteBridge/>
     <header>
       <div className="brand"><span><Icon name="branch" size={21}/></span>GitBrain</div>
       <div className="recent" ref={menu}>

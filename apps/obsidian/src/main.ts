@@ -1,9 +1,22 @@
 import { MarkdownView, Modal, Notice, Plugin } from 'obsidian'
+import { pack } from '@gitbrain/bridge'
 import { propose, select } from '@gitbrain/core'
 import { editorDocument } from './editor.ts'
 
 export default class GitBrain extends Plugin {
   onload() {
+    this.addCommand({
+      id: 'copy-selection',
+      name: '复制摘录到 GitBrain',
+      editorCallback: async (editor, view) => {
+        try {
+          const text = editor.getSelection()
+          const title = view.file?.basename || 'Obsidian'
+          await navigator.clipboard.writeText(pack({version:1,text,title}))
+          new Notice('已复制选文和笔记标题，请在 GitBrain 中粘贴并确认。')
+        } catch {new Notice('请选取 1 至 32000 个字符，并允许写入剪贴板。')}
+      }
+    })
     this.addCommand({
       id: 'review-selection',
       name: '审阅选区改稿',
