@@ -47,7 +47,16 @@ function label(text:string) {
 // Keep a human-readable, exportable source list. Never insert markers in a code
 // block, formula or link while it is still being generated.
 export function sourceNotes(content:string, annotations:unknown, calls:unknown=undefined) {
-  const sources=deepseek.citations(content,annotations)
+  let sources=deepseek.citations(content,annotations)
+  let heading='参考来源'
+  if (!sources.length && Array.isArray(calls)) {
+    // A visited page is not necessarily an attributed citation.
+    const visited=calls.flatMap(step=>Array.isArray(step?.calls)?step.calls:[])
+      .filter(call=>call?.status==='completed' && call.page?.url)
+      .map(call=>({type:'url_citation',url_citation:call.page}))
+    sources=deepseek.citations(content,visited)
+    heading='已阅读的网页（未标注具体引文）'
+  }
   if (!sources.length) {
     if (Array.isArray(calls) && calls.length)
       return '\n\n> 本次联网未返回可核对的引用，请独立核实。'
@@ -60,5 +69,5 @@ export function sourceNotes(content:string, annotations:unknown, calls:unknown=u
     return '- ['+(title && title!==domain ? title+' · ':'')+domain+']('+safe+')'+
       (s.excerpt?'　'+label(s.excerpt):'')
   })
-  return '\n\n**参考来源**\n\n'+links.join('\n')
+  return '\n\n**'+heading+'**\n\n'+links.join('\n')
 }

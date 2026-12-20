@@ -1,5 +1,5 @@
 // Rank current paragraphs only. Semantic matches can lift distant passages without displacing neighbours.
-export type Passage = { text: string; heading?: number }
+export type Passage = { text: string; heading?: number; links?:string[] }
 export type Selection = { first: number; last: number; prefix: string; suffix: string }
 export type ContextItem = { id: string; label: string; text: string }
 export type Query = {
@@ -105,5 +105,19 @@ export function arrange(query: Query, budget = 7600): ContextItem[] {
       ? heading.slice(0,120)+'\n'+excerpt : excerpt, 900, near && i<first)
   }
   rows.push(...rows.splice(fixed).sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1))))
+  // Preserve URLs attached to selected or ranked text. Unrelated sections and
+  // links removed from the live editor must not re-enter a follow-up.
+  const included=new Set(rows.filter(r=>r.id.startsWith('p')).map(r=>Number(r.id.slice(1))))
+  let room=Math.min(2600,budget), count=0
+  for (const i of new Set([...(selection?Array.from({length:last-first+1},(_,n)=>n+first):[]),...included])) {
+    for (const href of passages[i]?.links??[]) {
+      if (count>=6 || room<12) return rows
+      if (href.length>room || seen.has(href) || !URL.canParse(href)) continue
+      const url=new URL(href)
+      if (!['https:','http:'].includes(url.protocol) || url.username || url.password || url.href.length>room) continue
+      add('ref'+count++,'第 '+(i+1)+' 段链接',url.href,room)
+      room-=url.href.length
+    }
+  }
   return rows
 }

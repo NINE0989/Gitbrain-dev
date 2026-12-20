@@ -11,7 +11,8 @@ function validQuery(query) {
   return typeof title==='string' && typeof focus==='string' &&
     Array.isArray(directions) && directions.every(x=>typeof x==='string') &&
     Array.isArray(passages) && passages.every(p=>typeof p?.text==='string' &&
-      (p.heading===undefined || Number.isInteger(p.heading))) &&
+      (p.heading===undefined || Number.isInteger(p.heading)) &&
+      (p.links===undefined || (Array.isArray(p.links) && p.links.length<=6 && p.links.every(s=>typeof s==='string')))) &&
     (!s || (Number.isInteger(s.first) && Number.isInteger(s.last) && s.first>=0 &&
       s.last>=s.first && s.last<passages.length && typeof s.prefix==='string' && typeof s.suffix==='string'))
 }

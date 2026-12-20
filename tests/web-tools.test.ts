@@ -40,3 +40,24 @@ test('sources use Unicode offsets, safe URLs and Markdown labels, including on f
   assert.equal(value,text+notes)
   assert.doesNotMatch(value,/private/)
 })
+
+test('completed page reads retain their source without treating search hits as citations',()=>{
+  const pages=[{calls:[{status:'completed',page:{url:'https://example.org/read'}},
+    {status:'failed',page:{url:'https://example.org/failed'}},
+    {status:'completed',sources:[{url:'https://example.org/unused'}]}]}]
+  const notes=sourceNotes('摘要',undefined,pages)
+  assert.match(notes,/已阅读的网页/)
+  assert.match(notes,/example.org\/read/)
+  assert.doesNotMatch(notes,/failed|unused|参考来源/)
+})
+
+test('follow-ups recover source URLs only for selected and ranked passages',async()=>{
+  const {arrange}=await import('@gitbrain/retrieval')
+  const query={title:'',question:'展开',focus:'来源',directions:[],
+    selection:{first:2,last:2,prefix:'',suffix:''},
+    passages:[{text:'无关',links:['https://example.org/unrelated']},{text:'上文'},
+      {text:'来源',links:['https://example.org/selected','https://user:pw@example.org','javascript:alert(1)']}]}
+  const result=JSON.stringify(arrange(query))
+  assert.match(result,/example.org\/selected/)
+  assert.doesNotMatch(result,/unrelated|user:pw|javascript/)
+})

@@ -14,7 +14,12 @@ export function currentQuery(doc: Editor['state']['doc'], title: string,
     const read = (a:number,b:number) => doc.textBetween(a,b,'\n',n => n.type.name === 'hardBreak' ? '\n' : '')
     const text = read(start,end)
     const index = passages.length
-    passages.push({ text, heading: node.type.name === 'heading' ? node.attrs.level : undefined })
+    const links=new Set<string>()
+    node.descendants(child=>{
+      const href=child.marks.find(mark=>mark.type.name==='link')?.attrs.href
+      if (typeof href==='string' && links.size<6) links.add(href)
+    })
+    passages.push({ text, links:links.size?[...links]:undefined, heading: node.type.name === 'heading' ? node.attrs.level : undefined })
     if (scope && start < scope.to && end > scope.from) {
       if (!selection) selection = { first:index, last:index, prefix:read(start,Math.max(start,scope.from)), suffix:'' }
       selection.last = index
