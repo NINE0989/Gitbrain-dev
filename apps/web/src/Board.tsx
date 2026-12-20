@@ -10,8 +10,9 @@ import type { Manuscript } from './store.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 
+import {Find} from './features/intelligence/Find.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
-import {NodeId, Surfaces, snapshots, type Registry} from './features/convergence/surfaces.ts'
+import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
 
@@ -421,10 +422,11 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       <button aria-label="放大" onClick={()=>scale(1.2)}><Icon name="plus" size={16}/></button>
       <i/>
       {trash.length>0 && <button title="已删除节点" onClick={()=>setRecycling(true)}><Icon name="trash"/>{trash.length}</button>}
+      <Find/>
       <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
     {!!cards.length && <PasteBridge topic={root.id}
-      snapshot={()=>snapshots(registry).map(n=>({id:n.id,node:n.id,label:n.title,text:n.markdown}))}
+      snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
   </div></Surfaces.Provider></TopicContext.Provider>

@@ -1,4 +1,5 @@
 import {createContext, useContext, useLayoutEffect} from 'react'
+import type {Fragment} from '@gitbrain/core/v1'
 import type {Editor} from '@tiptap/react'
 import type {Anchor, Branch, SnapshotNode, SourceRef} from '@gitbrain/runtime'
 import type {Evidence} from '../../store.ts'
@@ -7,6 +8,8 @@ import {parseMarkdown} from '../document/markdown.ts'
 
 export type Destination='new'|'append'|'replace'|'parent'|'rewrite'
 export type Surface={
+  fragments:()=>Fragment[]
+  locate:(fragment:Fragment)=>void
   read:()=>SnapshotNode
   verify:()=>Promise<boolean>
   write:(mode:Destination,markdown:string,refs:SourceRef[],anchor?:Anchor)=>void

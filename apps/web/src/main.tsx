@@ -20,7 +20,7 @@ import { Branches, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
-import type { Anchor } from '@gitbrain/runtime'
+import {openBranches,type Anchor} from '@gitbrain/runtime'
 import { Converge } from './features/convergence/Converge.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
@@ -242,6 +242,40 @@ function NodeEditor({ id, parent, origin, reveal, initial, doc, prompt, current,
     requestAnimationFrame(()=>{if (!editor.isDestroyed) editor.commands.focus(undefined,{scrollIntoView:true})})
   }
   useSurface(id,{
+    fragments:()=>{
+      const label=draft.title||'未命名文稿'
+      const {passages}=currentQuery(editor.state.doc,label,[])
+      return [
+        {id:'title',node:id,label:'标题',text:label},
+        ...passages.map((p,i)=>({id:String(i),node:id,label,text:p.text})),
+        ...openBranches(branches.rows).map(b=>({id:'branch:'+b.id,node:id,label:label+' · '+b.text.slice(0,36),
+          text:b.turns.map(t=>t.question+'\n'+t.answer).join('\n')}))
+      ]
+    },
+    locate(hit) {
+      if(hit.id==='title') return
+      setSource(null)
+      expand()
+      if(hit.id.startsWith('branch:')){
+        const row=branches.rows.find(b=>hit.id==='branch:'+b.id)
+        if(row) openBranch(row,true)
+        return
+      }
+      let i=0,position=-1
+      editor.state.doc.descendants((n,pos)=>{
+        if(!n.isTextblock) return
+        if(i++===Number(hit.id)) position=pos+1
+        return false
+      })
+      requestAnimationFrame(()=>{
+        if(position<0 || editor.isDestroyed || position>editor.state.doc.content.size) return
+        const root=editor.view.dom
+        const shown=editor.view.domAtPos(position).node
+        const block=shown instanceof HTMLElement ? shown : shown.parentElement
+        block?.animate([{backgroundColor:'#fff0b6'},{backgroundColor:'transparent'}],{duration:2400})
+        root.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top:editor.view.coordsAtPos(position).top,align:true}}))
+      })
+    },
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
       revision:head.number,branches:branches.rows,locked:busy || stale || writer.running || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number,

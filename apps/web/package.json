@@ -15,6 +15,7 @@
     "@gitbrain/bridge": "*",
     "@gitbrain/providers": "*",
     "@gitbrain/runtime": "*",
+    "@gitbrain/retrieval": "*",
     "@tiptap/markdown": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@tiptap/react": "^3.35.3",
