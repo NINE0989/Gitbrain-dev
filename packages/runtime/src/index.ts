@@ -1,6 +1,9 @@
 import { copyContext, sameContext, sourceStatus, type Candidate,
   type ContextSnapshot, type Source } from '@gitbrain/core/v1'
 
+export * from './relevance.ts'
+export * from './generation.ts'
+
 // Only user-approved text crosses the model boundary. The host retains all identifiers.
 export type ModelInput = Readonly<{
   instruction: string

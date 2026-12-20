@@ -1,0 +1,40 @@
+const paths = {
+  settings: 'M10.3 2h3.4l.6 2.3 1.6.7 2.1-1.2 2.3 2.3L19 8.2l.7 1.6 2.3.5v3.4l-2.3.6-.7 1.6 1.2 2.1-2.3 2.3L15.8 19l-1.6.7-.5 2.3h-3.4l-.6-2.3-1.6-.7L6 20.2 3.7 18 5 15.8l-.7-1.6-2.3-.5v-3.4l2.3-.6L5 8.1 3.8 6 6 3.7 8.2 5l1.6-.7z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7',
+  sliders: 'M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  bold: 'M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z',
+  italic: 'M9 4h10M5 20h10M14 4l-4 16',
+  strike: 'M18 7c0-5-11-5-11 0 0 3 4 4 6 5m4 3c2 6-10 7-11 1M3 12h18',
+  bullet: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+  ordered: 'M10 6h11m-11 6h11m-11 6h11M3 4l2-1v6M3 14c0-2 4-2 4 0l-4 5h4',
+  quote: 'M10 6H4v7h5q0 4-5 5M20 6h-6v7h5q0 4-5 5',
+  redo: 'M20 9H9a6 6 0 0 0 0 12h4M15 4l5 5-5 5',
+  spark: 'M10 4c0 6-3 9-8 9 6 0 8 3 8 9 0-6 3-9 8-9-5 0-8-3-8-9zM19 2v6m-3-3h6',
+  down: 'm6 9 6 6 6-6',
+  focus: 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
+  chat: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4zM8 8h8M8 13h5',
+  page: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6M8 12h8m-8 4h6',
+  board: 'M3 4h7v6H3zM14 14h7v6h-7zM14 4h7v6h-7zM6.5 10v5a2 2 0 0 0 2 2H14',
+  panel: 'M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM14 4v16',
+  save: 'M6 18.5a5 5 0 0 1-.2-10A7 7 0 0 1 19 10a4.5 4.5 0 0 1-.8 8.5H6Zm3-5 2 2 4-4',
+  check: 'm4 12 5 5L20 6',
+  history: 'M3 5v5h5M3.5 10a9 9 0 1 1 .5 6M12 7v5l3 2',
+  edit: 'M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M16.5 4.5l3 3M10 17l-4 1 1-4L18 3a2.12 2.12 0 0 1 3 3Z',
+  pen: 'M15 5l4 4M7 21H3v-4L17 3a1.5 1.5 0 0 1 2 0l2 2a1.5 1.5 0 0 1 0 2Z',
+  export: 'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  web: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 21h8m-4-3v3M2 9h20M6 6.5h.1m3 0h.1',
+  plugin: 'M4 5h5a3 3 0 1 1 6 0h4v5a3 3 0 1 1 0 6v4h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  compare: 'M10 4H4v16h6M14 4h6v16h-6M12 2v20',
+  pointer: 'm4 3 16 8-7 2-3 7zM13 13l7 7',
+  arrow: 'M5 12h14m-5-5 5 5-5 5',
+  copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
+  undo: 'M4 10h11a6 6 0 0 1 0 12h-4M9 5l-5 5 5 5',
+  layers: 'm12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  branch: 'M6 8v8M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 16C6 10 18 15 18 8'
+}
+export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+}

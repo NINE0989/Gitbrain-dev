@@ -1,0 +1,214 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Editor } from '@tiptap/react'
+import { Icon } from '../../icons.tsx'
+import { useAnchor } from './Anchor.ts'
+import { currentQuery, type Turn } from './context.ts'
+import { excerptTitle, parseMarkdown } from './markdown.ts'
+import { QuotePreview } from './QuotePreview.tsx'
+import type { Scope } from './Manuscript.tsx'
+import type { Branch, useBranches } from './branches.ts'
+import { Answer } from './Answer.tsx'
+
+import { WritingProgress } from './Writer.tsx'
+import type { Fork } from '../../Board.tsx'
+
+type Props = {
+  fork:(request:Fork,background:boolean)=>void
+  editor:Editor; title:string; directions:string[]; scope:Scope; branch?:Branch
+  tasks:ReturnType<typeof useBranches>; remove:(id:string)=>void
+  apply:(branch:Branch,turn:Turn,append:boolean)=>void; close:()=>void
+}
+
+export function Assistant({fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
+  const job=tasks.job(branch?.id)
+  const [input,setInput]=useState(job?.input ?? '')
+  const [quote,setQuote]=useState(job?.quote ?? '')
+  const [excerpt,setExcerpt]=useState(job?.excerpt ?? '')
+  const pending=branch?.status==='pending'
+  const [error,setError]=useState('')
+  const [index,setIndex]=useState<number>()
+  const [edit,setEdit]=useState<string>()
+  const [deleting,setDeleting]=useState(false)
+  const panel=useRef<HTMLDivElement>(null)
+  const field=useRef<HTMLTextAreaElement>(null)
+  const visible=useRef<Scope|null>(null)
+
+  const turns=branch?.turns ?? []
+  const current=index ?? turns.length-1
+  const turn=turns[current]
+  const answer=edit ?? turn?.answer ?? ''
+  const history=turns.slice(0,current+1).slice(-4).map(t=>({
+    question:t.quote ? '选文：'+t.quote+'\n'+t.question : t.question,answer:t.answer
+  }))
+  useAnchor(editor,scope,panel)
+  function stop() {
+    if (branch) tasks.stop(branch.id)
+    setError('')
+  }
+  function select(i?:number) {
+    setQuote('')
+    setIndex(i)
+    setEdit(undefined)
+    setDeleting(false)
+  }
+  useLayoutEffect(()=>{
+    visible.current=scope
+    select()
+    if (job || waiting.current) setInput(job?.input ?? '')
+    setQuote(job?.quote ?? '')
+    setExcerpt(job?.excerpt ?? '')
+    setError('')
+    return ()=>{visible.current=null}
+  },[scope])
+  const waiting=useRef(pending)
+  useLayoutEffect(()=>{
+    if (waiting.current && !pending && turn && !job?.error) {
+      select()
+      setInput('')
+    }
+    waiting.current=pending
+  },[pending])
+  useEffect(()=>{
+    function outside(e:PointerEvent) {
+      if (!(e.target instanceof Node) || panel.current?.contains(e.target) || editor.view.dom.contains(e.target)) return
+      close()
+    }
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[editor,close])
+  useEffect(()=>{
+    const root=editor.view.dom
+    function selectionKey(e:KeyboardEvent) {
+      if (e.isComposing || e.keyCode===229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (e.key==='Enter' && !editor.state.selection.empty &&
+          editor.state.selection.from===scope.from && editor.state.selection.to===scope.to) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) void submit()
+        return
+      }
+      if (e.key==='Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        field.current?.focus({preventScroll:true})
+      }
+    }
+
+    root.addEventListener('keydown',selectionKey,true)
+    return ()=>root.removeEventListener('keydown',selectionKey,true)
+  })
+  useEffect(()=>{if (scope.reopen) field.current?.focus({preventScroll:true})},[scope])
+  function promote(conversation:Turn[]) {
+    if (!branch || !turn || scope.snapshot!==editor.state.doc) return
+    // Copy the complete conversation into an independent, editable first revision.
+    // The original branch owns its anchor and remains available after promotion.
+    const markdown=conversation.map(t=>[
+      t.quote ? '> '+t.quote.replaceAll('\n','\n> ') : '',
+      '### '+t.question.replaceAll('\n',' '),t.answer
+    ].filter(Boolean).join('\n\n')).join('\n\n')
+    const content={title:excerptTitle(scope.text),body:parseMarkdown(editor,markdown,true),
+      directions:conversation.slice(-3).map(t=>t.question)}
+    fork({quote:scope.text,branch:branch.id,turn:conversation.length-1,content,markdown},visible.current!==scope)
+  }
+  async function submit(expand=false) {
+    if (pending || editor.state.doc!==scope.snapshot || editor.view.composing) return
+    const instruction=input.trim() || '请结合上下文，进一步解释选中的内容。'
+    const query=currentQuery(editor.state.doc,title,directions,scope)
+    const context=quote ? [{label:'回答中选中的文字',text:quote},{label:'原文选区',text:scope.text},
+      {label:'所选回答片段',text:excerpt}] : []
+    const task=tasks.begin(scope,branch,input,quote,excerpt)
+    if (!task) return
+    const request=task.controller
+    setError('')
+    try {
+      const response=await fetch('/api/assist',{method:'POST',signal:request.signal,
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'selection',text:quote || scope.text,instruction,context,query,turns:history})})
+      const data=await response.json()
+      if (request.signal.aborted || editor.isDestroyed || scope.snapshot!==editor.state.doc) return
+      if (!response.ok || typeof data.answer!=='string' || !data.answer.trim()) tasks.finish(task,data.error || '请求失败，请重试。')
+      else {
+        const next={question:instruction,answer:data.answer,quote:quote || undefined}
+        tasks.remember(scope,next,task.anchor.id)
+        tasks.finish(task)
+        if (expand) { promote([...turns,next]); return }
+        if (visible.current===scope) {
+          select()
+          setInput('')
+          field.current?.focus({preventScroll:true})
+        }
+      }
+    } catch {
+      if (!request.signal.aborted) tasks.finish(task,'网络中断，正文未改动。')
+    }
+  }
+  return <div className="assist" role="dialog" aria-label="选区操作" aria-modal="false" ref={panel}>
+    <div className="assist-inner">
+      <div className="line assist-head">
+        <Icon name={turn?'branch':'spark'} size={15}/>
+        <blockquote><QuotePreview text={scope.text} scope={scope}/></blockquote>
+        {turns.length>1 && <>
+          <button disabled={!current || pending} aria-label="上一轮" onClick={()=>select(current-1)}>‹</button>
+          <small>{current+1} / {turns.length}</small>
+          <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
+        </>}
+        <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
+      </div>
+      {branch && turn && <>
+        <div className="response" key={current}>
+          {turn.quote && <blockquote><QuotePreview text={turn.quote}/></blockquote>}
+          <div className="branch-question"><QuotePreview text={turn.question}/></div>
+          {edit===undefined ? <Answer value={turn.answer} quote={(text,nearby)=>{
+              if (pending) return
+              setQuote(text)
+              setExcerpt(nearby)
+              if (text) field.current?.focus({preventScroll:true})
+            }}/> :
+            <textarea autoFocus rows={5} aria-label="编辑合并内容" value={edit} onChange={e=>setEdit(e.target.value)}/>}
+        </div>
+        {!quote && !pending && <div className="line answer-actions">
+          {deleting ? <>
+            <small>删除本分支的全部问答？</small>
+            <button onClick={()=>setDeleting(false)}>取消</button>
+            <button className="danger" onClick={()=>remove(branch.id)}>确认删除</button>
+          </> : <>
+            <button disabled={pending} className="danger" onClick={()=>setDeleting(true)}>删除分支</button>
+            <button disabled={pending} onClick={()=>setEdit(edit===undefined?turn.answer:undefined)}>{edit===undefined?'编辑':'取消编辑'}</button>
+            <button disabled={pending || !answer.trim()} onClick={()=>apply(branch,{...turn,answer},true)}>追加到段后</button>
+            <button disabled={pending || !answer.trim() || answer===scope.text} className="primary"
+              onClick={()=>apply(branch,{...turn,answer},false)}>替换选区</button>
+          </>}
+        </div>}
+      </>}
+      {pending && <div role="status" className="waiting"><WritingProgress writing={false}/></div>}
+      {quote && <div className="line fork-quote">
+        <Icon name="branch" size={15}/>追问<span><QuotePreview text={quote}/></span>
+        <button aria-label="取消引用" disabled={pending} onClick={()=>setQuote('')}><Icon name="close" size={14}/></button>
+      </div>}
+      <textarea aria-label="指令" ref={field} rows={1} value={input}
+        placeholder={quote ? '继续在弹窗中追问…' : turn ? '继续这个分支…' : '按 Tab 输入问题或修改要求…'}
+        onKeyDown={e=>{
+          if (e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229) {
+            e.preventDefault()
+            if (!e.repeat) void submit()
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='c' && !input) {
+            e.preventDefault()
+            void navigator.clipboard.writeText(quote || scope.text).catch(()=>setError('无法复制，请按 Esc 后重新复制。'))
+          }
+        }}
+        onChange={e=>{stop();setInput(e.target.value)}}/>
+      {(error || job?.error) && <p role="alert">{error || job?.error}</p>}
+      <div className="line bottom">
+        {!pending && !input.trim() && <small className="explain-tip"><kbd>Enter ↵</kbd> {quote?'解释引用':'直接解释选文'}</small>}
+        {turn && !pending && !deleting && edit===undefined && <button className="promote"
+          onClick={()=>quote || input.trim() ? void submit(true) : promote(turns)}
+          title="将本分支全部问答复制到右侧，保留原文高亮"><Icon name="branch" size={16}/>
+          {quote || input.trim() ? '追问并展开' : '展开为节点'}</button>}
+        {pending ? <button onClick={stop}>停止生成</button> :
+          <button className="primary" aria-label="发送" title={input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
+            onClick={()=>void submit()}><Icon name="arrow" size={17}/></button>}
+      </div>
+    </div>
+  </div>
+}
