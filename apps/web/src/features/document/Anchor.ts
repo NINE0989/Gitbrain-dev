@@ -40,7 +40,8 @@ export function useAnchor(editor: Editor, scope: Scope, panel: RefObject<HTMLEle
       box.style.setProperty('--room', height + 'px')
       box.style.maxWidth = Math.max(0, right - screenLeft - margin) + 'px'
       // When there is room, leave the start of the next line free for a new drag.
-      const gutter = Math.min(root.getBoundingClientRect().left + 142, cursor.left + 66)
+      const em = parseFloat(getComputedStyle(root).fontSize) * root.getBoundingClientRect().width / root.offsetWidth
+      const gutter = Math.min(root.getBoundingClientRect().left + 8.6 * em, cursor.left + 4.5 * em)
       const x = Math.max(screenLeft + margin, Math.min(right - box.offsetWidth, Math.max(cursor.left - 26, gutter)))
       const y = useAbove ? start.top - margin - box.offsetHeight : end.bottom + margin
       box.style.left = x + 'px'
