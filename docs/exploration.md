@@ -1,5 +1,7 @@
 # GitBrain Web 发散基础版
 
+> 本文保留发散交互与回归场景。[下一阶段](convergence.md)说明收束、语义检索、联网和摘录。
+
 这个版本验证一个问题。读者在读一份长文时，能否随时深入某个概念，再回到原句继续写作？一条追问默认停留在原文旁。读者决定深入后，再把问答放到右侧，作为独立文稿编辑。
 
 ## 从一份 PRD 开始体验
@@ -20,9 +22,9 @@
 | --- | --- | --- |
 | 主界面 | 居中输入开启话题，直接进入画布。每个节点都是 Markdown 编辑器，可进入专注模式 | 独立的跨节点审阅工作区 |
 | 原文与分支 | 已完成的问答自动留存，点击高亮重开。节点展开时复制问答快照 | 展开后双向同步、跨节点变更比较 |
-| 取材 | 本机按当前节点、章节、选区、关键词和近期要求自动选择上下文 | 向量检索、跨节点决策记忆、冲突识别 |
-| 收束 | 一条局部回答可由用户编辑并写回原文，支持保存版本和导出 | 从多个节点选取依据、比对冲突、逐项确认并形成统一净稿 |
-| 宿主 | Web 可运行。Obsidian 仅保留选区写入验证 | dsh 和 ChatGPT 接入、跨设备同步及多人协作 |
+| 取材 | 本机综合章节、选区、关键词、向量和已确认的决策。可查找当前画布 | 跨话题召回、可靠的自动矛盾判定 |
+| 收束 | 划词、当前节点、多个节点均可整理为知识笔记、文稿或决策 | 逐句归因、多文档原子提交 |
+| 宿主 | Web 可运行。浏览器扩展和 Obsidian 可输出手动摘录，dsh 保留宿主适配 | dsh 实机联调、官方 ChatGPT 应用、跨设备同步及多人协作 |
 
 ## 实现与数据流
 
@@ -32,7 +34,7 @@
 | [NodeEditor](../apps/web/src/main.tsx) → [编辑器模块](../apps/web/src/features/document/README.md) | 每个节点持有独立的 Tiptap 编辑器。正文、源码和公式展示共享同一份草稿 |
 | [Writer](../apps/web/src/features/document/Writer.tsx) → [生成任务](../packages/runtime/src/generation.ts) | 首轮和续写按流写入。手改或转向会取消旧任务，写入前复核请求和文稿快照 |
 | [Assistant](../apps/web/src/features/document/Assistant.tsx) → [分支管理](../apps/web/src/features/document/branches.ts) | 浮窗管理交互，节点持有按选区区分的请求。收起浮窗保留任务，同一节点正文变化时取消旧请求 |
-| [本机接口](../apps/web/vite.config.mjs) → [消息组装](../apps/web/messages.mjs) → [段落筛选](../packages/runtime/src/relevance.ts) | `/api/assist` 为新建话题和续写返回流式文本，为划词追问返回完整答复。模型服务及会话密钥由 [模型配置](../apps/web/model-session.mjs) 管理 |
+| [本机接口](../apps/web/vite.config.mjs) → [消息组装](../apps/web/messages.mjs) → [段落筛选](../packages/runtime/src/relevance.ts) | `/api/assist` 为新建话题和续写返回流式文本，为划词追问和收束返回完整答复。模型服务及会话密钥由 [模型配置](../apps/web/model-session.mjs) 管理 |
 | [草稿](../apps/web/src/features/document/workspace.ts) → [版本存储](../apps/web/src/store.ts) | 草稿按标签页暂存并保留本机恢复副本。点击保存时，在 IndexedDB 事务内检查基线版本，再追加当前节点的版本 |
 
 ### 使用时需要知道的边界
