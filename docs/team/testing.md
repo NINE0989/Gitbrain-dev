@@ -18,7 +18,7 @@
 - **自动**　运行 `npm run check` 检查类型、单测和构建，`npm run test:e2e` 默认使用 Edge。缺少权重时记录跳过项。无密钥可用受控回答，真实服务可能计费。
 - **重点回归**　01 看 [outline](../../tests/outline.spec.ts) 与 [reading](../../tests/reading.spec.ts)。02 看 [capture](../../tests/capture.spec.ts)、[topic](../../tests/topic.spec.ts) 和 [settings](../../tests/settings.spec.ts)。03 看 [capture](../../tests/capture.spec.ts)、[interaction](../../tests/interaction.spec.ts) 和 [branches](../../tests/branches.spec.ts)。三人都可参考 [convergence](../../tests/convergence.spec.ts)。
 
-## 复制这段，随任务一起交
+## 复制这段，随 [PR](workflow.md#pr-说明可直接复制) 一起交
 
 ~~~text
 任务 / 负责人 / 分支与提交号 / 系统与浏览器或宿主版本 / 测试数据

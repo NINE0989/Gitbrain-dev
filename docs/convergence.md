@@ -46,6 +46,8 @@
 
 ## 共享模块和宿主
 
+接入插件前，请看[插件开发与架构适配指南](team/plugins.md)。修改共享接口时按[分支管理与提交规范](team/workflow.md)单独提 PR。
+
 | 位置 | 责任 |
 | --- | --- |
 | [core/v1](../packages/core/src/v1/ports.ts) | M0 新增 EmbeddingPort、RetrievalPort、SearchPort、CapturePort、WorkspaceBridge，不依赖 DOM |

@@ -10,7 +10,7 @@
 2. 在 Web 首页和已有画布分别粘贴。确认后检查新话题或新节点、来源链接及可编辑性。取消应不改正文。核对地址已移除查询和片段，注意会话路径本身也可能敏感。
 3. 覆盖跨段、代码、公式、空选区、输入框、页面切换和剪贴板受限。当前传递纯文本，记录格式损失。按实测决定是否增加站点适配。保留普通网页回归，不读取整页会话或登录凭据。
 
-> 与 02 复用 [摘录协议](../../packages/bridge/src/index.ts) 和 [接收界面](../../apps/web/src/features/bridge/PasteBridge.tsx)。扩展已请求 `activeTab` 和 `scripting`。用同一段含公式的选文验证两端，记录需额外授权的操作。
+> 按[插件指南](plugins.md)与 02 共测同一选文。扩展已请求 `activeTab` 和 `scripting`。按[分支规范](workflow.md)分开提交，扩展用 `feat/chatgpt-plugin`，编辑器用 `feat/editor-ui`。
 
 ## 同时负责图标与节点内反馈
 

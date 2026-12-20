@@ -17,7 +17,7 @@
 | 选择材料、生成、确认 | [runtime](../../packages/runtime/src/) 处理调度、分支历史、收束和决策。[convergence](../../apps/web/src/features/convergence/) 连接编辑器，确认前复核来源、目标和版本。 |
 | 从宿主导入 | [core/v1](../../packages/core/src/v1/ports.ts) 定义嵌入、检索、搜索、摘录和工作区五类接口。[bridge](../../packages/bridge/src/index.ts) 校验摘录，[PasteBridge](../../apps/web/src/features/bridge/PasteBridge.tsx) 负责预览和确认。 |
 
-两端共用 `GitBrain/1` 摘录格式，包含版本、标题、选文和可选网页地址。导入不自动提问。Obsidian 保留选区改稿和摘录原型。
+各端共用 `GitBrain/1` 摘录格式，导入不自动提问。宿主适配、可复用模块和联调样例见[插件开发与架构适配指南](plugins.md)。
 
 ## 三层分工与生成时机
 

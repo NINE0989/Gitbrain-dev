@@ -14,10 +14,10 @@
 | [02　dsh 与首页](dsh.md) | 真实聊天摘录、推广验证、首页排版与引导 | 第一次使用的人能从聊天带回一句话并开始写吗？ |
 | [03　ChatGPT 与编辑器](chatgpt.md) | 浏览器扩展、推广验证、图标与交互反馈 | 用户知道复制了什么、去了哪里、是否还在生成吗？ |
 
-每人先读[架构与交互约定](architecture.md)，再看自己的任务单。**每人交一份[测试报告](testing.md)。** 两位插件同学各附推广建议，注明实机验证进度。
+先读[架构与交互约定](architecture.md)与[分支管理与提交规范](workflow.md)。每人交一份[测试报告](testing.md)。02、03 另读[插件开发与架构适配指南](plugins.md)，各附推广建议和实机进度。
 
 ## 从同一版开始
 
-从 `origin/codex/m0-foundation` 各自开分支，按功能提交。功能基线为 `c6fcef4`。旧 [PRD](../GitBrain-PRD-v0.3.md) 和 [M0 手册](../M0.md) 供溯源，分工以本页为准。
+从 `origin/codex/m0-foundation` 按功能开分支，提 PR 合回该分支。功能基线为 `c6fcef4`。旧 [PRD](../GitBrain-PRD-v0.3.md) 和 [M0 手册](../M0.md) 供溯源，分工以本页为准。
 
 用 Node.js 24，在根目录执行 `npm ci --ignore-scripts`、`npm run dev`。在本机地址后加 `/#demo`，无需密钥即可编辑、手写收束和导出。[完整启动说明](../../README.md#启动) · [可转发 PDF](../../output/pdf/GitBrain-Team.pdf)

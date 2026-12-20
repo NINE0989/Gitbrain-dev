@@ -2,7 +2,7 @@
 
 **当前进度 · Web 画布、收束原型与本地检索**
 
-**团队从这里开始**　[本轮分工和架构](docs/team/README.md) · [节点排布](docs/team/layout.md) · [dsh 与首页](docs/team/dsh.md) · [ChatGPT 与编辑器](docs/team/chatgpt.md) · [测试报告模板](docs/team/testing.md) · [可转发 PDF](output/pdf/GitBrain-Team.pdf)
+**团队从这里开始**　[本轮分工和架构](docs/team/README.md) · [节点排布](docs/team/layout.md) · [dsh 与首页](docs/team/dsh.md) · [ChatGPT 与编辑器](docs/team/chatgpt.md) · [测试报告模板](docs/team/testing.md) · [插件开发与架构适配](docs/team/plugins.md) · [分支管理与提交规范](docs/team/workflow.md) · [可转发 PDF](output/pdf/GitBrain-Team.pdf)
 
 在画布上边读边改。划选一句话即可追问，回答留在原文旁。需要深入时，把整条问答展开成独立文稿，原文的高亮仍能带你回到这次讨论。
 
