@@ -1,6 +1,8 @@
 import {createContext, useContext, useEffect, useSyncExternalStore} from 'react'
 import type {Editor} from '@tiptap/react'
-import {harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
+import {ledger} from '../convergence/ledger.ts'
+import {NodeId} from '../convergence/surfaces.ts'
+import {decisionContext,harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
 import {cached, clearVectors, localBge} from '@gitbrain/local-inference'
 import {enabled, preferenceEvent} from './preferences.ts'
 import {currentQuery} from '../document/context.ts'
@@ -41,7 +43,12 @@ export function runtime(id:string) {
 
 export function useAssist() {
   const id=useContext(TopicContext)
+  const node=useContext(NodeId)
   return async (input:AssistInput,signal:AbortSignal)=>{
+    if (input.action!=='converge' && input.action!=='start') {
+      const decisions=decisionContext(ledger(id),[node],input.query?.focus ?? '')
+      input={...input,context:[...input.context,...decisions]}
+    }
     const prepared=await runtime(id).prepare(input,signal,enabled('web'))
     return requestAssist(prepared,signal)
   }

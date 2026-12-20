@@ -2,7 +2,7 @@ import { openDB, type DBSchema } from 'idb'
 import { Conflict, propose, resolveChange, select, type Proposal, type Snapshot } from '@gitbrain/core'
 import type { JSONContent } from '@tiptap/react'
 
-export type Evidence = { label: string; text: string; inserted: string }
+export type Evidence = { label: string; text: string; inserted: string; node?:string; branch?:string }
 export type Manuscript = { title: string; body: JSONContent; directions?: string[]; source?: string }
 
 export type Version = Snapshot & {
@@ -19,7 +19,7 @@ interface HistoryDB extends DBSchema {
 }
 
 // One version history per topic. The read and append share a transaction across tabs.
-export function localDocument(seed: string, name = 'gitbrain-demo-v1', content?: Manuscript) {
+export function localDocument(seed: string, name = 'gitbrain-demo-v1', content?: Manuscript, evidence?:Evidence[]) {
   const ready = openDB<HistoryDB>(name, 1, {
     upgrade(db) { db.createObjectStore('versions', { keyPath: 'number' }) }
   })
@@ -61,7 +61,7 @@ export function localDocument(seed: string, name = 'gitbrain-demo-v1', content?:
       const tx = db.transaction('versions', 'readwrite')
       const versions = await tx.store.getAll()
       if (!versions.length) {
-        const first: Version = { id: content ? name : 'demo', content, revision: '1', number: 1, text: seed }
+        const first: Version = { id: content ? name : 'demo', content, evidence, revision: '1', number: 1, text: seed }
         await Promise.all([tx.store.add(first), tx.done])
         return [first]
       }

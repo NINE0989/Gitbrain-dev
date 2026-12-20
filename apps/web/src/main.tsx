@@ -20,12 +20,17 @@ import { Branches, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
+import type { Anchor } from '@gitbrain/runtime'
+import { Converge } from './features/convergence/Converge.tsx'
+import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
+import { currentQuery } from './features/document/context.ts'
 import { DisplaySettings } from './DisplaySettings.tsx'
 import '@fontsource-variable/google-sans-flex/standard.css'
 import '@fontsource-variable/noto-sans-sc'
 import './style.css'
 import './canvas.css'
 import './display.css'
+import './features/convergence/converge.css'
 
 // Links stay editable in the manuscript. Ctrl/Cmd-click follows them there.
 document.addEventListener('click',event=>{
@@ -37,12 +42,12 @@ document.addEventListener('click',event=>{
   if (['https:','http:'].includes(link.protocol)) window.open(link.href,'_blank','noopener,noreferrer')
 },true)
 
-type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
+type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' } | {mode:'converge';anchor?:Anchor}
 const extensions = [StarterKit.configure({
   heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
 }), Markdown, LiveMarkdown, BranchMarks, Outline]
 
-function NodeEditor({ id, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, parent, origin, reveal, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
   const head = versions[0]!
@@ -236,6 +241,19 @@ function NodeEditor({ id, initial, doc, prompt, current, child, overview, focus,
     setMessage('已合并到草稿，可用 Ctrl + Z 撤销正文修改')
     requestAnimationFrame(()=>{if (!editor.isDestroyed) editor.commands.focus(undefined,{scrollIntoView:true})})
   }
+  useSurface(id,{
+    read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
+      revision:head.number,branches:branches.rows,locked:busy || stale || writer.running || editor.isDestroyed}),
+    verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number,
+    write(mode,value,refs,anchor) {
+      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
+      if (branch) branches.merge(branch,before)
+      setSource(null)
+      setDraft(d=>({...d,evidence:[...d.evidence,...evidence(refs,value)]}))
+      expand()
+    },
+    reveal
+  })
   const size = Array.from(editor.getText().replace(/\s/g, '')).length
   const status = failed ? '草稿未暂存' : stale ? '待核对' : changed ? '未保存' : '已保存'
   return <>
@@ -245,12 +263,14 @@ function NodeEditor({ id, initial, doc, prompt, current, child, overview, focus,
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
-        <button aria-pressed={view?.mode!=='branches'} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
+        <button aria-pressed={view?.mode!=='branches' && view?.mode!=='converge'} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
         <button aria-pressed={view?.mode==='branches'} onClick={()=>{
           writer.interrupt()
           setSource(null)
           setView({mode:'branches'})
         }}><Icon name="branch"/>分支{branches.rows.length>0 && <small>{branches.rows.length}</small>}</button>
+        <button className="converge-trigger" aria-pressed={view?.mode==='converge'} disabled={busy || stale}
+          onClick={()=>{writer.interrupt();setView({mode:'converge'})}}><Icon name="converge"/>收束</button>
       </nav>
       <div className="actions">
           <DisplaySettings/>
@@ -307,7 +327,19 @@ function NodeEditor({ id, initial, doc, prompt, current, child, overview, focus,
     {view?.mode === 'history' && <Overlay name="版本历史" close={close}>
       <History versions={versions} changed={changed} restore={restore}/>
     </Overlay>}
-    {assisting && <Assistant fork={(request,background)=>{if (!background) close();currentFork.current(request,background)}} directions={draft.directions ?? []} editor={editor} title={draft.title} close={close}
+    {view?.mode==='converge' && <Converge current={id} anchor={view.anchor} close={close}
+      notify={setMessage}
+      localQuery={anchor=>currentQuery(editor.state.doc,draft.title,draft.directions??[],
+        {...anchor,snapshot:editor.state.doc,head:anchor.to})}
+      create={(title,markdown,refs,anchor)=>{
+        const body=parseMarkdown(editor,markdown,true)
+        currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
+          quote:anchor?.text??title,branch:anchor?.branch??'',turn:anchor?.turn??0},false)
+      }}/>}
+    {assisting && <Assistant converge={turn=>{
+      const {text,from,to}=view.scope
+      setView({mode:'converge',anchor:{text,from,to,branch:branch?.id,turn}})
+    }} fork={(request,background)=>{if (!background) close();currentFork.current(request,background)}} directions={draft.directions ?? []} editor={editor} title={draft.title} close={close}
       scope={view.scope} branch={branch} apply={apply} tasks={branches} remove={removeBranch}/>}
     {message && <div className="toast" role="status">{message}</div>}
     </>,document.body)}

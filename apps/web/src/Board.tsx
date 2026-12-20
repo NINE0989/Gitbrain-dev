@@ -10,12 +10,15 @@ import type { Manuscript } from './store.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 
-type Point = { x:number; y:number }
+import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
+import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
 
-export type Fork = { quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
+type Point = { x:number; y:number }
+export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
 type Card = Point & { id:string; order?:number; width?:number; stack?:boolean; deleted?:boolean; deletedTitle?:string; collapsed?:boolean; folds?:string[]; parent?:string; quote?:string; branch?:string; turn?:number; title?:string }
 export type NodeProps = Workspace & {
+  parent?:string;origin?:string;reveal:()=>void
   current:boolean; child:boolean; overview:()=>void; focus:boolean; setFocus:(value:boolean)=>void
   collapsed:boolean; folds?:string[]; fold:(keys:string[],all:boolean)=>void; expand:()=>void; fork:(request:Fork,background:boolean)=>void
 }
@@ -29,7 +32,7 @@ function Child({card,request,children}:{card:Card;request?:Fork;children:(w:Work
     let live=true
     const doc=localDocument(request?.markdown ?? '', 'gitbrain-topic-'+card.id, request?.content ?? {
       title:card.title || '',body:{type:'doc',content:[{type:'paragraph'}]}
-    })
+    },request?.evidence)
     doc.history().then(initial=>{
       if (live) setData({id:card.id,doc,initial,prompt:''})
     }).catch(()=>{if (live) setError(true)})
@@ -59,6 +62,7 @@ function dimensions() {
 }
 
 export function Board({root,render}:{root:Workspace;render:Render}) {
+  const [registry]=useState<Registry>(()=>new Map())
   const prefix='gitbrain:canvas:'+root.id+':'
   const [layout,setCards]=useState(()=>readCards(prefix,root.id))
   const cards=layout.filter(c=>!c.deleted)
@@ -299,11 +303,11 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       if (Math.abs(n.x-card.x)*dx<(paperWidth(n)+w)/2+12)
         card.y=Math.max(card.y,(topOf(n)+paperHeight(n)+58)/dy)
     }
-    store(card)
+    if (!store(card) && request.evidence) throw Error('无法保存新节点，请检查本地空间。')
     requests.current.set(card.id,request)
     setCards(list=>[...list,card])
     if (background) return
-    pendingReveal.current=card.id
+    pendingReveal.current=request.branch?card.id:undefined
     activate(card.id)
     setFocus(false)
     if (width>=1080 && Math.abs(card.y*dy-topOf(parent))<1) frame([parent,card],true)
@@ -347,7 +351,7 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
     if (card) store(cards.find(c=>c.id===card.id)!)
     drag.current=null
   }
-  return <TopicContext.Provider value={root.id}><div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
+  return <TopicContext.Provider value={root.id}><Surfaces.Provider value={registry}><div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
       onPointerDownCapture={()=>{pendingOverview.current=false}}
       onPointerDown={e=>{if (e.target===e.currentTarget) start(e)}} onPointerMove={move}
       onLostPointerCapture={end} onPointerUp={end} onPointerCancel={end}>
@@ -366,8 +370,9 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       </svg>
       {cards.map((card,index)=>{
         const active=current===card.id, paper=paperWidth(card)
-        const show=(workspace:Workspace)=>render({...workspace,child:!!card.parent,current:active,focus:focus && active,
-          setFocus,overview:()=>frame(cards),collapsed:!!card.collapsed,folds:card.folds,fold:(keys,all)=>setFolds(card,all,keys),expand:()=>{if(card.collapsed || card.folds?.length) setFolds(card,false)},fork:(request,background)=>fork(card,request,background)})
+        const show=(workspace:Workspace)=><NodeId.Provider value={card.id}>{render({...workspace,
+          parent:card.parent,origin:card.branch,reveal:()=>{activate(card.id);setFocus(false);setCamera(center(card))},child:!!card.parent,current:active,focus:focus && active,
+          setFocus,overview:()=>frame(cards),collapsed:!!card.collapsed,folds:card.folds,fold:(keys,all)=>setFolds(card,all,keys),expand:()=>{if(card.collapsed || card.folds?.length) setFolds(card,false)},fork:(request,background)=>fork(card,request,background)})}</NodeId.Provider>
         const top=topOf(card)
         return <section className={'paper '+(card.parent?'child':'root')+(active?' current':'')+(card.collapsed?' collapsed':'')} key={card.id} data-id={card.id}
           aria-label={card.parent?'子节点 '+index:'母节点'}
@@ -418,5 +423,5 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
-  </div></TopicContext.Provider>
+  </div></Surfaces.Provider></TopicContext.Provider>
 }

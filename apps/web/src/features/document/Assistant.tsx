@@ -15,13 +15,14 @@ import { WritingProgress } from './Writer.tsx'
 import type { Fork } from '../../Board.tsx'
 
 type Props = {
+  converge:(turn?:number)=>void
   fork:(request:Fork,background:boolean)=>void
   editor:Editor; title:string; directions:string[]; scope:Scope; branch?:Branch
   tasks:ReturnType<typeof useBranches>; remove:(id:string)=>void
   apply:(branch:Branch,turn:Turn,append:boolean)=>void; close:()=>void
 }
 
-export function Assistant({fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
+export function Assistant({converge,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
   const job=tasks.job(branch?.id)
   const [input,setInput]=useState(job?.input ?? '')
   const [quote,setQuote]=useState(job?.quote ?? '')
@@ -152,6 +153,8 @@ export function Assistant({fork,editor,title,directions,scope,branch,tasks,remov
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
         </>}
+        <button disabled={pending || edit!==undefined} aria-label="局部收束" title="整理选区与本轮之前的问答"
+          onClick={()=>converge(turn?current:undefined)}><Icon name="converge" size={15}/>收束</button>
         <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
       </div>
       {branch && turn && <>
