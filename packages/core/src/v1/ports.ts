@@ -42,3 +42,47 @@ export type Selection = Readonly<{
 export interface ExplorationPort {
   resolve(selection: readonly Selection[], mode: 'selected' | 'ancestors' | 'blank'): ContextSnapshot
 }
+
+// Optional host capabilities. Keep the contract usable without DOM or browser types.
+export type Cancellation = {
+  readonly aborted: boolean
+  throwIfAborted(): void
+}
+export type Vector = Float32Array
+export interface EmbeddingPort {
+  readonly modelId: string
+  readonly dimensions: number
+  embed(texts: readonly string[], options: {
+    purpose: 'query' | 'document'
+    signal?: Cancellation
+  }): Promise<readonly Vector[]>
+}
+
+export type Fragment = Readonly<{ id: string; node: string; label: string; text: string }>
+export type Hit = Fragment & { score: number; via: 'keyword' | 'semantic' | 'both' }
+export interface RetrievalPort {
+  // The caller supplies an allowed, live snapshot on every request.
+  retrieve(query: string, fragments: readonly Fragment[], options?: {
+    limit?: number; signal?: Cancellation
+  }): Promise<Hit[]>
+}
+
+export type Citation = Readonly<{ title: string; url: string; excerpt?: string }>
+export type WebAction = 'search' | 'read'
+export interface SearchPort {
+  // Managed search and URL reading share the provider's generation request.
+  available(model: string): readonly WebAction[]
+  citations(content: string, annotations: unknown): Citation[]
+}
+
+export type Capture = Readonly<{ version: 1; text: string; title: string; url?: string }>
+export interface CapturePort {
+  capture(): Promise<Capture | null>
+}
+
+export interface WorkspaceBridge {
+  readonly workspaceId: string
+  snapshot(): readonly Fragment[]
+  // Host must obtain confirmation before importing a selection.
+  importSelection(selection: Capture): Promise<'imported' | 'cancelled'>
+}
