@@ -1,4 +1,6 @@
-# D　dsh 验证入口
+# dsh 验证入口
+
+本轮先看[任务 02](../../docs/team/dsh.md)。下文的 M3 是早期规划。
 
 [selection.ts](selection.ts) 已提供 `dshCapture` 入口。宿主传入读取已授权选文的回调，返回标题和选文，再通过 `@gitbrain/bridge` 打包或交给目标工作区。现阶段没有真实 dsh RPC 或可安装包。M3 先验证“从真实聊天摘一句并预览”，映射到 Source 与 Excerpt。没有稳定消息 ID 的选区要保留明确的本地快照，不宣称能跳回原答。发送和回填宿主草稿分开确认，默认不自动发送。
 
