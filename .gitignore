@@ -17,3 +17,6 @@ playwright-report/
 .env*
 !.env.example
 *.log
+
+# Locally installed optional model weights and tokenizer
+/apps/web/public/models/

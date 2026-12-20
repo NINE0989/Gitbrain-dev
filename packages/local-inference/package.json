@@ -1,0 +1,13 @@
+{
+  "name": "@gitbrain/local-inference",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@gitbrain/core": "*",
+    "onnxruntime-web": "1.31.1",
+    "@huggingface/tokenizers": "0.2.0",
+    "idb": "^8.0.3"
+  }
+}
