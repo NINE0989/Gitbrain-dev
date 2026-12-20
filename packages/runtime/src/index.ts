@@ -51,3 +51,4 @@ export function candidateFor(task: Task, active: Task | null, text: string): Can
   }
   return { attemptId: task.attemptId, context: copyContext(task.context), text }
 }
+export * from './harness.ts'
