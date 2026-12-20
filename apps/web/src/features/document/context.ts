@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/react'
 import type { Passage, Selection, Query } from '@gitbrain/runtime'
 import type { Scope } from './Manuscript.tsx'
 
-export type Turn = { question: string; answer: string; quote?: string }
+export type { Turn } from '@gitbrain/runtime'
 
 export function currentQuery(doc: Editor['state']['doc'], title: string,
   directions: string[], scope?: Scope):Omit<Query,'question'> {

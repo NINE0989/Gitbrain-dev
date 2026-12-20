@@ -11,6 +11,8 @@ import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 
 type Point = { x:number; y:number }
+import { TopicContext } from './features/intelligence/client.ts'
+
 export type Fork = { quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
 type Card = Point & { id:string; order?:number; width?:number; stack?:boolean; deleted?:boolean; deletedTitle?:string; collapsed?:boolean; folds?:string[]; parent?:string; quote?:string; branch?:string; turn?:number; title?:string }
 export type NodeProps = Workspace & {
@@ -345,7 +347,7 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
     if (card) store(cards.find(c=>c.id===card.id)!)
     drag.current=null
   }
-  return <div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
+  return <TopicContext.Provider value={root.id}><div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
       onPointerDownCapture={()=>{pendingOverview.current=false}}
       onPointerDown={e=>{if (e.target===e.currentTarget) start(e)}} onPointerMove={move}
       onLostPointerCapture={end} onPointerUp={end} onPointerCancel={end}>
@@ -416,5 +418,5 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
-  </div>
+  </div></TopicContext.Provider>
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { Editor, EditorEvents } from '@tiptap/react'
 import { generationSlot, readAnswer } from '@gitbrain/runtime'
-import { enabled } from '../intelligence/preferences.ts'
+import { useAssist, useLocalContext } from '../intelligence/client.ts'
 import { Icon } from '../../icons.tsx'
 import { currentQuery } from './context.ts'
 import type { Draft } from './workspace.ts'
@@ -31,6 +31,8 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
   const field = useRef<HTMLTextAreaElement>(null)
   const [running,setRunning] = useState(false)
   const [input,setInput] = useState('')
+  const assist=useAssist()
+  useLocalContext(editor,input,running?undefined:draft.body)
   const [status,setStatus] = useState('')
   const [error,setError] = useState('')
   const interrupt = useCallback(()=>{
@@ -80,9 +82,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
       last = performance.now()
     }
     try {
-      const response = await fetch('/api/assist',{method:'POST',signal:ticket.signal,
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:first?'start':'continue',instruction,context:[],query,turns:[],webMode:enabled('web')?'auto':'off'})})
+      const response = await assist({action:first?'start':'continue',instruction,context:[],query,turns:[]},ticket.signal)
       await readAnswer(response,delta=>{
         if (!ticket.current()) return
         if (!applied && delta.trim()) setStatus('正在写入…')
@@ -134,5 +134,5 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
           onClick={()=>void send(input.trim())}><Icon name="arrow" size={19}/></button>}
     </div>
   </div>
-  return { dock, interrupt, progress }
+  return { dock, interrupt, progress, running }
 }

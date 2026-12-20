@@ -8,10 +8,8 @@ import type { Turn } from './context.ts'
 
 type Doc=Editor['state']['doc']
 type Job={anchor:Branch; controller:AbortController; input:string; quote:string; excerpt:string; error?:string}
-export type Branch={
-  id:string; text:string; from:number; to:number; before:string; after:string
-  turns:Turn[]; updated:number; status?:'pending'|'failed'; detached?:boolean; merged?:boolean
-}
+import type { Branch } from '@gitbrain/runtime'
+export type { Branch } from '@gitbrain/runtime'
 
 const key = new PluginKey<DecorationSet>('gitbrain-branches')
 export const BranchMarks=Extension.create({

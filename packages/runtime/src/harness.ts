@@ -8,7 +8,7 @@ export type AssistInput = {
   text?:string
   context:{label:string;text:string}[]
   turns:readonly {question:string;answer:string}[]
-  query?:DraftQuery
+  query?:Omit<Query,'question'>
   webMode?:'off'|'auto'|'deep'
   goal?:'knowledge'|'draft'|'decision'
 }
@@ -42,7 +42,7 @@ export function harness(model?:EmbeddingPort, latency=350) {
     const hits=await search.retrieve(query.focus.slice(0,300)+' '+instruction,passages(query),{signal,limit:6})
     return hits.filter(x=>x.via!=='keyword').slice(0,3).map(x=>Number(x.id))
   }
-  async function prepare(input:AssistInput,signal:AbortSignal,web=true) {
+  async function prepare(input:AssistInput,signal:AbortSignal,web=true):Promise<AssistInput> {
     const {query,instruction}=input
     signal.throwIfAborted()
     const webMode=webPolicy(instruction,web)

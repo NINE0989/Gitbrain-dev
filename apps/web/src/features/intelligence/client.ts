@@ -1,0 +1,66 @@
+import {createContext, useContext, useEffect, useSyncExternalStore} from 'react'
+import type {Editor} from '@tiptap/react'
+import {harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
+import {cached, clearVectors, localBge} from '@gitbrain/local-inference'
+import {enabled, preferenceEvent} from './preferences.ts'
+import {currentQuery} from '../document/context.ts'
+import type {Scope} from '../document/Manuscript.tsx'
+
+export const TopicContext=createContext('')
+type State='idle'|'loading'|'ready'|'missing'|'off'
+let state:State=enabled('semantic')?'idle':'off'
+const watchers=new Set<()=>void>()
+function update(next:State) {
+  if (next===state) return
+  state=next
+  for (const notify of watchers) notify()
+}
+export function useModelState() {
+  return useSyncExternalStore(cb=>{watchers.add(cb);return ()=>{watchers.delete(cb)}},()=>state)
+}
+let worker=localBge(update)
+const fallback=harness()
+let active:{id:string;runtime:ReturnType<typeof harness>}|undefined
+function reset(){
+  active=undefined
+  worker.close()
+  worker=localBge(update)
+  update(enabled('semantic')?'idle':'off')
+}
+window.addEventListener(preferenceEvent,reset)
+window.addEventListener('storage',e=>{if (!e.key || e.key==='gitbrain:semantic') reset()})
+export async function clearIndex() {
+  reset()
+  await clearVectors()
+}
+export function runtime(id:string) {
+  if (state==='missing'||!enabled('semantic')) return fallback
+  if (active?.id!==id) active={id,runtime:harness(cached(worker.model,id))}
+  return active.runtime
+}
+
+export function useAssist() {
+  const id=useContext(TopicContext)
+  return async (input:AssistInput,signal:AbortSignal)=>{
+    const prepared=await runtime(id).prepare(input,signal,enabled('web'))
+    return requestAssist(prepared,signal)
+  }
+}
+
+export function useLocalContext(editor:Editor, text:string, body?:object, scope?:Scope) {
+  const id=useContext(TopicContext)
+  const status=useModelState()
+  const enabledHere=status!=='off' && status!=='missing'
+  useEffect(()=>{
+    if (!enabledHere || (!body && !text.trim())) return
+    const task=new AbortController()
+    const timer=setTimeout(()=>{
+      if (editor.isDestroyed || editor.view.composing || editor.isEmpty) return
+      const query=currentQuery(editor.state.doc,'',[],scope)
+      const local=runtime(id)
+      const work=text.trim()?local.rank(query,text,task.signal):local.warm(query,task.signal)
+      void work.catch(()=>{/* Optional local enhancement. */})
+    },text.trim()?320:950)
+    return ()=>{clearTimeout(timer);task.abort()}
+  },[id,enabledHere,editor,text,body,scope])
+}

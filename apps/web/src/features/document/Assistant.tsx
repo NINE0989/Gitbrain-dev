@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { enabled } from '../intelligence/preferences.ts'
+import { useAssist, useLocalContext } from '../intelligence/client.ts'
+import { historyUntil, completedAnswer } from '@gitbrain/runtime'
 import { Icon } from '../../icons.tsx'
 import { useAnchor } from './Anchor.ts'
 import { currentQuery, type Turn } from './context.ts'
@@ -38,9 +39,9 @@ export function Assistant({fork,editor,title,directions,scope,branch,tasks,remov
   const current=index ?? turns.length-1
   const turn=turns[current]
   const answer=edit ?? turn?.answer ?? ''
-  const history=turns.slice(0,current+1).slice(-4).map(t=>({
-    question:t.quote ? '选文：'+t.quote+'\n'+t.question : t.question,answer:t.answer
-  }))
+  const history=historyUntil(turns,current)
+  const assist=useAssist()
+  useLocalContext(editor,pending?'':input,undefined,scope)
   useAnchor(editor,scope,panel)
   function stop() {
     if (branch) tasks.stop(branch.id)
@@ -122,14 +123,11 @@ export function Assistant({fork,editor,title,directions,scope,branch,tasks,remov
     const request=task.controller
     setError('')
     try {
-      const response=await fetch('/api/assist',{method:'POST',signal:request.signal,
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'selection',text:quote || scope.text,instruction,context,query,turns:history,webMode:enabled('web')?'auto':'off'})})
-      const data=await response.json()
+      const response=await assist({action:'selection',text:quote || scope.text,instruction,context,query,turns:history},request.signal)
+      const answer=await completedAnswer(response)
       if (request.signal.aborted || editor.isDestroyed || scope.snapshot!==editor.state.doc) return
-      if (!response.ok || typeof data.answer!=='string' || !data.answer.trim()) tasks.finish(task,data.error || '请求失败，请重试。')
-      else {
-        const next={question:instruction,answer:data.answer,quote:quote || undefined}
+      {
+        const next={question:instruction,answer,quote:quote || undefined}
         tasks.remember(scope,next,task.anchor.id)
         tasks.finish(task)
         if (expand) { promote([...turns,next]); return }
@@ -139,8 +137,9 @@ export function Assistant({fork,editor,title,directions,scope,branch,tasks,remov
           field.current?.focus({preventScroll:true})
         }
       }
-    } catch {
-      if (!request.signal.aborted) tasks.finish(task,'网络中断，正文未改动。')
+    } catch (error) {
+      if (!request.signal.aborted) tasks.finish(task,error instanceof Error && !(error instanceof TypeError)
+        ? error.message : '网络中断，正文未改动。')
     }
   }
   return <div className="assist" role="dialog" aria-label="选区操作" aria-modal="false" ref={panel}>
