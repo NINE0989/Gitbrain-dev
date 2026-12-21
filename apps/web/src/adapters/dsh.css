@@ -1,0 +1,57 @@
+/* Only mounted GitBrain content is styled. The native dsh sidebar stays intact. */
+:root[data-dsh][data-mode=dark]{color-scheme:dark}
+:root[data-dsh][data-mode=light]{color-scheme:light}
+:root[data-dsh] { --selected:light-dark(#d4d4d4,#525252); --highlight:light-dark(#e6e6e6,#404040); accent-color:var(--ink) }
+html[data-dsh] .board {
+  background-color:light-dark(#ededed,#161616);
+  background-image:radial-gradient(circle,light-dark(#0002,#fff2) .8px,transparent 1px);
+  background-size:24px 24px;
+}
+html[data-dsh] .board.solo {background-image:none}
+html[data-dsh] .paper {box-shadow:0 0 0 1px light-dark(#0001,#ffffff12),0 14px 34px #00000008}
+html[data-dsh] .paper.current {box-shadow:0 0 0 1px light-dark(#0003,#ffffff42),0 22px 60px #0001}
+html[data-dsh] .board:not(.solo) .paper.current::before {
+  content:"";position:absolute;top:0;height:1px;left:30%;width:40%;
+  background:linear-gradient(90deg,transparent,light-dark(#1117,#fffb),transparent);
+}
+html[data-dsh] .links path { stroke:light-dark(#888,#888) }
+html[data-dsh] .links circle {fill:light-dark(#444,#ccc);stroke:light-dark(#eee,#161616)}
+html[data-dsh] .links g:last-child path {animation:trace .65s ease-out}
+@keyframes trace {from{stroke-dasharray:1 3000}to{stroke-dasharray:3000 3000}}
+html[data-dsh] body:has(.board) .brand span {background:light-dark(#303030,#eee);color:light-dark(#fff,#171717)}
+html[data-dsh] .assist,html[data-dsh] dialog {box-shadow:0 0 0 1px light-dark(#0002,#fff2),0 18px 54px #0003}
+html[data-dsh] .assist-head {flex-wrap:wrap}
+html[data-dsh] body:has(.assist) .board .tools {visibility:hidden}
+html[data-dsh] dialog::backdrop {background:#0005;backdrop-filter:blur(3px)}
+html[data-dsh] .assist-head blockquote {min-width:52px}
+html[data-dsh] .gb-archive :is(p,small,[role=status],[role=alert]) {color:var(--ink)}
+html[data-dsh] .gb-archive .archive-item button:first-child {background:var(--soft)}
+html[data-dsh] .paper .prose [data-branch]{text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:.2em}
+html[data-dsh] dialog[aria-label="带回聊天草稿"] textarea{margin-top:14px;resize:vertical}
+html[data-dsh] dialog[aria-label="带回聊天草稿"] p{margin:14px 0;overflow-wrap:anywhere}
+html[data-dsh] .assist-inner .line button[aria-label="带回 dsh 草稿"]{gap:4px}
+html[data-dsh] button.dsh-more {display:none}
+@media(max-width:720px){
+  html[data-dsh] body:has(.board) header .brand{display:flex;flex:none;font-size:0;gap:0}
+  html[data-dsh] body:has(.board) header .switch{flex:none;gap:0}
+  html[data-dsh] body:has(.board) header .switch button{font-size:14px;padding:8px clamp(4px,1.8vw,12px)}
+  html[data-dsh] body:has(.board) header .switch :is(svg,small){display:none}
+  html[data-dsh] body:has(.board) header .actions button:not(.save){display:flex;min-width:32px;min-height:36px}
+  html[data-dsh] body:has(.board) header .actions:has(.dsh-more[aria-expanded=false]) button:not(.save,.dsh-back,.dsh-more){display:none}
+  html[data-dsh] body:has(.board) header:has(.dsh-more[aria-expanded=true]) :is(.switch,.brand,.actions .dsh-back){display:none}
+  html[data-dsh] body:has(.board) header .actions:has(.dsh-more[aria-expanded=true]){flex:1;gap:0;justify-content:space-between}
+  html[data-dsh] body:has(.board) header .actions .dsh-more[aria-expanded=true]{background:var(--soft)}
+}
+@media(max-width:340px){
+  html[data-dsh] body:has(.board) header .actions button:not(.save){padding-inline:2px;min-width:28px}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-dsh] .links g:last-child path{animation:none}
+}
+.gb-target{display:grid;gap:6px;font-size:14px;font-weight:530;margin-top:16px}
+.gb-format{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:14px;cursor:pointer}
+.gb-format input{width:16px;height:16px;margin:0;accent-color:var(--ink)}
+.gb-target select{min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;color:inherit;background:light-dark(#f3f3f3,#343434);border:1px solid light-dark(#ddd,#555)}
+
+html[data-dsh] .dsh-start{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin-top:20px;font-size:14px}
+html[data-dsh] .dsh-start button{padding:8px 16px;background:var(--ink);color:light-dark(white,black);border-radius:12px}

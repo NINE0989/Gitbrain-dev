@@ -5,6 +5,7 @@ import {NodeId} from '../convergence/surfaces.ts'
 import {decisionContext,harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
 import {cached, clearVectors, localBge} from '@gitbrain/local-inference'
 import {enabled, preferenceEvent} from './preferences.ts'
+import {assistInDsh,inDsh} from '../../adapters/dsh.ts'
 import {currentQuery} from '../document/context.ts'
 import type {Scope} from '../document/Manuscript.tsx'
 
@@ -63,7 +64,7 @@ export function useAssist() {
     const prepared=await runtime(id).prepare(input,signal,enabled('web'))
     ensureCurrent()
     if (!enabled('web')) prepared.webMode='off'
-    const response=await requestAssist(prepared,signal)
+    const response=await (inDsh?assistInDsh:requestAssist)(prepared,signal)
     try {ensureCurrent()} catch(err) {
       await response.body?.cancel().catch(()=>{})
       throw err

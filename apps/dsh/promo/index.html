@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>GitBrain × dsh　分开想，写在一起。</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f4f4f4;background:#101010;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+main{width:min(100%,1460px);margin:auto;padding:0 6.25%;overflow:hidden}
+header,footer,nav,.identity,.controls,.bar{display:flex;align-items:center}
+header,footer,.bar{justify-content:space-between}
+header{padding:32px 0 23px;border-bottom:1px solid #333;position:relative;z-index:1}
+.identity{gap:12px;font-size:25px;font-weight:670;letter-spacing:-1px}
+.identity span{color:#999;font-weight:300}
+button{font:inherit;border:0;background:transparent;color:#c6c6c6;padding:11px 19px;border-radius:35px;cursor:pointer;font-size:15px;transition:background .2s}
+button:hover{background:#292929;color:#fff}
+button:focus-visible{outline:2px solid #ddd;outline-offset:3px}
+#try,#close{background:#f4f4f4;color:#101010;font-weight:bold;margin-left:10px}
+#try:hover,#close:hover{background:#ddd}
+.hero{position:relative;display:flex;align-items:center;height:clamp(490px,46vw,680px)}
+canvas{position:absolute;height:91%;width:134%;top:4.5%;left:9%;pointer-events:none;mask-image:linear-gradient(90deg,transparent 8%,#000 41%)}
+.intro{position:relative}
+.eyebrow,.index{font:14px/1.8 Consolas,monospace;color:#ababab;letter-spacing:.11em}
+.eyebrow{display:flex;align-items:center;gap:15px}
+.eyebrow::before{content:"";display:block;width:34px;height:1px;background:#999}
+h1{font-weight:570;letter-spacing:-.045em;font-size:clamp(64px,7.35vw,109px);line-height:1.18;margin:.29em 0 .38em}
+p{font-size:clamp(17px,1.45vw,21px);color:#bbb;line-height:1.85;margin:0}
+.bar{border-top:1px solid #393939;padding:24px 0;position:relative;gap:20px}
+h2{font-size:clamp(20px,2vw,30px);font-weight:550;margin:0}
+nav{gap:6px}
+nav button{padding:8px 17px;min-height:42px;white-space:nowrap;transition:none}
+nav [aria-pressed=true]{background:#ebebeb;color:#161616}
+.index{display:none}
+figure{margin:0}
+figcaption{color:#bdbdbd;line-height:1.7;font-size:17px;margin:0 0 24px}
+.proof{display:grid;grid-template-columns:1fr 2.2fr;gap:6%;align-items:center;margin:24px auto;padding:24px 0;border-bottom:1px solid #393939}
+.proof p{font-size:16px}.proof strong{display:block;font-size:19px;color:#eee;font-weight:550}
+.proof img{outline:none;border-radius:0}
+img{width:100%;height:auto;display:block;outline:1px solid #424242;border-radius:16px}
+.zoom{display:block;width:100%;padding:0;border-radius:16px;cursor:zoom-in}
+#photo{width:96vw;max-width:96vw;padding:0;background:#111;border-radius:12px;overflow:auto;cursor:zoom-out}
+#photo img{border-radius:0;width:100%;min-width:1040px}
+#photo button{position:fixed;right:3vw;top:4vh;z-index:1;background:#fff;color:#171717}
+footer{font-size:14px;color:#adadad;margin:30px auto 42px;gap:10px;line-height:1.7}
+dialog{width:min(500px,92vw);background:#222;color:#eee;border:1px solid #454545;border-radius:24px;padding:30px}
+dialog::backdrop{background:#0009;backdrop-filter:blur(8px)}
+dialog p,ol{color:#ccc;font-size:16px;line-height:1.8}
+li+li{margin-top:8px}
+dialog button{float:right;margin-top:16px}
+@media(max-width:950px){
+  .bar{display:block}nav{margin:16px auto 0;gap:0;justify-content:space-between}nav button{padding:8px 12px}
+  .hero{height:450px}h1{font-size:6.8vw}.intro p{font-size:15px}
+}
+@media(max-width:700px){
+  main{padding:0 5%}header{padding:18px 0}.identity{font-size:19px;gap:7px}.identity svg{width:27px}
+  button{padding:8px;font-size:13px}#try{margin-left:4px;padding:9px 13px}
+  .hero{height:auto;display:block;padding:clamp(224px,68vw,340px) 0 30px;text-align:center}
+  canvas{width:130%;left:-15%;top:0;height:clamp(220px,66vw,336px);mask-image:none}
+  .eyebrow{display:none}h1{font-size:clamp(32px,8.3vw,55px);margin:0 0 14px}h1 br{display:none}
+  .intro p{font-size:14px}.bar{padding:23px 0 12px}nav button{padding:8px;font-size:14px}
+  figcaption{font-size:14px;margin-bottom:16px}footer{display:block;font-size:12px;margin:20px 0 30px}
+  .proof{display:block;margin:4px auto 14px;padding:2px 0 14px}.proof p{font-size:14px;margin:0 0 10px}.proof strong{font-size:16px}
+  footer span{display:block}img{border-radius:8px}
+}
+@media(max-width:395px){.identity svg{display:none}nav button{padding:6px}#toggle{font-size:12px}.identity{font-size:17px}}
+@media print{
+  main{width:1080px;padding-inline:66px}
+  header{padding:52px 0 32px}.identity{font-size:34px;gap:16px}.identity svg{width:49px;height:49px}
+  .hero{height:530px}canvas{height:96%;top:2%}
+  h1{font-size:85px}p{font-size:20px}
+  .index{display:block;font-size:17px}nav,.controls{display:none}
+  .bar{padding-top:33px}h2{font-size:28px}figcaption{font-size:19px;margin-bottom:32px}
+  footer{font-size:17px;margin-top:34px;margin-bottom:45px}
+}
+</style>
+<main>
+  <header>
+    <div class="identity">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#eee"/><path d="M6 8v8M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 16C6 10 18 15 18 8" transform="translate(6,6)" stroke="#151515" stroke-width="1.7"/></svg>
+      GitBrain <span>×</span> dsh
+    </div>
+    <span class="index">WORKSPACE　 /　 0.2</span>
+    <div class="controls"><button id="toggle">暂停动效</button><button id="try">如何试用 ↗</button></div>
+  </header>
+  <div class="hero">
+    <canvas aria-hidden="true"></canvas>
+    <div class="intro">
+      <div class="eyebrow">GITBRAIN　/　分支写作</div>
+      <h1>分开想，<br>写在一起。</h1>
+      <p>在 dsh 里起稿、追问、合并分支。<br>让每个问题都能找到它的原文。</p>
+    </div>
+  </div>
+  <section>
+    <div class="bar">
+      <h2>校园夜班车，要不要按需停靠？</h2>
+      <span class="index">案例　/　01</span>
+      <nav aria-label="查看实机步骤"><button aria-pressed="false">起稿</button><button aria-pressed="false">追问</button><button aria-pressed="true">分支</button><button aria-pressed="false">收束</button><button aria-pressed="false">回填</button></nav>
+    </div>
+    <div aria-live="polite">
+      <figure hidden><figcaption>从 dsh 侧栏打开 GitBrain，写下夜班车的问题。初稿直接落在画布上，点进正文就能改。</figcaption><img alt="在 dsh 的画布中保存第一版夜间巴士方案" src="@board@"></figure>
+      <figure hidden><figcaption>划选「按需停靠」，追问司机如何操作。回答留在原段旁，方便对照。</figcaption><img alt="在初稿的选区旁追问司机操作" src="@ask@"></figure>
+      <figure><figcaption>把「司机怎么做」展开成分支。左边保留原方案，右边单独推敲停车规则。</figcaption><img alt="原稿和司机视角的分支通过选区相连" src="@fork@"></figure>
+      <figure hidden><figcaption>勾选相关节点，收束成一份试点建议。先看预览，确认后再写入。</figcaption><img alt="选择节点并预览合成结果" src="@synthesis@"></figure>
+      <figure hidden><figcaption>把结论带回 dsh。核对会话和内容后，点「追加到草稿」。</figcaption>
+        <img alt="编辑将要追加到聊天草稿的两站规则" src="@return@">
+        <div class="proof"><p><strong>回到原来的会话</strong>原草稿还在第一行。<br>新结论追加在下面，等你发送。</p>
+          <img alt="追加后 dsh 输入框保留原来的草稿，新增一行两个必停站的结论" src="@appended@">
+        </div>
+      </figure>
+    </div>
+  </section>
+  <footer><span>本地试用　/　解压后双击 start.cmd</span><span>dsh 0.3.0-rc.4 实机画面　·　虚构案例与预设回答</span></footer>
+</main>
+<dialog id="photo" aria-label="查看实机大图"><button>关闭</button><img alt=""></dialog>
+<dialog id="guide" aria-labelledby="help">
+  <h2 id="help">开始一趟夜班车试写</h2>
+  <ol>
+    <li>准备 Windows、DeepSeek Harness 0.3.0-rc.4、Node.js 24 或更新版本与 Edge。</li>
+    <li>完整解压 GitBrain-dsh-0.2.0.zip，双击 start.cmd，保留启动窗口。进入试用页后点击左侧 GitBrain。</li>
+    <li>输入「校园夜间巴士要不要按需停靠？」。划选「按需停靠」，问「司机怎么做？」，再点「展开为节点」。</li>
+  </ol>
+  <p>试用使用独立配置和本地预设回答，请勿输入隐私资料。结束时保存文稿，关闭试用页，回启动窗口按 Enter。</p>
+  <button id="close">知道了</button>
+</dialog>
+<script>/*@logic@*/</script>
+</html>

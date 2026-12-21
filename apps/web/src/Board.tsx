@@ -16,6 +16,7 @@ import {useConvergence,type ReviewData} from './features/convergence/Converge.ts
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
+import { previousView,rememberView,inDsh } from './adapters/dsh.ts'
 
 type Point = { x:number; y:number }
 export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
@@ -62,7 +63,8 @@ function readCards(prefix:string,id:string) {
 }
 function dimensions() {
   const width=window.innerWidth, height=window.innerHeight-(width<=660?56:64)
-  return {width,height,w:Math.min(940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
+  // Leave room for a readable pair of documents beside the dsh sidebar.
+  return {width,height,w:Math.min(inDsh?760:940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
 }
 
 export function Board({root,render}:{root:Workspace;render:Render}) {
@@ -82,7 +84,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   const trash=layout.filter(c=>c.deleted)
   const [deleting,setDeleting]=useState<Card>()
   const [recycling,setRecycling]=useState(false)
-  const [current,activate]=useState(cards[0]?.id ?? root.id)
+  const [lastView]=useState(()=>previousView(root.id,cards.map(card=>card.id)))
+  const [current,activate]=useState(lastView?.id ?? cards[0]?.id ?? root.id)
   const [anchors,setAnchors]=useState<Record<string,number>>({})
   const [focus,setFocus]=useState(false)
   const [failed,setFailed]=useState(false)
@@ -193,7 +196,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     const top=Math.min(...group.map(topOf)),bottom=Math.max(...group.map(c=>topOf(c)+paperHeight(c)))
     const z=Math.min(1,(width-48)/(right-left),reading ? 1 : (height-104)/(bottom-top))
     const zoom=Math.max(.01,z)
-    setCamera({x:-(left+right)*zoom/2,y:-top*zoom,zoom})
+    const offset=inDsh ? Math.max(0,(height-64-(bottom-top)*zoom)*.4) : 0
+    setCamera({x:-(left+right)*zoom/2,y:offset-top*zoom,zoom})
   }
   function scale(factor:number,px=0,py=0) {
     setCamera(old=>{
@@ -282,11 +286,20 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       const left=parent.x*dx-paperWidth(parent)/2
       const right=child.x*dx+paperWidth(child)/2
       const zoom=Math.min(1,(width-48)/(right-left))
+      if(inDsh && (topOf(child)-topOf(parent)+90)*zoom<height*.7){
+        frame([parent,child],true)
+        return
+      }
       setCamera({x:-(left+right)*zoom/2,y:-Math.max(topOf(parent),topOf(child)-72)*zoom,zoom})
     } else setCamera(center(child))
   },[anchors,focus])
-  const pendingOverview=useRef(cards.length>1 && width>=1080)
-  useLayoutEffect(()=>{ setCamera(center(selected)) },[size])
+  const pendingOverview=useRef(!lastView && cards.length>1 && width>=1080)
+  const restoredCamera=useRef(lastView?.camera)
+  useLayoutEffect(()=>{
+    setCamera(restoredCamera.current??center(selected))
+    restoredCamera.current=undefined
+  },[size])
+  useEffect(()=>{rememberView(root.id,current,camera)},[root.id,current,camera])
   useLayoutEffect(()=>{
     // Restored children load asynchronously. Fit once after measuring their
     // editors so a short loading placeholder cannot determine the camera.
@@ -496,9 +509,9 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       <Find/>
       <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
-    {!!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
+    {(cards.length ? !locked.has(selected.id) : inDsh) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
-      create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
+      create={cards.length?item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false):undefined}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
     {synthesis.controls}
   </div>

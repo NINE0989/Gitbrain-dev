@@ -2,6 +2,9 @@ import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IntelligenceSettings } from './features/intelligence/Settings.tsx'
 import { ModelSettings } from './ModelSettings.tsx'
+import { backToChat, inDsh } from './adapters/dsh.ts'
+import { DshSettings, PanelStart, ToolbarSwitch } from './adapters/DshSettings.tsx'
+import { Archive } from './adapters/Archive.tsx'
 import { Icon } from './icons.tsx'
 import { Overlay } from './features/document/Panels.tsx'
 
@@ -34,7 +37,7 @@ function SizeControl({name,value,max,change}:{
 export function DisplaySettings() {
   const [sizes,setSizes]=useState(readSizes)
   const [open,setOpen]=useState(false)
-  const [tab,setTab]=useState<'display'|'model'|'intelligence'>('display')
+  const [tab,setTab]=useState<'display'|'model'|'intelligence'|'archive'>('display')
   const [failed,setFailed]=useState(false)
   useLayoutEffect(()=>{
     const style=document.documentElement.style
@@ -57,15 +60,19 @@ export function DisplaySettings() {
   }
   const close=()=>setOpen(false)
   return <>
+    {inDsh && !location.hash.slice(1) && <PanelStart/>}
+    {inDsh && location.hash.slice(1) && <button className="dsh-back" aria-label="返回 dsh 聊天" title="返回 dsh 聊天" onClick={backToChat}><Icon name="chat"/></button>}
+    {inDsh && location.hash.slice(1) && <ToolbarSwitch/>}
     <button className="settings-button" aria-label="设置" title="设置" aria-haspopup="dialog"
       onClick={()=>{setTab("display");setOpen(true)}}><Icon name="settings" size={20}/></button>
     {open && createPortal(<Overlay name="设置" close={close}>
       <nav className="settings-nav" aria-label="设置分类">
         <button aria-pressed={tab==='display'} onClick={()=>setTab('display')}><Icon name="sliders"/>显示设置</button>
         <button aria-pressed={tab==='model'} onClick={()=>setTab('model')}><Icon name="layers"/>模型配置</button>
-        <button aria-pressed={tab==='intelligence'} onClick={()=>setTab('intelligence')}><Icon name="spark"/>智能辅助</button>
+        {inDsh && <button aria-pressed={tab==='archive'} onClick={()=>setTab('archive')}><Icon name="save"/>画布备份</button>}
+        {!inDsh && <button aria-pressed={tab==='intelligence'} onClick={()=>setTab('intelligence')}><Icon name="spark"/>智能辅助</button>}
       </nav>
-      {tab==='intelligence' ? <IntelligenceSettings/> : tab==='model' ? <ModelSettings/> : <div className="display-settings">
+      {tab==='archive'?<Archive topic={location.hash.slice(1)} onOpen={close}/> : tab==='intelligence' ? <IntelligenceSettings/> : tab==='model' ? (inDsh?<DshSettings/>:<ModelSettings/>) : <div className="display-settings">
         <div className="type-preview">
           <strong>从一个问题开始</strong>
           <p>选中文字，按 <mark>Enter</mark> 即可查看解释。</p>

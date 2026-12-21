@@ -1,3 +1,5 @@
+import {DshDraft} from '../../adapters/DshDraft.tsx'
+import {inDsh} from '../../adapters/dsh.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { useAssist, useLocalContext } from '../intelligence/client.ts'
@@ -77,6 +79,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
   },[pending])
   useEffect(()=>{
     function outside(e:PointerEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog[open]')) return
       if (!(e.target instanceof Node) || panel.current?.contains(e.target) || editor.view.dom.contains(e.target)) return
       close()
     }
@@ -159,6 +162,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
         </>}
+        {inDsh && !pending && <DshDraft text={quote||scope.text} answer={answer}/>}
         <button disabled={pending || edit!==undefined || reviewing || media.busy || !!media.files.length} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
           onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
         <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>

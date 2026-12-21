@@ -91,7 +91,7 @@ function compactTables(input:string) {
   return result.join('\n')
 }
 
-export function parseMarkdown(editor:Editor, value:string, generated=false) {
+export function parseMarkdown(editor:Pick<Editor,'markdown'>, value:string, generated=false) {
   const mathTokens=protector(value)
   const codeTokens=protector(value+'\uE000')
   let input=value.replace(/\r\n?/g,'\n').replace(codeOrMath,(raw,fence,code)=>fence || code ? codeTokens.hide(raw) : mathTokens.hide(raw))
