@@ -311,3 +311,45 @@ test('the excerpt review uses the warm paper dialog and skips its fade under red
   await expect(dialog).toHaveCount(0)
   await expect(field).toBeFocused()
 })
+
+test('a real system-clipboard excerpt opens with actual Control+V, cancels safely, and imports on retry', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const accepts: string[] = []
+  await page.route('**/api/assist', route => {
+    accepts.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/')
+  const field = page.getByLabel('开启话题')
+  const dialog = page.getByRole('dialog', {name: '核对摘录'})
+  const text = '通过真实系统剪贴板与真实 Ctrl+V 带回的摘录。\n\n第二段保持字面。'
+  const raw = pack({version: 1, title: '真实剪贴板回归', text})
+  await page.evaluate(value => navigator.clipboard.writeText(value), raw)
+  const reopened = await page.evaluate(() => navigator.clipboard.readText())
+  // Windows returns CRLF for the LF protocol written above; other systems may
+  // keep LF. Either way the clipboard itself is what the browser will paste.
+  expect(reopened.replace(/\r\n?/g, '\n')).toBe(raw)
+
+  await field.focus()
+  await page.keyboard.press('Control+V')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.gb-review-title')).toHaveText('真实剪贴板回归')
+  await expect(dialog.locator('blockquote')).toHaveText(text)
+  await expect(field).toHaveValue('')
+  await dialog.getByRole('button', {name: '取消', exact: true}).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  expect(new URL(page.url()).hash).toBe('')
+
+  await page.keyboard.press('Control+V')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', {name: '导入为新话题', exact: true}).click()
+  await expect(page).toHaveURL(/#[0-9a-f-]{36}$/)
+  const body = page.locator('.paper.root .prose')
+  await expect(body).toContainText('通过真实系统剪贴板与真实 Ctrl+V 带回的摘录。')
+  await expect(body.locator('p')).toHaveCount(3)
+  expect(await body.locator('p').evaluateAll(items => items.map(item => item.textContent))).toEqual(text.split('\n'))
+  await expect(page.getByLabel('文稿标题')).toHaveValue('真实剪贴板回归')
+  expect(accepts).toEqual([])
+})
