@@ -219,7 +219,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     const mutations=new MutationObserver(schedule)
     const sizes=new ResizeObserver(schedule)
     for (const paper of papers) {
-      mutations.observe(paper,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-branch','hidden']})
+      if (cards.length>1) mutations.observe(paper,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-branch','hidden']})
       sizes.observe(paper)
     }
     document.fonts.addEventListener('loadingdone',schedule)
@@ -301,7 +301,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     pendingOverview.current=false
     frame(cards)
   },[metrics,cards])
-  useLayoutEffect(()=>{window.dispatchEvent(new Event('gitbrain:camera'))},[camera,cards,focus,metrics])
+  useLayoutEffect(()=>{window.dispatchEvent(new Event('gitbrain:camera'))},[camera,cards,focus,metrics,size])
   useEffect(()=>{
     const el=stage.current!
     let panningUntil=0
