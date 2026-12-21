@@ -7,7 +7,7 @@
 在画布上边读边改。划选一句话即可追问，回答留在原文旁。需要深入时，把整条问答展开成独立文稿，原文的高亮仍能带你回到这次讨论。
 
 - **第一次体验**　从[划词与发散](docs/exploration.md)开始，再按[收束、检索与插件验证](docs/convergence.md)整理多条讨论。可以手写预览，无需配置模型。
-- **接手开发**　看 [Web 实现与数据流](docs/exploration.md#实现与数据流) 和 [编辑器模块说明](apps/web/src/features/document/README.md)。浏览器、Obsidian 和 dsh 通过[摘录桥接](packages/bridge/src/index.ts)共享选文格式。
+- **接手开发**　看 [Web 实现与数据流](docs/exploration.md#实现与数据流) 和 [编辑器模块说明](apps/web/src/features/document/README.md)。[应用内插件规划](docs/team/plugins.md)覆盖 dsh 主面板与 ChatGPT 内嵌画布，现有[摘录桥接](packages/bridge/src/index.ts)仅负责可选导入。
 - **查阅原方案**　[PRD v0.3](docs/GitBrain-PRD-v0.3.md) 和 [M0 工程交接手册](docs/M0.md) 记录最初的产品决策与跨宿主契约。新模块的 v1 接口见 [联调用例](tests/m0/handoff.test.ts)。
 
 ## 启动

@@ -1,16 +1,14 @@
-# 02　从 dsh 带回选文，打磨首页
+# 02　在 dsh 里运行 GitBrain，打磨首页
 
-**目标**　让正在聊天的人把一句有价值的回答带进 GitBrain，确认后接着写。第一次打开首页的人也能看懂在哪里输入，如何换行，下一步会发生什么。
+**目标**　用户从 dsh 打开 GitBrain 工作区，沿用宿主配置的模型生成可编辑节点，在原地追问、展开分支、归并和保存。全程无需另开 GitBrain Web、复制选文或再填一次密钥。
 
-## 先验证一次真实摘录
+## 先验证三个关键点
 
-目前 [dshCapture](../../apps/dsh/selection.ts) 只接收宿主提供的选文回调。仓库还没有连接真实 dsh 的 RPC 或安装包。可参考团队[笔记版](https://github.com/NINE0989/Gitbrain-dev/tree/aff16cdcd4a45f6038a3a572bf391dee14219448)与[画布版](https://github.com/NINE0989/Gitbrain-dev/tree/a2167cd9d0176a7b67ba59e1ac60d21c4a06c131)的选文与宿主调用路径，先核对实际宿主版本和权限。
+1. **主面板能否装载。** 记录 CLI 和各子包版本。先让插件包被发现，按 [客户端模块](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/modules/README.md) 声明 `dsh.client`。在根作用域的 `main` 注册独立键 `gitbrain`，用 `ctx.layout.selectPanel('gitbrain')` 打开。调用 `selectPanel(null)` 返回原会话。先挂一个可编辑节点，检查焦点、缩放和 CSS 是否影响聊天页。
+2. **能否复用宿主推理。** 在 Host 侧注册插件自己的 [Remote 服务](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/api/gateway/README.md)，用 [ctx.llm.stream](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm/README.md) 验证一次真实首答与停止。核实当前模型如何解析、凭据缺失如何提示、取消能否传到提供方。只传任务所需材料，不启动带文件或命令工具的默认编码循环。
+3. **能否在宿主内完成一次修改。** 在画布写试用条款，划选「七天」追问计时规则，展开子节点。归并时先拒绝，再接受一处修改。核对无障碍章节未变，切回聊天再重新进入，能读到同一份草稿。切换项目时不得串稿，迟到结果不能改写其他节点。
 
-1. **查清入口。** 在可用版本里确认插件怎样安装、从哪里触发、能否读取用户主动选中的文字和标题。记录能否取得稳定的会话或消息定位，不确定的能力标为待验证。
-2. **走通最短路径。** 选一句测试回答，经 `dshCapture(read)` 和 [pack](../../packages/bridge/src/index.ts) 复制。在 Web 首页粘贴确认后生成新话题，在现有画布粘贴确认后生成新节点。无可靠定位时只保留选文快照。摘录不自动发送，也不回填聊天。
-3. **验证失败路径。** 无选文、切换会话、权限不足、取消导入时都不能误取上次内容。若宿主无法提供选区，交付手动粘贴的替代演示、阻塞证据和下一项验证，不把模拟回调算作实机通过。
-
-> 按[插件指南](plugins.md)与 03 共测同一选文。按[分支规范](workflow.md)分开提交，宿主用 `feat/dsh-plugin`，首页用 `feat/homepage-ui`。
+> 本机已核对 CLI 0.1.5-rc.1、布局和模型包 0.1.5-rc.2 的声明及文档。第三方包加载、模型路由、实际流和恢复均待联调。可对照团队[笔记版](https://github.com/NINE0989/Gitbrain-dev/tree/aff16cdcd4a45f6038a3a572bf391dee14219448)与[画布版](https://github.com/NINE0989/Gitbrain-dev/tree/a2167cd9d0176a7b67ba59e1ac60d21c4a06c131)的宿主实现。
 
 ## 同时负责首页与首屏过渡
 
@@ -20,7 +18,4 @@
 
 ## 推广验证与交付
 
-建议先面向用 dsh 讨论需求的项目小组。准备“从聊天摘一句，加入已有 PRD”的简短演示和安装说明，比较手动复制与插件各需几步、哪些信息会丢、用户在哪一步放弃。根据结果判断下一步更值得做宿主内追问还是回填草稿。
-
-- 交付可复现的宿主验证、首页改动及前后对照、[个人测试报告](testing.md)。
-- 另附一页推广建议，写清目标用户、试用渠道、安装与授权成本、首次导入成功率的统计方法、下一轮是否值得继续。没有试用数据时列出验证计划。
+交付可复现的安装与卸载步骤、插件源码、宿主内演示、首页前后对照和[个人报告](testing.md)。用 [feat/dsh-plugin 与 feat/homepage-ui](workflow.md) 分开提交。面向已有 dsh 的项目小组，说明如何从插件入口完成首次 PRD 修订，记录安装成本、首答耗时和重新打开成功率。卡点附最小复现，不以摘录或模拟回调代替实机验收。
