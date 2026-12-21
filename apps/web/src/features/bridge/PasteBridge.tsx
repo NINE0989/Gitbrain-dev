@@ -30,11 +30,15 @@ export function PasteBridge({topic='',snapshot=()=>[],create}:{
   useEffect(()=>{
     function paste(event:ClipboardEvent) {
       if (document.querySelector('dialog[open]')) return
-      const text=event.clipboardData?.getData('text/plain')
-      if (!text?.startsWith(prefix)) return
+      const raw=event.clipboardData?.getData('text/plain')
+      if (!raw) return
+      // Windows exposes clipboard line breaks as CRLF. Normalize the incoming
+      // text only; pack() and the shared bridge protocol remain LF-delimited.
+      const normalized=raw.replace(/\r\n?/g,'\n')
+      if (!normalized.startsWith(prefix)) return
       event.preventDefault()
       event.stopPropagation()
-      try { setValue(unpack(text));setError('') }
+      try { setValue(unpack(normalized));setError('') }
       catch {setError('摘录格式或来源无效，请重新复制。')}
     }
     window.addEventListener('paste',paste,true)
@@ -55,18 +59,21 @@ export function PasteBridge({topic='',snapshot=()=>[],create}:{
   async function accept(){
     if (!value || busy) return
     setBusy(true)
+    setError('')
     try { await transfer({capture:async()=>value},bridge);close() }
-    catch {setError('未能导入，请检查本地存储。')}
+    catch {setError('未能导入，请检查本地存储后重试。')}
     finally {setBusy(false)}
   }
-  return value||error ? createPortal(<Overlay name="导入摘录" close={()=>{if(!busy)close()}}>
+  return value||error ? createPortal(<Overlay name="核对摘录" close={()=>{if(!busy)close()}}>
     {value && <>
+      <small>会话标题</small>
       <h3>{value.title||'外部摘录'}</h3>
       {value.url && <small>{value.url}</small>}
-      <blockquote style={{whiteSpace:'pre-wrap'}}>{value.text}</blockquote>
-      <p>仅保存在本机，导入时不会调用模型。</p>
+      <blockquote style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'36vh',overflowY:'auto'}}>{value.text}</blockquote>
+      <p>导入只写入当前浏览器的本地存储，不会自动调用模型。以后你主动续写时，相关段落会交给已配置的模型。</p>
       <div className="line bottom"><button disabled={busy} onClick={close}>取消</button>
-        <button disabled={busy} className="primary" onClick={accept}>{create?'导入为节点':'导入为新话题'}</button></div>
+        <button disabled={busy} aria-busy={busy} className="primary" onClick={accept}>
+          {busy?'正在导入…':create?'导入为节点':'导入为新话题'}</button></div>
     </>}
     {error && <p role="alert">{error}</p>}
   </Overlay>,document.body):null
