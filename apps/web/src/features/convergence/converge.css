@@ -1,4 +1,4 @@
-/* Canvas actions live beside the source. Only a review needs a dialog. */
+/* The editable review stays on its canvas node. */
 .assist-head button[aria-label="局部收束"] {font-size:var(--small-size);gap:4px;width:auto;white-space:nowrap}
 .grip .synth-action,.grip .synth-label {
   flex:none;display:inline-flex;align-items:center;color:#505050;background:var(--input);
@@ -55,14 +55,20 @@
   .pick-bar button {padding-inline:6px}
 }
 
-dialog:has(.review) {width:min(940px,94vw);max-height:92dvh;border-radius:24px;overscroll-behavior:contain}
-dialog[aria-label="决策记录"] {width:min(640px,94vw)}
-dialog:has(.review) .window {padding:22px 26px 14px}
-dialog:has(.review) h2 {font-size:calc(var(--ui-size) + 5px);font-weight:600}
+.review-range {background:var(--highlight);border-radius:3px}
+.paper .prose .local-review {margin-block:16px 26px;font-weight:400;user-select:text}
+.paper .prose .local-review .cm-content {user-select:text}
+.paper .review-caption .review-target {margin-right:auto}
+.paper .review-caption button {padding:5px 7px;flex:none}
+.review>small {color:#656565}
+.review>[role=alert] {margin:0}
 .review {font-size:var(--label-size);display:flex;flex-direction:column;gap:12px}
 .review button,.review summary {color:#555}
 .review-caption,.review-target,.review-key {display:flex;align-items:center;gap:9px}
-.review-caption {justify-content:space-between;color:#444}
+.review-caption {justify-content:space-between;color:#444;flex-wrap:wrap}
+.review-caption .line {gap:8px}
+.paper .review-caption .reject {background:#f1f1f1;color:#333}
+.paper .review-caption :is(.primary,.reject) {padding:6px 16px}
 .review-target {min-width:0;white-space:nowrap}
 .review-target span {overflow:hidden;text-overflow:ellipsis;color:#717171}
 .review-key {flex-wrap:wrap;gap:7px}
@@ -79,7 +85,6 @@ dialog:has(.review) h2 {font-size:calc(var(--ui-size) + 5px);font-weight:600}
 .diff-editor .cm-editor,.synth-rendered {
   font-size:clamp(16px,var(--reading-size),24px);min-height:clamp(160px,25dvh,260px);max-height:clamp(180px,48dvh,640px);outline:0
 }
-dialog:has(.local-review) {width:min(710px,94vw)}
 .local-review .diff-editor .cm-editor,.local-review .synth-rendered {height:auto;min-height:110px;max-height:46dvh}
 .local-review .diff-editor .cm-scroller {min-height:110px}
 .diff-editor .cm-editor.cm-focused {outline:none}
@@ -103,24 +108,20 @@ dialog:has(.local-review) {width:min(710px,94vw)}
 .review summary {cursor:pointer;font-weight:500;padding:3px 0}
 .review-sources[open],.synth-history[open] {max-height:185px;overflow:auto}
 .review-sources pre,.synth-history>div {background:#f4f4f4;border-radius:12px;padding:12px 16px;margin:6px 0}
-.review-end {position:sticky;bottom:0;background:white;box-shadow:0 -8px 12px white;padding:4px 0 2px}
-.review-end [role=alert] {margin:0 0 6px}
-.review-end .line {gap:10px;justify-content:flex-end}
-.review-end .reject {background:#f1f1f1;padding:8px 20px;margin-left:auto;color:#333}
-.review-end .primary {padding:8px 20px}
-.decision-edit {display:grid;gap:12px;border:0;padding:0;margin:0;min-width:0}
+.decision-edit {display:grid;max-height:44dvh;overflow:auto;gap:12px;border:0;padding:0;margin:0;min-width:0}
 .review :is(input,textarea,select) {padding:10px 14px;min-width:0;max-width:100%;background:#f4f4f4;border:none;border-radius:12px}
 @media(max-width:1120px) {
   body:has(.board) .switch {position:static;transform:none}
   body:has(.board) .switch button {padding-inline:7px}
 }
-@media(max-width:650px) {
-  dialog:has(.review) .window {padding:14px}
+@container (max-width:650px) {
   .review {gap:8px}
-  .review-end .line {gap:6px}
+  .review-caption .line {order:1;width:100%;gap:5px;justify-content:flex-end}
+  .review-caption .reject {margin-left:auto}
   .review-key:has(.change-nav)>small {display:none}
   .change-nav {margin-left:auto}
-  .review-end button {padding-inline:12px}
+  .review-target span {display:none}
+  .paper .review-caption :is(.primary,.reject) {padding:6px 10px}
   .diff-editor .cm-editor .cm-line,.diff-editor .cm-editor .cm-deletedLine {padding-inline:26px 10px}
   .diff-editor :is(.cm-changedLine,.cm-deletedLine)::before {left:8px}
 }

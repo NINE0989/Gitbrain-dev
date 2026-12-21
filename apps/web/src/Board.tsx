@@ -12,7 +12,7 @@ import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
-import {useConvergence} from './features/convergence/Converge.tsx'
+import {useConvergence,type ReviewData} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
@@ -21,7 +21,7 @@ type Point = { x:number; y:number }
 export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
 type Card = Point & { id:string; order?:number; width?:number; stack?:boolean; deleted?:boolean; deletedTitle?:string; collapsed?:boolean; folds?:string[]; parent?:string; quote?:string; branch?:string; turn?:number; title?:string }
 export type NodeProps = Workspace & {
-  synthesis:Pick<ReturnType<typeof useConvergence>,'locked'|'choices'|'task'|'picker'|'start'>
+  synthesis:Pick<ReturnType<typeof useConvergence>,'locked'|'choices'|'task'|'picker'|'start'|'review'|'reviewing'>
   present:()=>boolean; parent?:string;origin?:string;reveal:()=>void
   current:boolean; child:boolean; overview:()=>void; focus:boolean; setFocus:(value:boolean)=>void
   collapsed:boolean; folds?:string[]; fold:(keys:string[],all:boolean)=>void; expand:()=>void; fork:(request:Fork,background:boolean)=>void
@@ -76,7 +76,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   const registry=useContext(Surfaces)
   const prefix='gitbrain:canvas:'+root.id+':'
   const [layout,setCards]=useState(()=>readCards(prefix,root.id))
-  const synthesis=useConvergence(layout)
+  const synthesis=useConvergence(layout,commit)
   const {task,locked,choices}=synthesis
   const cards=layout.filter(c=>!c.deleted)
   const trash=layout.filter(c=>c.deleted)
@@ -124,6 +124,43 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   function store(card:Card) {
     try {localStorage.setItem(prefix+card.id,JSON.stringify(card)); return true}
     catch {setFailed(true); return false}
+  }
+  // Stage the layout in the same synchronous turn as the confirmed write.
+  // A quota error or failed document transaction must leave sources visible.
+  function commit({plan,remove,nodes}:ReviewData,write:()=>void) {
+    if (!remove.length) {write();return}
+    const removed=new Set(remove)
+    const changes=new Map<string,Card>()
+    for (const card of layout) {
+      if (removed.has(card.id)) {
+        const deletedTitle=nodes.find(n=>n.id===card.id)?.title||'未命名文稿'
+        changes.set(card.id,{...card,deleted:true,deletedTitle})
+      } else if (card.parent && removed.has(card.parent) && !card.deleted) {
+        // Merging an intermediate node leaves its own children on the canvas.
+        // Their old quote coordinates have no meaning in the new parent.
+        changes.set(card.id,{...card,parent:plan.current,branch:undefined,quote:undefined,turn:undefined})
+      }
+    }
+    const prior=new Map<string,string>()
+    try {
+      for (const [id,next] of changes) {
+        const key=prefix+id
+        const raw=localStorage.getItem(key)
+        if (!raw || JSON.parse(raw).deleted) throw Error('节点已变化，请重新核对。')
+        localStorage.setItem(key,JSON.stringify(next))
+        prior.set(key,raw)
+      }
+      write()
+    } catch(error) {
+      for (const [key,raw] of prior) localStorage.setItem(key,raw)
+      if (error instanceof DOMException) throw Error('本地存储空间不足，未删除节点。')
+      throw error
+    }
+    for (const id of removed) {
+      unsaved.delete(draftKey+':'+id)
+      requests.current.delete(id)
+    }
+    setCards(list=>list.map(card=>changes.get(card.id)??card))
   }
   function remove(card:Card) {
     const el=stage.current?.querySelector<HTMLElement>('[data-id="'+card.id+'"]')
@@ -277,7 +314,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       const paper=e.target.closest('.paper')
       // The event target may be a tiny KaTeX glyph. Only yield to the actual
       // scroll container, and only when it can consume the intended axis.
-      const scroller=e.target.closest<HTMLElement>('textarea:focus,pre,.math-block')
+      const scroller=e.target.closest<HTMLElement>('.cm-scroller,.synth-rendered,.review-sources,.synth-history,.decision-edit,textarea:focus,pre,.math-block')
       if (!zooming && scroller) {
         const horizontal=e.shiftKey || Math.abs(e.deltaX)>Math.abs(e.deltaY)
         const delta=horizontal ? e.deltaX || e.deltaY : e.deltaY
@@ -411,17 +448,17 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
             {choices && <button className="pick-node" aria-label="选择节点" aria-pressed={!!picked}
               onClick={()=>synthesis.toggle(card.id)}>{picked && <Icon name="check" size={15}/>}</button>}
             <span className="handle" aria-hidden="true"/>
-            {!choices && !task && hasChildren && <button className="synth-action" title="将所有下级节点整合到本节点，保留原分支"
+            {!choices && !task && hasChildren && <button className="synth-action" title="整合全部下级节点，接受后移除这些节点"
               onClick={()=>void synthesis.start({intent:{kind:'absorb',id:card.id}})}><Icon name="converge" size={15}/>吸纳</button>}
-            {!choices && !task && hasParent && <button className="synth-action" title="将本节点整合到上一级，保留本节点"
+            {!choices && !task && hasParent && <button className="synth-action" title="整合到上一级，接受后移除本节点"
               onClick={()=>void synthesis.start({intent:{kind:'merge',id:card.id}})}><Icon name="undo" size={15}/>归并</button>}
             {participating && <span className="synth-label">{task?.review?'待审阅':'整理中'}</span>}
             {!card.collapsed && hasParent && <button title="定位父节点" onClick={()=>{
               const parent=cards.find(p=>p.id===card.parent)
               if (parent) {activate(parent.id);setCamera(center(parent))}
-            }}>↖ <span><QuotePreview text={card.quote ?? ''}/></span></button>}
+            }}>↖ <span><QuotePreview text={card.quote || '上一级'}/></span></button>}
             <button className="center-node" title="居中阅读" onClick={()=>setCamera(center(card))}><Icon name="focus" size={15}/></button>
-            <button className="collapse" aria-expanded={!card.collapsed} title={card.collapsed?'展开节点':'收起节点'}
+            <button className="collapse" disabled={synthesis.reviewing && task?.plan.current===card.id} aria-expanded={!card.collapsed} title={card.collapsed?'展开节点':'收起节点'}
               onClick={()=>setFolds(card,!card.collapsed)}><Icon name="down" size={17}/></button>
             <button className="delete-node" disabled={participating} title="删除节点" onClick={()=>setDeleting(card)}><Icon name="trash" size={16}/></button>
           </div>
@@ -459,7 +496,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       <Find/>
       <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
-    {!!cards.length && <PasteBridge topic={root.id}
+    {!!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}

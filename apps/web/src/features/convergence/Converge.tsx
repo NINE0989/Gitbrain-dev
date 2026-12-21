@@ -1,5 +1,4 @@
 import {useContext,useEffect,useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
 import {
   collect, completedAnswer, convergenceInput, decisionContext, generationSlot, planFor,
   type ConvergenceIntent, type ConvergenceLink, type DraftQuery, type Plan, type RecordEntry, type SnapshotNode, type SourceRef
@@ -12,7 +11,7 @@ import {Review} from './Review.tsx'
 
 export type ReviewData={
   plan:Plan; nodes:SnapshotNode[]; refs:SourceRef[]; log:RecordEntry[]
-  label:string; original:string; result:string; decisions:boolean
+  label:string; original:string; result:string; decisions:boolean; remove:string[]
 }
 type Task={plan:Plan; label:string; review?:ReviewData}
 type Request={intent:ConvergenceIntent;instruction?:string;query?:DraftQuery;manual?:boolean;decisions?:boolean;expected?:SnapshotNode}
@@ -20,7 +19,7 @@ const describe=(e:unknown)=>e instanceof Error && !(e instanceof TypeError)?e.me
 
 // The canvas owns each request. Switching the active editor, folding or dismissing
 // a popover must not cancel it or redirect the result to a different document.
-export function useConvergence(layout:ConvergenceLink[]) {
+export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,write:()=>void)=>void) {
   const topic=useContext(TopicContext)
   const registry=useContext(Surfaces)
   const assist=useAssist()
@@ -34,6 +33,12 @@ export function useConvergence(layout:ConvergenceLink[]) {
   const live=useRef(true)
   const choices=selection?.filter(id=>layout.some(c=>!c.deleted && c.id===id))
   const locked=new Set(task?.plan.ids)
+  const reviewing=!!task?.review && !minimized
+  const target=task?.plan.current
+  useEffect(()=>{
+    if (!reviewing || !target) return
+    if (!task.review?.plan.anchor) registry.get(target)?.reveal()
+  },[reviewing,target,registry])
   useEffect(()=>{
     live.current=true
     return ()=>{live.current=false;slot.cancel()}
@@ -56,7 +61,11 @@ export function useConvergence(layout:ConvergenceLink[]) {
     setSelection(choices?.includes(id)?choices.filter(x=>x!==id):[...(choices??[]),id])
   }
   function picker(id:string) {
-    if (task) {setMinimized(false);return}
+    if (task) {
+      if (minimized) setMinimized(false)
+      else registry.get(task.plan.current)?.reveal()
+      return
+    }
     setFailure(undefined)
     setSelection(choices?undefined:[id])
   }
@@ -96,7 +105,8 @@ export function useConvergence(layout:ConvergenceLink[]) {
       const label=intent.kind==='absorb'?'吸纳':intent.kind==='merge'?'归并':plan.range==='local'?'局部收束':
         plan.range==='global'?'合成新节点':'整理本节点'
       const original=plan.range==='global'?'':plan.anchor?.text??nodes[0]!.markdown
-      const review:ReviewData={plan,nodes,log,refs,label,original,result:original,decisions:!!decisions}
+      const remove=intent.kind==='merge'||intent.kind==='absorb'?plan.ids.slice(1):[]
+      const review:ReviewData={plan,nodes,log,refs,label,original,result:original,decisions:!!decisions,remove}
       const pending={plan,label}
       setTask({...pending,review:manual?review:undefined})
       setSelection(undefined)
@@ -130,10 +140,11 @@ export function useConvergence(layout:ConvergenceLink[]) {
     const target=registry.get(plan.current)!
     if (plan.range==='global') target.create(title,value,refs)
     else {
-      target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor)
+      commit(data,()=>target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor))
       if (!plan.anchor) target.reveal()
     }
-    finish(plan.range==='global'?'已创建新节点，原文保留':'已写入草稿，可用 Ctrl + Z 撤销')
+    finish(data.remove.length?'已写入草稿，'+data.remove.length+' 个来源节点可从「已删除节点」恢复':
+      plan.range==='global'?'已创建新节点，原文保留':'已写入草稿，可用 Ctrl + Z 撤销')
   }
   function finish(message:string) {
     cancel()
@@ -141,9 +152,9 @@ export function useConvergence(layout:ConvergenceLink[]) {
     setNotice(message)
   }
   const chosen:ConvergenceIntent={kind:'selection',ids:choices??[]}
+  const review=task?.review && <Review data={task.review} minimized={minimized} minimize={()=>setMinimized(true)}
+      reject={cancel} apply={apply} check={check} finish={finish}/>
   const controls=<>
-    {task?.review && createPortal(<Review data={task.review} minimized={minimized} minimize={()=>setMinimized(true)}
-      reject={cancel} apply={apply} check={check} finish={finish}/>,document.body)}
     {task && (!task.review || minimized) && <div className="synth-bar progress-bar" role="status">
       {task.review?<><Icon name="compare"/>收束完成<button className="primary" onClick={()=>setMinimized(false)}>查看预览</button></>:
         <><span className="pulse-bars"><b/><b/><b/><b/><b/></span>
@@ -172,5 +183,5 @@ export function useConvergence(layout:ConvergenceLink[]) {
     </div>}
     {notice && !choices && !task && <div role="status" className="toast">{notice}</div>}
   </>
-  return {choices,locked,task,controls,toggle,picker,start}
+  return {choices,locked,task,review,reviewing,controls,toggle,picker,start}
 }

@@ -21,6 +21,7 @@ import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
 import {openBranches} from '@gitbrain/runtime'
+import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
 import { DisplaySettings } from './DisplaySettings.tsx'
@@ -44,10 +45,13 @@ document.addEventListener('click',event=>{
 type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
 const extensions = [StarterKit.configure({
   heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
-}), Markdown, LiveMarkdown, BranchMarks, Outline]
+}), Markdown, LiveMarkdown, BranchMarks, Outline, ReviewSlot]
 
 function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
   const locked=synthesis.locked.has(id)
+  const review=synthesis.task?.plan.current===id?synthesis.review:undefined
+  const anchor=synthesis.task?.plan.anchor
+  const replacing=!!review && synthesis.reviewing && !anchor
   const picking=!!synthesis.choices
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
@@ -165,7 +169,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
         e.preventDefault()
         if (!view && !locked && !document.querySelector('dialog[open]')) void save()
       }
-      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]') || (synthesis.reviewing && !assisting)) return
       if (assisting) {
         e.preventDefault()
         close()
@@ -284,7 +288,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     },
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
       revision:head.number,branches:branches.rows,
-      locked:busy || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
+      locked:busy || failed || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
     write(mode,value,refs,anchor) {
       const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
@@ -350,12 +354,13 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             else e.currentTarget.closest('article')?.querySelector<HTMLTextAreaElement>('.md-source')?.focus() }}/>
         <span aria-hidden="true" className="title title-rendered"><QuotePreview text={draft.title}/></span>
         </div>
-        <div className="document-body" hidden={source!==null}>
+        {review && (anchor?<LocalReview editor={editor} anchor={anchor} visible={synthesis.reviewing}>{review}</LocalReview>:review)}
+        <div className="document-body" hidden={source!==null || replacing}>
           <EditorContent editor={editor}/>
           <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}/>
           {writer.progress}
         </div>
-        {source!==null && <textarea autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
+        {source!==null && !replacing && <textarea autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
           onChange={e=>{
             const value=e.target.value
             setSource(value)
@@ -367,7 +372,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       </article>
       {!focus && <footer><span>{size} 字</span><span>{failed ? '暂存失败，请导出' : ''}</span></footer>}
     </main>
-    {!focus && source===null && !stale && !collapsed && writer.dock}
+    {!focus && source===null && !stale && !collapsed && !replacing && writer.dock}
     {current && createPortal(<>
     {view?.mode==='branches' && <Overlay name="局部分支" close={close}>
       <Branches rows={branches.rows} legacy={legacy} open={row=>openBranch(row,true)} remove={removeBranch}/>

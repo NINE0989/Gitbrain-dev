@@ -1,7 +1,6 @@
-import {lazy,Suspense,useContext,useState} from 'react'
+import {lazy,Suspense,useContext,useEffect,useState} from 'react'
 import {currentEntries,ranges,type RecordEntry} from '@gitbrain/runtime'
 import {TopicContext} from '../intelligence/client.ts'
-import {Overlay} from '../document/Panels.tsx'
 import {Answer} from '../document/Answer.tsx'
 import {Icon} from '../../icons.tsx'
 import {useDecisionHints} from './hints.ts'
@@ -62,14 +61,36 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
       setError(e instanceof Error && !(e instanceof TypeError)?e.message:'写入失败，请检查本地存储。')
     } finally {setBusy(false)}
   }
+  function close(){
+    if (!busy) data.decisions?reject():minimize()
+  }
+  useEffect(()=>{
+    function key(e:KeyboardEvent) {
+      if (e.key==='Escape' && !e.isComposing && !minimized && !document.querySelector('dialog[open],.assist')) close()
+    }
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  })
   if (minimized) return null
-  return <Overlay name={decisions?'决策记录':'收束预览'} close={()=>{if(!busy) data.decisions?reject():minimize()}}>
-    <div className={plan.anchor?'review local-review':'review'}>
+  return <div role="region" aria-label={decisions?'决策记录':'收束预览'} className={plan.anchor?'review local-review':'review'}>
       <div className="review-caption">
-        <div className="review-target"><Icon name="converge"/>{label}<span>{isNew?nodes.length+' 个节点':target}</span></div>
+        <div className="review-target"><Icon name="converge"/>{decisions?'决策记录':label}{isNew && <span>{nodes.length} 个节点</span>}</div>
         {!decisions && <button onClick={()=>setFormatted(!formatted)}><Icon name={formatted?'compare':'page'}/>
           {formatted?'返回差异':'预览排版'}</button>}
+        <div className="line">
+          {!data.decisions && <button disabled={busy} onClick={()=>{
+            if (!decisions) setDecision(value)
+            setDecisions(!decisions);setError('')
+          }}>{decisions?'返回差异':'记为决策'}</button>}
+          <button className="reject" onClick={reject} disabled={busy}>{decisions?'取消':'拒绝'}</button>
+          <button className="primary" disabled={busy || blocked} onClick={()=>void save()}>
+            <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':'接受'}
+          </button>
+        </div>
+        <button disabled={busy} onClick={close} aria-label={data.decisions?'关闭决策记录':'暂时收起预览'}><Icon name="down"/></button>
       </div>
+      {!decisions && data.remove.length>0 && <small>接受后，{data.remove.length} 个来源节点将移入「已删除节点」。</small>}
+      {error && <p role="alert">{error}</p>}
       {decisions?<fieldset disabled={busy} className="decision-edit">
         <p>{plan.range==='global'?'适用于整个话题':plan.anchor?'适用于原选区':'适用于目标节点'}，只更新决策记录，正文不变。</p>
         <textarea aria-label="决定内容" rows={3} value={decision} onChange={e=>setDecision(e.target.value)} placeholder="写下要保留的决定"/>
@@ -106,19 +127,5 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
           {refs.map((s,i)=><div key={i}><strong>{s.label}</strong><pre>{s.text}</pre></div>)}
         </details>
       </>}
-      <div className="review-end">
-        {error && <p role="alert">{error}</p>}
-        <div className="line">
-          {!data.decisions && <button disabled={busy} onClick={()=>{
-            if (!decisions) setDecision(value)
-            setDecisions(!decisions);setError('')
-          }}>{decisions?'返回差异':'记为决策'}</button>}
-          <button className="reject" onClick={reject} disabled={busy}>{decisions?'取消':'拒绝'}</button>
-          <button className="primary" disabled={busy || blocked} onClick={()=>void save()}>
-            <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':'接受'}
-          </button>
-        </div>
-      </div>
     </div>
-  </Overlay>
 }

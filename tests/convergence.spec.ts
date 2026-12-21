@@ -2,7 +2,7 @@ import {test,expect,type Page,type Route} from '@playwright/test'
 import {pack} from '@gitbrain/bridge'
 
 const open=(page:Page)=>page.getByRole('button',{name:'收束',exact:true}).click()
-const preview=(page:Page)=>page.getByRole('dialog',{name:'收束预览'})
+const preview=(page:Page)=>page.getByRole('region',{name:'收束预览'})
 const edit=(page:Page)=>preview(page).getByRole('textbox',{name:'收束结果'})
 async function replace(page:Page,text:string) {
   const field=edit(page)
@@ -50,6 +50,8 @@ test('local input starts an automatic live diff, accepts edits as one undo step'
   await page.getByLabel('指令').fill('换成短标题')
   await page.getByLabel('局部收束').click()
   await expect(edit(page).locator('.cm-deletedLine')).toHaveText('用户需求')
+  await expect(page.locator('.paper.root .prose .review')).toBeVisible()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
   await expect(edit(page).locator('.cm-changedLine')).toHaveText('新要求')
   await expect(page.locator('.prose h2').first()).toHaveText('用户需求')
   await replace(page,'本期用户')
@@ -128,10 +130,14 @@ test('merging a promoted answer uses its current draft and the parent, preservin
   await expect(root.locator('.branch-mark')).toBeVisible()
   await expect(root.locator('h2').first()).toHaveText('用户需求')
   await expect(child.locator('.prose')).toContainText('新版回答')
+  await overview(page)
   await child.getByText('归并',{exact:true}).click()
   await page.getByText('接受',{exact:true}).click()
   await expect(root.locator('h2').first()).toHaveText('实际需求')
   await expect(root.locator('.prose')).toContainText('新版回答')
+  await expect(child).toHaveCount(0)
+  await page.getByTitle('已删除节点').click()
+  await page.getByRole('button',{name:'恢复',exact:true}).click()
   await expect(child.locator('.prose')).toContainText('新版回答')
 })
 
@@ -200,7 +206,7 @@ test('decision changes invalidate pending branch answers and offer a conflict re
   await other.getByLabel('决定内容').fill('试用期限为七天')
   await other.getByLabel('决策理由').fill('控制支出')
   await other.getByText('确认决策').click()
-  await expect(other.locator('dialog[open]')).toHaveCount(0)
+  await expect(other.locator('.review')).toHaveCount(0)
   reply()
   await expect(page.getByRole('alert')).toContainText('相关决策已更新')
   await expect(page.locator('.answer-prose')).toHaveCount(0)
@@ -217,7 +223,7 @@ test('decision changes invalidate pending branch answers and offer a conflict re
   await expect(other.locator('.synth-history')).toContainText('试用期限为三天')
 })
 
-test('absorbing a subtree locks only participants and preserves folded sources when accepted',async({page})=>{
+test('absorbing a subtree locks only participants and recycles even folded sources when accepted',async({page})=>{
   const calls:Route[]=[]
   await page.route('**/api/assist',r=>{calls.push(r)})
   await page.goto('/#demo')
@@ -263,11 +269,19 @@ test('absorbing a subtree locks only participants and preserves folded sources w
   await expect(root.getByLabel('文稿标题')).toHaveValue('独立编辑')
   await expect(parent.locator('.prose')).toHaveAttribute('contenteditable','true')
   await expect(parent.locator('.prose')).toBeEditable()
-  await expect(child.getByTitle('展开节点')).toBeVisible()
-  await expect(leaf.locator('.prose')).toHaveText('丙方案')
+  await expect(children).toHaveCount(1)
+  await expect(page.getByTitle('已删除节点')).toHaveText('2')
   await parent.locator('.prose').focus()
   await page.keyboard.press('Control+z')
   await expect(parent.locator('.prose')).toHaveText('甲方案')
+  await page.reload()
+  await expect(children).toHaveCount(1)
+  await page.getByTitle('已删除节点').click()
+  await page.locator('.removed-node').filter({hasText:'乙方案'}).getByText('恢复').click()
+  await expect(child.getByTitle('展开节点')).toBeVisible()
+  await page.getByTitle('已删除节点').click()
+  await page.getByRole('button',{name:'恢复',exact:true}).click()
+  await expect(leaf.locator('.prose')).toHaveText('丙方案')
 })
 
 test('stopping, failing and rejecting a node review all restore editing without persisting a proposal',async({page})=>{
@@ -326,7 +340,7 @@ test('a local thread contributes only up to the viewed turn; decisions still nee
   await expect(page.getByText('确认决策')).toBeDisabled()
   await page.getByLabel('决策理由').fill('避免歧义')
   await page.getByText('确认决策').click()
-  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page.locator('.review')).toHaveCount(0)
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gitbrain:decisions:1:demo')!)[0].scope)).toBe('local')
   await expect(page.locator('.branch-mark')).toHaveText('用户需求')
 })
@@ -373,4 +387,61 @@ test('narrow canvas can select by body and review formatted output without losin
   await page.screenshot({path:test.info().outputPath('phone-diff.png'),animations:'disabled'})
   await page.getByText('拒绝',{exact:true}).click()
   await expect(page.locator('.paper')).toHaveCount(2)
+})
+
+test('merging the middle node keeps its descendants connected to the surviving parent',async({page})=>{
+  await page.route('**/api/assist',r=>{
+    const body=r.request().postDataJSON()
+    expect(body.context).toHaveLength(2)
+    expect(body.context[1].text).toBe('中间方案')
+    return r.fulfill({json:{answer:'## 汇总\n\n已纳入中间方案'}})
+  })
+  await page.goto('/#demo')
+  const root=page.locator('.paper.root')
+  const children=page.locator('.paper.child')
+  await expect(root.locator('.prose')).toBeVisible()
+  await paste(page,'中间方案')
+  await paste(page,'未参与的下级')
+  await overview(page)
+  await children.first().getByText('归并',{exact:true}).click()
+  await expect(root.getByRole('region',{name:'收束预览'})).toContainText('1 个来源节点')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(children).toHaveCount(2)
+  await preview(page).getByText('接受',{exact:true}).click()
+  await expect(root.locator('h2')).toHaveText('汇总')
+  await expect(children).toHaveCount(1)
+  await page.reload()
+  await expect(children.locator('.prose')).toHaveText('未参与的下级')
+  await expect(children.getByText('归并',{exact:true})).toBeVisible()
+  await expect(root.getByText('吸纳',{exact:true})).toBeVisible()
+  await expect(page.locator('.links path')).toHaveCount(1)
+  await expect(page.getByTitle('已删除节点')).toHaveText('1')
+})
+
+test('failed layout storage rolls back a partial absorption without changing the draft',async({page})=>{
+  await page.route('**/api/assist',r=>r.fulfill({json:{answer:'不应写入的内容'}}))
+  await page.goto('/#demo')
+  const root=page.locator('.paper.root')
+  await expect(root.locator('.prose')).toBeVisible()
+  await paste(page,'先写入的节点')
+  await paste(page,'第二个节点')
+  await overview(page)
+  await root.getByText('吸纳').click()
+  await expect(edit(page)).toContainText('不应写入的内容')
+  await page.evaluate(()=>{
+    let writes=0
+    const original=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if (key.startsWith('gitbrain:canvas:') && JSON.parse(value).deleted && ++writes===2)
+        throw new DOMException('full','QuotaExceededError')
+      original.call(this,key,value)
+    }
+  })
+  await preview(page).getByText('接受',{exact:true}).click()
+  await expect(preview(page).getByRole('alert')).toContainText('未删除节点')
+  await preview(page).getByText('拒绝',{exact:true}).click()
+  await expect(root.locator('h2').first()).toHaveText('用户需求')
+  await page.reload()
+  await expect(page.locator('.paper')).toHaveCount(3)
+  await expect(page.getByTitle('已删除节点')).toHaveCount(0)
 })
