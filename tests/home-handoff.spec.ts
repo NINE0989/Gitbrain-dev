@@ -128,8 +128,8 @@ test('handoff: same-frame T0, real title summary, revealed only after the Board 
     expect(after.every(s => s.title === '' || s.title === expected)).toBe(true)
     // The paper colour is the homepage's, not the Board canvas grey (sampled in-page
     // while the layer was live, so the assertion cannot race the fade-out).
-    expect(after.every(s => !s.handoff || s.paperToken === '#faf9f5')).toBe(true)
-    expect(after.every(s => !s.handoff || s.handoffBg === 'rgb(250, 249, 245)')).toBe(true)
+    expect(after.every(s => !s.handoff || s.paperToken?.includes('#f9f9f9'))).toBe(true)
+    expect(after.every(s => !s.handoff || s.handoffBg === 'rgb(249, 249, 249)')).toBe(true)
 
     const reveal = after.find(s => s.phase === 'revealing')
     expect(reveal, 'handoff never entered the fade').toBeTruthy()
@@ -233,7 +233,7 @@ test('returning home allows a fresh submit and starts a new handoff (no replay o
   await page.getByTitle('返回首页').click()
   await page.getByText('保留草稿离开').click()
   await expect(page.getByLabel('开启话题')).toBeFocused()
-  await expect(page.locator('.home.gb-home .wave path')).toHaveCount(32)
+  await expect(page.locator('.home.gb-home canvas.wave')).toBeVisible()
   // No entrance animation is added on a return: the page and wave sit in their final state.
   const entrance = await page.evaluate(() => ['.home.gb-home', '.home.gb-home .wave', '.prompt-hint']
     .map(selector => getComputedStyle(document.querySelector(selector)!).animationName))
@@ -329,7 +329,12 @@ test('reduced motion: the holding state is visible immediately and the sheet dis
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await installProbe(page)
   await page.goto('/')
-  await expect(page.locator('.home.gb-home .wave path').first()).toHaveCSS('animation-name', 'none')
+  const artwork = page.locator('.home.gb-home canvas.wave')
+  await expect(artwork).toBeVisible()
+  const pixels = () => artwork.evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL())
+  const still = await pixels()
+  await page.waitForTimeout(160)
+  expect(await pixels() === still).toBeTruthy()
   await expect(page.locator('.prompt-hint')).toBeVisible()
   await page.getByLabel('开启话题').fill('安静地交接')
   try {

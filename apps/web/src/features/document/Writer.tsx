@@ -7,6 +7,8 @@ import { currentQuery } from './context.ts'
 import type { Draft } from './workspace.ts'
 
 import { parseMarkdown } from './markdown.ts'
+import type {Attachment} from '@gitbrain/runtime'
+import {defaultInstruction,useMedia} from '../media/useMedia.tsx'
 
 export function WritingProgress({writing}:{writing:boolean}) {
   const [seconds,setSeconds] = useState(0)
@@ -26,11 +28,14 @@ export function WritingProgress({writing}:{writing:boolean}) {
   </div>
 }
 
-export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetStateAction<Draft>>, prompt:string) {
+export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetStateAction<Draft>>, prompt:string, locked:boolean,
+  takeFiles:(()=>Attachment[])|undefined, hidden:boolean) {
   const [slot] = useState(generationSlot)
   const field = useRef<HTMLTextAreaElement>(null)
   const [running,setRunning] = useState(false)
   const [input,setInput] = useState('')
+  const media=useMedia(field,setInput,locked || hidden || running)
+  const ready=!media.busy && !!(input.trim() || media.files.length)
   const assist=useAssist()
   useLocalContext(editor,input,running?undefined:draft.body)
   const [status,setStatus] = useState('')
@@ -55,8 +60,10 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
     }
   },[slot,editor,interrupt])
 
-  async function send(instruction:string, first=false) {
-    if (!instruction.trim() || editor.isDestroyed || editor.view.composing) return
+  async function send(instruction:string, first=false, files=media.files) {
+    if (locked || media.busy || editor.isDestroyed || editor.view.composing) return
+    if (!instruction.trim() && files.length) instruction=defaultInstruction
+    if (!instruction.trim()) return
     const ticket = slot.begin()
     let expected = editor.state.doc
     const start = editor.isEmpty ? 0 : expected.content.size
@@ -66,6 +73,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
     setDraft(d=>d.directions?.at(-1)===instruction ? d :
       {...d, directions:[...(d.directions ?? []),instruction].slice(-3)})
     setInput('')
+    media.setFiles([])
     setError('')
     setStatus('等待回答…')
     let answer = '', applied = '', last = 0
@@ -84,7 +92,8 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
       last = performance.now()
     }
     try {
-      const {response,ensureCurrent} = await assist({action:first?'start':'continue',instruction,context:[],query,turns:[]},ticket.signal)
+      const {response,ensureCurrent} = await assist({action:first?'start':'continue',instruction,context:[],query,turns:[],
+        attachments:files.length?files:undefined},ticket.signal)
       checkMemory=ensureCurrent
       await readAnswer(response,delta=>{
         if (!ticket.current()) return
@@ -104,25 +113,28 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
       setStatus('')
       setError(err instanceof Error && !(err instanceof TypeError) ? err.message : '请求中断，请稍后重试。')
       setInput(instruction)
+      media.setFiles(files)
     } finally {
       if (ticket.current()) { ticket.finish(); setRunning(false) }
     }
   }
   const opened = useRef(false)
   useEffect(()=>{
-    if (prompt && !opened.current) { opened.current=true; void send(prompt,true) }
+    if (prompt && !opened.current) { opened.current=true; void send(prompt,true,takeFiles?.() ?? []) }
   },[prompt])
   const progress = running && <WritingProgress writing={status==='正在写入…'}/>
-  const dock = <div className="dock" onKeyDown={e=>{
+  const dock = <div className="dock" inert={locked} onKeyDown={e=>{
     if (e.key==='Escape' && !e.nativeEvent.isComposing) interrupt()
   }}>
     {error && <div className="request-error" role="alert">
       <span>{error}</span>
       <button onClick={()=>void send(input,editor.isEmpty && !!prompt && input===prompt)}>重试</button>
     </div>}
+    {media.shelf}
     <div className="compose">
+      {!running && media.buttons}
       {running && <span className="writing" role="status">{status}</span>}
-      <textarea rows={1} ref={field} aria-label="继续话题" value={input}
+      <textarea rows={1} ref={field} aria-label="继续话题" value={input} onPaste={media.paste}
         placeholder={running ? '输入新方向即可暂停…' : status ? '已暂停，接下来想写什么？' : '继续追问，或换个方向…'}
         onCompositionStart={interrupt} onChange={e=>{interrupt(); setError(''); setInput(e.target.value)}}
         onKeyDown={e=>{
@@ -133,7 +145,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
         }}/>
       {!running && status && !input && <button onClick={()=>void send('从文末接着写，延续上次要求。')}>继续写</button>}
       {running ? <button className="stop" aria-label="停止写入" title="停止写入" onClick={interrupt}><b/></button> :
-        <button className="primary send" aria-label="发送并续写" title="发送并续写" disabled={!input.trim()}
+        <button className="primary send" aria-label="发送并续写" title="发送并续写" disabled={!ready}
           onClick={()=>void send(input.trim())}><Icon name="arrow" size={19}/></button>}
     </div>
   </div>

@@ -1,7 +1,5 @@
-# dsh 验证入口
+# GitBrain 的 dsh 插件
 
-本轮先看[任务 02](../../docs/team/dsh.md)。下文的 M3 是早期规划。
+目标是在 dsh 主面板运行 GitBrain 画布，用宿主的模型服务完成首答、追问与收束。请从[任务 02](../../docs/team/dsh.md)和[插件指南](../../docs/team/plugins.md)开始。
 
-[selection.ts](selection.ts) 已提供 `dshCapture` 入口。宿主传入读取已授权选文的回调，返回标题和选文，再通过 `@gitbrain/bridge` 打包或交给目标工作区。现阶段没有真实 dsh RPC 或可安装包。M3 先验证“从真实聊天摘一句并预览”，映射到 Source 与 Excerpt。没有稳定消息 ID 的选区要保留明确的本地快照，不宣称能跳回原答。发送和回填宿主草稿分开确认，默认不自动发送。
-
-原型的 RPC、宿主权限、路径、磁盘锁和错误码仅在本适配器处理。没有可靠写入接口时只实现 Reader。迁移清单见 [M0 手册](../../docs/M0.md)。
+当前仅 [selection.ts](selection.ts) 提供可选的摘录适配。客户端主面板、Host 服务、模型流与项目存储均待实现。宿主声明与 RPC 留在本目录，共享界面和业务规则由独立 Web 与插件共用。

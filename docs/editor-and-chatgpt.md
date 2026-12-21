@@ -64,11 +64,9 @@
 
 ## ChatGPT 接入顺序
 
-1. **先验证浏览器扩展。** 在 ChatGPT 网页上划选一句话，点击工具栏里的「GitBrain 摘录」，预览并复制，粘贴到 GitBrain 后确认导入。先不读取整页聊天、Cookie 或未选中的上下文。浏览器扩展与 GitBrain 网页分开存储，采用版本化的剪贴板数据并确认目标话题。先验证摘录到达目标话题和来源标识，不自动写回。
-2. **再评估官方 ChatGPT 应用。** 用 MCP 工具保存用户明确提供的片段、返回草稿预览、按版本确认写入。以工具输入和返回结果作为接口边界，不依赖访问宿主对话 DOM 或任意历史。远程部署需要单独解决授权、文稿归属和本机数据同步。
-3. dsh 保留对话取材实验，Obsidian 保留编辑器写入实验。共同的最小数据包括原文快照、可选来源链接、时间和目标文稿版本。浏览器扩展与官方应用都还没有实现。
-
-参考 [Chrome 选区菜单](https://developer.chrome.com/docs/extensions/reference/api/contextMenus)、[官方 MCP 快速入门](https://developers.openai.com/apps-sdk/quickstart/) 和 [ChatGPT 界面桥接](https://developers.openai.com/apps-sdk/build/chatgpt-ui/)。
+1. 先按[任务 03](team/chatgpt.md)验证官方插件。由 MCP 工具返回交互组件，在 ChatGPT 内展开画布，完成划词、分支与审阅。
+2. 分开评估对话驱动的模型回传、GitBrain 服务端生成。工作区按权限读写，不预设可以访问全部对话或调用订阅模型。
+3. [浏览器扩展](../apps/browser-extension/)保留为可选摘录工具。dsh 采用主面板与宿主推理，Obsidian 保留编辑器实验。详见[适配指南](team/plugins.md)。
 
 ## 本机模型验证
 

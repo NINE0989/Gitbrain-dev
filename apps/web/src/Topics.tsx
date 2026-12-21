@@ -1,29 +1,20 @@
+import type { Attachment } from '@gitbrain/runtime'
+import { defaultInstruction } from './features/media/useMedia.tsx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { localDocument, type Version } from './store.ts'
 import { Overlay } from './features/document/Panels.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
-import { cleanTitle, seed, title, unsaved } from './features/document/workspace.ts'
+import { seed, unsaved } from './features/document/workspace.ts'
+import { recent } from './features/home/recent.ts'
+export { remember } from './features/home/recent.ts'
 import { HomeView } from './features/home/Home.tsx'
 import { HomeHandoff, type HandoffPhase } from './features/home/HomeHandoff.tsx'
 
-type Topic = { id: string; title: string; time: number }
-export type Workspace = { id: string; doc: ReturnType<typeof localDocument>; initial: Version[]; prompt: string }
+export type Workspace = { id: string; doc: ReturnType<typeof localDocument>; initial: Version[]; prompt: string; takeFiles?: () => Attachment[] }
 type Handoff = { id: string; title: string; phase: HandoffPhase }
-const prefix = 'gitbrain:recent:'
-export function remember(id:string, value:string) {
-  try { localStorage.setItem(prefix+id, JSON.stringify({ id, title: cleanTitle(value), time: Date.now() })) }
-  catch { /* The document still has a direct address. */ }
-}
-function recent() {
-  const rows:Topic[] = []
-  try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) {
-      const row:Topic = JSON.parse(localStorage.getItem(key)!)
-      if (row && key === prefix + row.id && typeof row.title === 'string') rows.push(row)
-    }
-  } catch { /* Keep the example accessible. */ }
-  if (!rows.some(row=>row.id==='demo')) rows.push({ id:'demo', title, time:0 })
-  return rows.sort((a,b)=>b.time-a.time)
+
+function topicTitle(prompt: string, files?: Attachment[]) {
+  return excerptTitle(prompt === defaultInstruction && files?.[0] ? files[0].name : prompt, 32)
 }
 
 export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode }) {
@@ -40,7 +31,7 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
   const [id,setId] = useState(location.hash.slice(1))
   const [data,setData] = useState<Workspace>()
   const [error,setError] = useState(false)
-  const pending = useRef<{id:string; prompt:string} | null>(null)
+  const pending = useRef<{id:string; prompt:string; files:Attachment[]} | null>(null)
   // The handoff belongs to Topics, which stays mounted while the Home view
   // unmounts. `handoffRef` mirrors the state so the submit lock and the
   // navigation handlers see it synchronously, before React re-renders.
@@ -91,16 +82,18 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
   useEffect(()=>{
     setData(undefined)
     setError(false)
-    const prompt = pending.current?.id === id ? pending.current.prompt : ''
+    const incoming = pending.current?.id === id ? pending.current : undefined
+    const prompt = incoming?.prompt ?? ''
+    const takeFiles = () => incoming?.files.splice(0) ?? []
     pending.current = null
     if (!id) return
     if (id!=='demo' && !/^[a-f0-9-]{36}$/.test(id)) { fail(); return }
     const doc = id==='demo' ? localDocument(seed) : localDocument('', 'gitbrain-topic-'+id, {
-      title: excerptTitle(prompt,32),
+      title: topicTitle(prompt, incoming?.files),
       body:{type:'doc',content:[{type:'paragraph'}]}
     })
     let live = true
-    doc.history().then(initial=>{ if (live) setData({id,doc,initial,prompt}) })
+    doc.history().then(initial=>{ if (live) setData({id,doc,initial,prompt,takeFiles}) })
       .catch(()=>{ if (live) fail() })
     return ()=>{ live=false; void doc.close().catch(()=>{}) }
   },[id])
@@ -145,12 +138,12 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
   // The only path that creates a new topic from the composer. The lock is set
   // synchronously so repeated Enter, double clicks and key repeat cannot slip
   // a second document in before the Home view unmounts.
-  function open(prompt: string) {
+  function open(prompt: string, files: Attachment[] = []) {
     if (opening.current) return
     opening.current = true
     const nextId = crypto.randomUUID()
-    pending.current = { id: nextId, prompt }
-    setHandoff({ id: nextId, title: excerptTitle(prompt, 32), phase: 'holding' })
+    pending.current = { id: nextId, prompt, files: files.slice() }
+    if(prompt) setHandoff({ id: nextId, title: topicTitle(prompt, files), phase: 'holding' })
     location.hash = nextId
   }
 

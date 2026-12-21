@@ -1,0 +1,40 @@
+.doc-image { display:inline-block; max-width:100%; vertical-align:middle; color:#777; font-size:var(--small-size) }
+.doc-image img { display:block; max-width:100%; height:auto; border-radius:10px; margin:.45em 0 }
+.doc-image.ProseMirror-selectednode {outline:2px solid #999; outline-offset:3px; border-radius:10px}
+.doc-image button {background:#8881; white-space:normal; overflow-wrap:anywhere}
+.media-buttons { display:flex; flex:none; align-items:center; gap:2px }
+.media-buttons button,.media-shelf button,.home-send {
+  color:#555; width:36px; height:36px; padding:0; border-radius:50%; flex:none;
+}
+.home .home-send { color:white; background:#303030 }
+.home .home-send:disabled { color:#aaa; background:#eee }
+.home-send svg {transform:rotate(-90deg)}
+.home .input-help {gap:14px; flex-wrap:wrap; margin-top:30px}
+.home .input-help>span {font-size:var(--small-size)}
+.media-shelf {display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:var(--small-size); padding:6px 0; max-width:100%}
+.home .media-shelf {margin-top:28px; justify-content:center}
+.home .media-shelf+.input-help {margin-top:10px}
+.media-shelf .attachment,.media-status,.media-error {display:flex; align-items:center; gap:7px; max-width:100%; padding:4px 6px 4px 10px; background:#f1f1f1; border-radius:12px; color:#444}
+.media-shelf .attachment span {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:14em}
+.media-shelf img {width:32px; height:32px; object-fit:cover; border-radius:7px}
+.media-shelf .attachment button,.media-error button {width:26px; height:26px; padding:0}
+.media-shelf button:hover:not(:disabled) { background:#0001 }
+.media-buttons button[aria-pressed=true] {color:#a82b31; background:#fce4e4}
+.media-status i {width:9px; height:9px; background:#b43a3a; border-radius:50%}
+.media-status button {width:auto; height:auto; padding:3px 8px; border-radius:8px}
+.media-error {background:#fff1e9; color:#95312c}
+.paper .compose {padding-inline-start:10px; gap:8px}
+.paper .compose textarea {min-width:0; flex:1}
+.assist .media-buttons button {width:28px; height:28px; padding:0}
+.assist .bottom .media-buttons button:last-child {margin-left:0}
+.assist .media-buttons {margin-right:5px}
+@media(max-width:500px) {
+  .home .input-help {gap:8px}
+  .home .input-help>span:nth-of-type(2) {display:none}
+  .media-buttons button {width:30px; height:30px}
+}
+@media(max-width:680px) {
+  body:has(.board) .switch button {font-size:0; gap:0}
+  body:has(.board) .actions {overflow-x:auto; scrollbar-width:thin}
+  body:has(.board) header .brand {flex:none}
+}

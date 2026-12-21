@@ -9,9 +9,9 @@
 | 负责人 | 建议工作分支 | 主要改动范围 |
 | --- | --- | --- |
 | [01　节点排布](layout.md) | `feat/node-layout` | `Board.tsx`、`canvas.css`，负责节点位置、尺寸和连线。 |
-| [02　dsh](dsh.md) | `feat/dsh-plugin` | `apps/dsh/`，负责宿主选文和验证。 |
+| [02　dsh](dsh.md) | `feat/dsh-plugin` | `apps/dsh/`，负责主面板和宿主模型接入。 |
 | 02　首页 | `feat/homepage-ui` | `Topics.tsx`、首页样式和过渡。 |
-| [03　ChatGPT](chatgpt.md) | `feat/chatgpt-plugin` | `apps/browser-extension/`，负责扩展和网页验证。 |
+| [03　ChatGPT](chatgpt.md) | `feat/chatgpt-plugin` | `apps/chatgpt/`（拟新增），负责 MCP 服务与应用内 UI。 |
 | 03　编辑器 | `feat/editor-ui` | `icons.tsx`、划词弹窗和节点内反馈。 |
 | 项目负责人 | `feat/convergence` | 收束与决策。协调共享接口和集成。 |
 
@@ -44,12 +44,12 @@ git merge origin/codex/m0-foundation
 
 | 类型 | 用途 | 示例 |
 | --- | --- | --- |
-| `feat` | 新能力 | `feat(dsh): 支持复制聊天选区` |
+| `feat` | 新能力 | `feat(dsh): 在主面板打开画布` |
 | `fix` | 修复缺陷 | `fix(canvas): 折叠后连线跟随所属标题` |
 | `style` | 视觉调整 | `style(home): 调整首页提示和光标间距` |
 | `refactor` | 保持行为的重构 | `refactor(bridge): 提取地址校验` |
 | `test` | 新增或修正测试 | `test(editor): 覆盖空选区和取消导入` |
-| `docs` | 说明和报告 | `docs(chatgpt): 记录扩展试装结果` |
+| `docs` | 说明和报告 | `docs(chatgpt): 记录应用内全屏与回传验证` |
 | `perf` | 性能改进 | `perf(canvas): 减少重复测量` |
 
 ### 提交前只选本次相关文件

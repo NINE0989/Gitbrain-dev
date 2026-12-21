@@ -1,38 +1,48 @@
+import type { Attachment } from '@gitbrain/runtime'
+import { defaultInstruction, useMedia } from '../media/useMedia.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DisplaySettings } from '../../DisplaySettings.tsx'
 import { Icon } from '../../icons.tsx'
 import { PasteBridge } from '../bridge/PasteBridge.tsx'
 import { QuotePreview } from '../document/QuotePreview.tsx'
+import {Filament, motionPaused, saveMotion} from './Filament.tsx'
+import type { RecentTopic } from './recent.ts'
 import './home.css'
 
-export type RecentTopic = { id: string; title: string; time: number }
+// Only the embedded build advertises a local model endpoint and parent panel.
+const inDsh = document.documentElement.dataset.dsh === 'true'
+function backToChat() {
+  if (inDsh) window.parent.postMessage('gitbrain:back', location.origin)
+}
 
 const DEMO_TITLE = 'GitBrain 产品方案'
 const EMPTY_NOTICE = '先写下一句，再开始起稿。'
 
-/** The 32-strand ink pulse. Kept static in character; a slow breath lives in CSS. */
-export function Wave({ id = 'ink' }: { id?: string }) {
-  return <svg className="wave" viewBox="0 0 340 112" fill="none" aria-hidden="true" focusable="false">
-    <defs><linearGradient id={id} x1="0%" x2="100%">
-      <stop stopColor="#9b958a" stopOpacity="0" /><stop offset=".25" stopColor="#8c867b" />
-      <stop offset=".52" stopColor="#3c3832" /><stop offset=".78" stopColor="#8c867b" />
-      <stop offset="1" stopColor="#9b958a" stopOpacity="0" />
-    </linearGradient></defs>
-    {Array.from({ length: 32 }, (_, i) => {
-      const t = i / 31
-      return <path key={i} stroke={`url(#${id})`} strokeWidth=".95" strokeOpacity=".63"
-        d={`M0 ${64 - t * 15} C65 ${65 + t * 16} 75 ${-84 + t * 185} 162 ${52 + t * 15} S260 ${48 - 117 * t} 340 ${54 + t * 16}`} />
-    })}
-  </svg>
+export function Brand(){
+  return <div className="brand"><span><Icon name="branch" size={21} /></span>GitBrain</div>
 }
 
-/**
- * The home paper. The empty state is an invitation; once there is a character the
- * textarea takes over the same column from its first line, so the wave and header
- * never move when the draft grows.
- */
-export function HomeView({ open, recents }: { open: (prompt: string) => void; recents: RecentTopic[] }) {
-  const [value, setValue] = useState('')
+function draftPrompt(){
+  try{return inDsh?sessionStorage.getItem('gitbrain:dsh:prompt')||'':''}catch{return ''}
+}
+
+export function HomeView({ open, recents }: { open: (prompt: string, files?: Attachment[]) => void; recents: RecentTopic[] }) {
+  const [value,setValue]=useState(draftPrompt)
+  const [paused,setPaused]=useState(motionPaused)
+  const [model,setModel]=useState('')
+  useEffect(()=>{
+    if(!inDsh)return
+    const controller=new AbortController()
+    fetch('./model',{signal:controller.signal}).then(async r=>{
+      if(!r.ok) throw Error()
+      const info=await r.json()
+      setModel(info.trial?'本地试用 · 预设回答':'dsh · '+info.model+' · 可能计费')
+    }).catch(()=>{if(!controller.signal.aborted)setModel('请检查 dsh 配置')})
+    return ()=>controller.abort()
+  },[])
+  useEffect(()=>{
+    if(inDsh)try{sessionStorage.setItem('gitbrain:dsh:prompt',value)}catch{}
+  },[value])
   const [show, setShow] = useState(false)
   const [notice, setNotice] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
@@ -40,7 +50,9 @@ export function HomeView({ open, recents }: { open: (prompt: string) => void; re
   const field = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
   const caret = useRef<number | null>(null)
-  const canSubmit = value.trim().length > 0
+  const media = useMedia(field, setValue, inDsh)
+  const hasInput = !!(value.trim() || media.files.length)
+  const canSubmit = hasInput && !media.busy
   const mine = recents.filter(row => row.id !== 'demo')
 
   useEffect(() => {
@@ -66,11 +78,11 @@ export function HomeView({ open, recents }: { open: (prompt: string) => void; re
   }, [value])
 
   function submitCurrent() {
-    if (composing.current) return
-    const prompt = value.trim()
-    if (!prompt) { setNotice(true); return }
+    if (composing.current || media.busy) return
+    if (!hasInput) { setNotice(true); return }
     setNotice(false)
-    open(prompt)
+    if(inDsh)try{sessionStorage.removeItem('gitbrain:dsh:prompt')}catch{}
+    open(value.trim() || defaultInstruction, media.files)
   }
 
   function insertNewline() {
@@ -82,7 +94,7 @@ export function HomeView({ open, recents }: { open: (prompt: string) => void; re
     setValue(value.slice(0, start) + '\n' + value.slice(end))
   }
 
-  const refuse = notice && !canSubmit
+  const refuse = notice && !hasInput && !media.busy
 
   return <div className="home gb-home" onKeyDown={event => {
     if (event.key !== 'Escape' || !show) return
@@ -92,7 +104,7 @@ export function HomeView({ open, recents }: { open: (prompt: string) => void; re
   }}>
     <PasteBridge />
     <header>
-      <div className="brand"><span><Icon name="branch" size={21} /></span>GitBrain</div>
+      <Brand/>
       <div className="recent" ref={menu}>
         <button ref={trigger} type="button" aria-expanded={show} aria-controls="gb-recent-panel"
           onClick={() => setShow(open => !open)}>
@@ -120,55 +132,53 @@ export function HomeView({ open, recents }: { open: (prompt: string) => void; re
           </section>
         </div>}
       </div>
+      <button type="button" className="motion-toggle" title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>{saveMotion(!paused);setPaused(!paused)}}>
+        <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true">
+          <path d={paused?'M5 3L17 10L5 17Z':'M5 3h3v14H5zm7 0h3v14h-3z'}/>
+        </svg>
+      </button>
       <DisplaySettings />
     </header>
     <main>
-      <Wave />
-      <div className="prompt-entry">
-        <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="gb-promise"
-          enterKeyHint="enter" value={value} onChange={event => setValue(event.target.value)}
-          onCompositionStart={() => { composing.current = true }}
-          onCompositionEnd={() => { composing.current = false }}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-              event.preventDefault()
-              submitCurrent()
-            }
-          }} />
-        {!value && <span className="prompt-hint" aria-hidden="true">
-          <span className="gb-nowrap">写下一句，</span><span className="gb-nowrap">起一份可改的稿</span>
-        </span>}
-      </div>
-      <p className="gb-promise" id="gb-promise"><span className="gb-clause">GitBrain 会先写出一份<strong className="gb-nowrap">初稿</strong>，</span><span className="gb-clause">你能改，也能接着问。</span></p>
-      <div className="gb-controls">
-        {canSubmit
-          ? <div className="gb-actions" role="group" aria-label="起稿操作">
-            <button type="button" className="gb-button gb-button-primary"
-              onPointerDown={event => event.preventDefault()} onClick={submitCurrent}>
-              开始起稿<kbd aria-hidden="true">Enter ↵</kbd>
-            </button>
-            <button type="button" className="gb-button gb-button-secondary"
-              onPointerDown={event => event.preventDefault()} onClick={insertNewline}>
-              换行<kbd aria-hidden="true">Shift + Enter</kbd>
-            </button>
-          </div>
-          : refuse ? null
-            : <>
-              <p className="gb-keyhint">
-                <span><kbd>Enter ↵</kbd>开始起稿</span>
-                <span><kbd>Shift</kbd> + <kbd>Enter</kbd>换行</span>
-              </p>
-              <p className="gb-touch-hint">输入后可用「换行」和「开始起稿」</p>
-            </>}
-        <p className="gb-notice" role="status" aria-live="polite" aria-atomic="true">{refuse ? EMPTY_NOTICE : ''}</p>
+      <Filament quiet={hasInput || media.busy} paused={paused}/>
+      <h1>从一句话，展开思路</h1>
+      <p className="gb-promise" id="gb-promise" data-writing={hasInput}>先写初稿，再划选原句追问，把不同分支合进一份文稿。</p>
+      <div className="gb-composer">
+        <div className="prompt-entry">
+          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="gb-promise"
+            onPaste={inDsh ? undefined : media.paste} enterKeyHint="send" value={value} onChange={event => setValue(event.target.value)}
+            onCompositionStart={() => { composing.current = true }}
+            onCompositionEnd={() => { composing.current = false }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                event.preventDefault()
+                submitCurrent()
+              }
+            }} />
+          {!value && <span className="prompt-hint" aria-hidden="true">
+            写下你想讨论的问题或写作要求…
+          </span>}
+        </div>
+        {!inDsh && media.shelf}
+        <div className="gb-controls">
+          {!inDsh && media.buttons}
+          <span className="gb-model" title={model}><i/>{model || (inDsh?'dsh 默认模型':'模型起稿')}</span>
+          <p className="gb-notice" role="status" aria-live="polite">{refuse ? EMPTY_NOTICE : ''}</p>
+          <button type="button" className="gb-button gb-button-secondary" onPointerDown={event=>event.preventDefault()} onClick={insertNewline}>
+            换行<kbd aria-hidden="true">Shift + Enter</kbd>
+          </button>
+          <button type="button" className="gb-button gb-button-primary" aria-label={inDsh?'开始起稿':'开始起稿，发送话题'} aria-disabled={!canSubmit}
+            onPointerDown={event=>event.preventDefault()} onClick={submitCurrent}>
+            开始起稿<kbd aria-hidden="true">↵</kbd>
+          </button>
+        </div>
       </div>
       <footer className="gb-footer">
-        <div className="gb-dsh-note">
-          <p className="gb-dsh-title">从 dsh 带回一句</p>
-          <p className="gb-dsh-copy">在聊天里选中一句 → 摘到 GitBrain → 回到这里粘贴、核对。</p>
-        </div>
-        <a className="gb-example-link" href="#demo">不知道怎么开始？先看示例文稿</a>
+        <button type="button" onClick={()=>open('')} title="从空白文稿开始，不调用模型"><Icon name="pen" size={17}/>空白写作</button>
+        <a className="gb-example-link" href="#demo" aria-label="不知道怎么开始？先看示例文稿"><Icon name="board" size={17}/>看示例画布</a>
+        {inDsh && <button type="button" onClick={backToChat} title="回聊天选中文字，再点「在 GitBrain 中打开」"><Icon name="chat" size={17}/>去聊天选文</button>}
       </footer>
+      {mine[0] && <a className="gb-continue" href={'#'+mine[0].id} title={mine[0].title}><Icon name="history" size={16}/>接着写<span>{mine[0].title}</span>→</a>}
     </main>
   </div>
 }

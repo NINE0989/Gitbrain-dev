@@ -152,6 +152,19 @@ body:has(.board) :is(.prose,.answer-prose) {
 }
 :is(.paper .prose,.assist .answer-prose) blockquote { padding:8px 16px }
 .paper .prose a { text-underline-offset:.2em }
+:is(.prose,.answer-prose) .tableWrapper {
+  margin-block:1em; max-width:100%; overflow-x:auto; scrollbar-width:thin; border-radius:10px;
+}
+:is(.prose,.answer-prose) table {
+  border-spacing:0; width:100%; font-size:.92em; line-height:1.6; text-align:left;
+}
+:is(.prose,.answer-prose) :is(td,th) {
+  position:relative; min-width:5em; padding:.6em .85em; vertical-align:top;
+  border-bottom:1px solid #80808030; overflow-wrap:anywhere;
+}
+:is(.prose,.answer-prose) th { background:#8882; font-weight:650 }
+:is(.paper .prose,.assist .answer-prose) :is(td,th) p { margin:0 }
+:is(.prose,.answer-prose) .selectedCell { background:#ffeb9977 }
 .paper .branch-mark { background:var(--highlight); color:inherit; border:0; border-radius:4px }
 .paper .branch-mark:hover { background:var(--selected) }
 .paper .prose [data-marker]::before,.paper .md-delimiter::before { color:#858585 }
@@ -209,7 +222,7 @@ body:has(.board) .skeleton span { background-image:linear-gradient(100deg,#eee 3
 .paper .section-button[aria-expanded=false] svg { transform:rotate(-90deg) }
 .paper .section-button.intro { top:calc(-12px - (var(--reading-size) + 10px)*.725) }
 .paper.collapsed .prose { min-height:0; padding-bottom:0 }
-.paper.collapsed .prose > :is(h1,h2,h3,h4,h5,h6) { margin:.42em 0; font-size:var(--reading-size) }
+.paper.collapsed .prose > :is(h1,h2,h3,h4,h5,h6) { margin:.42em 0 }
 .paper.collapsed article { padding-bottom:22px }
 @container (max-width:540px) {
   .paper .section-button { left:-21px; width:20px }
@@ -225,6 +238,4 @@ body:has(.board) .skeleton span { background-image:linear-gradient(100deg,#eee 3
 @media(prefers-reduced-motion:reduce) { .paper .branch-pending { animation:none } }
 
 .paper.collapsed .prose::before { display:none }
-.paper.collapsed .prose > :is(h3,h4,h5,h6) { font-weight:500 }
-.paper.collapsed .prose > :is(h4,h5,h6) { color:#555; font-size:.95em }
 .paper .prose > :is(h1,h2,h3,h4,h5,h6) { overflow-wrap:anywhere }

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Icon } from '../../icons.tsx'
-import { Wave } from './Home.tsx'
+import { Brand } from './Home.tsx'
+import { Filament } from './Filament.tsx'
 
 export type HandoffPhase = 'holding' | 'revealing'
 
 /**
  * The quiet stand-in shown while the real Board is loading. It covers the gap
- * between submitting and the Board's first paint: same paper, same wave, the
+ * between submitting and the Board's first paint: same colours, same sculpture, the
  * actual title summary, and one short live status. It never takes pointer input
  * or focus, so the Board and its Stop button stay usable underneath.
  */
@@ -21,11 +21,11 @@ export function HomeHandoff({ title, phase }: { title: string; phase: HandoffPha
 
   return <div className={'gb-handoff' + (phase === 'revealing' ? ' is-leaving' : '')} data-phase={phase}>
     <header className="gb-handoff-head" aria-hidden="true">
-      <div className="brand"><span><Icon name="branch" size={21} /></span>GitBrain</div>
+      <Brand/>
     </header>
     <div className="gb-handoff-body">
       <div className="gb-handoff-visual" aria-hidden="true">
-        <Wave id="gb-handoff-ink" />
+        <Filament quiet />
         <p className="gb-handoff-title">{title}</p>
         <span className="gb-handoff-rule" />
       </div>

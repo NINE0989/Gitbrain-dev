@@ -149,3 +149,17 @@ test('promoting a late selection keeps the new node and original line in sight',
   await expect(page.locator('.paper.child .prose')).toBeInViewport()
   await expect(root.locator('.branch-mark')).toBeInViewport()
 })
+
+test('folding the entire node preserves the title and all heading sizes',async({page})=>{
+  await page.goto('/#demo')
+  await source(page,Array.from({length:6},(_,i)=>'#'.repeat(i+1)+' 标题 '+(i+1)+'\n\n正文').join('\n\n'))
+  const sizes=()=>page.locator('.paper input.title, .prose :is(h1,h2,h3,h4,h5,h6)').evaluateAll(rows=>
+    rows.map(el=>getComputedStyle(el).fontSize))
+  const expanded=await sizes()
+  expect(expanded).toHaveLength(7)
+  await page.getByTitle('收起节点').click()
+  await expect(page.locator('.prose p:visible')).toHaveCount(0)
+  expect(await sizes()).toEqual(expanded)
+  await page.getByTitle('展开节点').click()
+  expect(await sizes()).toEqual(expanded)
+})

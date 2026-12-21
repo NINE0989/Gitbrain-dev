@@ -1,12 +1,8 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { Markdown } from '@tiptap/markdown'
 import { beginDrag, mathRange, type DragStart } from './mathSelection.ts'
-import { LiveMarkdown } from './LiveMarkdown.ts'
+import { documentExtensions } from './editor.ts'
 import { parseMarkdown } from './markdown.ts'
-
-const extensions=[StarterKit.configure({ link:{openOnClick:false},underline:false }),Markdown,LiveMarkdown]
 
 export function Answer({value,quote}:{value:string;quote?:(value:string,excerpt:string)=>void}) {
   const drag=useRef<DragStart>(undefined)
@@ -31,7 +27,7 @@ export function Answer({value,quote}:{value:string;quote?:(value:string,excerpt:
     const text=doc.textBetween(start,end,'\n').trim()
     quote(text,doc.textBetween(Math.max(0,start-900),Math.min(doc.content.size,end+900),'\n').trim())
   }
-  const editor=useEditor({extensions,editable:false,immediatelyRender:true,
+  const editor=useEditor({extensions:documentExtensions,editable:false,immediatelyRender:true,
     editorProps:{attributes:{class:'answer-prose'}}})
   useLayoutEffect(()=>{
     editor.commands.setContent(parseMarkdown(editor,value,true),{emitUpdate:false})
