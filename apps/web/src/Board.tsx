@@ -314,7 +314,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       const paper=e.target.closest('.paper')
       // The event target may be a tiny KaTeX glyph. Only yield to the actual
       // scroll container, and only when it can consume the intended axis.
-      const scroller=e.target.closest<HTMLElement>('.synth-history,.decision-edit,textarea:focus,pre,.math-block')
+      const scroller=e.target.closest<HTMLElement>('.synth-history,.decision-edit,textarea:focus,pre,.math-block,.tableWrapper')
       if (!zooming && scroller) {
         const horizontal=e.shiftKey || Math.abs(e.deltaX)>Math.abs(e.deltaY)
         const delta=horizontal ? e.deltaX || e.deltaY : e.deltaY

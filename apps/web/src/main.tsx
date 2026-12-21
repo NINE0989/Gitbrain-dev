@@ -8,7 +8,7 @@ import { Topics, remember } from './Topics.tsx'
 import { Outline, SectionButtons } from './features/document/Outline.tsx'
 import { documentExtensions } from './features/document/editor.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
-import { parseMarkdown, markdownOf, formulas } from './features/document/markdown.ts'
+import { parseMarkdown, markdownOf, formulas, recoverTables } from './features/document/markdown.ts'
 import { useWriter } from './features/document/Writer.tsx'
 import { Icon } from './icons.tsx'
 import { BranchMarks, isActive, useBranches, type Branch } from './features/document/branches.ts'
@@ -16,7 +16,7 @@ import type { Turn } from './features/document/context.ts'
 import { useSelection, type Scope } from './features/document/Manuscript.tsx'
 import { Branches, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
-import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
+import { cleanTitle, clipKey, dirty, draftKey, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
 import {openBranches} from '@gitbrain/runtime'
 import { integrationTarget } from './features/convergence/integration.ts'
@@ -30,6 +30,8 @@ import './style.css'
 import './canvas.css'
 import './display.css'
 import './features/convergence/converge.css'
+import { downloadNode, localImages, storeImages, insertImages, imageTypes } from './features/media/images.ts'
+import './features/media/media.css'
 
 // Links stay editable in the manuscript. Ctrl/Cmd-click follows them there.
 document.addEventListener('click',event=>{
@@ -65,6 +67,8 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   const [previous, setPrevious] = useState<Draft>()
   const [, setClock] = useState(0)
   const active = useRef(false)
+  const picker=useRef<HTMLInputElement>(null)
+  const sourceField=useRef<HTMLTextAreaElement>(null)
   const changed = dirty(draft, head)
   const stale = draft.base !== head.number
   const assisting = view?.mode === 'assist'
@@ -114,6 +118,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     if (locked || picking) setView(undefined)
   },[editor,locked,picking])
   const branches = useBranches(editor,id)
+  useEffect(()=>{recoverTables(editor)},[editor])
   const currentFork=useRef(fork)
   currentFork.current=fork
   const writer = useWriter(editor,draft,setDraft,prompt,locked)
@@ -190,14 +195,38 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     return () => window.removeEventListener('keydown', key)
   })
   const markdown = () => '# ' + cleanTitle(draft.title) + '\n\n' + (draft.source ?? markdownOf(editor))
-  function download() {
-    const url = URL.createObjectURL(new Blob([markdown()], { type: 'text/markdown;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = exportName(draft.title)
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const images=localImages(draft.body)
+  async function download(archive=false) {
+    try {await downloadNode(draft.title,markdown(),images,archive)}
+    catch(error) {setMessage(error instanceof Error?error.message:'导出失败，请检查本机存储。')}
   }
+  async function addImages(files:FileList,pos?:number) {
+    if (!files.length || locked || picking) return
+    writer.interrupt()
+    const before=editor.state.doc, field=sourceField.current
+    const point=field?.selectionStart ?? pos ?? editor.state.selection.from
+    try {
+      const added=await storeImages(Array.from(files))
+      if (editor.isDestroyed || !editor.isEditable || before!==editor.state.doc || field!==sourceField.current)
+        throw Error('正文已变化，请重新选择插入位置。')
+      expand()
+      if (field) {
+        const md=added.map(({attrs})=>'!['+attrs.alt+']('+attrs.src+')').join('\n\n')
+        field.setRangeText(md,point,point,'end')
+        changeSource(field.value)
+        field.focus()
+      } else insertImages(editor,added,point)
+    } catch(error) {setMessage(error instanceof Error?error.message:'无法插入图片，请检查本机存储。')}
+  }
+  function changeSource(value:string) {
+    setSource(value)
+    editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})
+    const body=editor.getJSON()
+    setDraft(d=>({...d,body,source:value}))
+    setPrevious(undefined)
+  }
+  const insertButton=<button disabled={locked || picking} title="插入图片到正文" aria-label="插入图片"
+    onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current?.click()}><Icon name="image" size={19}/></button>
   async function save() {
     if (locked || active.current || !changed || stale || view || editor.view.composing) return
     writer.interrupt()
@@ -322,9 +351,11 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   const size = Array.from(editor.getText().replace(/\s/g, '')).length
   const status = failed ? '草稿未暂存' : stale ? '待核对' : changed ? '未保存' : '已保存'
   return <>
+    <input hidden type="file" ref={picker} multiple accept={imageTypes} aria-label="选择正文图片"
+      onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>
     {!focus && <header>
-      <a className="brand" title="返回首页" href="#"><span><Icon name="branch" size={21}/></span>GitBrain</a>
+      <a className="brand" title="返回首页" aria-label="返回首页" href="#"><span><Icon name="home" size={21}/></span>GitBrain</a>
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
@@ -341,18 +372,21 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       </nav>
       <div className="actions">
           <DisplaySettings/>
+          {insertButton}
           <button disabled={locked} title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
             onClick={toggleSource}>&lt;/&gt;</button>
           <button disabled={!!synthesis.choices} title="专注写作" aria-label="专注写作" onClick={()=>{ expand(); writer.interrupt(); setFocus(true) }}><Icon name="focus"/></button>
           <button disabled={locked} title="版本历史" aria-label="版本历史" onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>
             <Icon name="history" size={19}/><span>v{head.number}</span></button>
-          <button title="导出当前文稿为 Markdown" aria-label="导出 Markdown" onClick={download}>
+          {!!images.size && <button title="打包 Markdown 和图片目录 (.zip)" aria-label="打包文稿和图片" onClick={()=>void download(true)}>
+            <Icon name="archive" size={18}/></button>}
+          <button title="导出当前节点为 Markdown，内嵌本地图片" aria-label="导出 Markdown" onClick={()=>void download()}>
             <Icon name="export" size={18}/><span>导出</span></button>
           <button className="primary save" aria-label={busy?'保存中':'保存'} disabled={locked || !changed || busy || stale} title="保存 (Ctrl / ⌘ + S)"
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
-    {focus && <div className="focus-tools"><DisplaySettings/><button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
+    {focus && <div className="focus-tools"><DisplaySettings/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
     </>,document.body)}
     <main data-unsaved={changed}>
       {branches.failed && <div className="notice" role="alert">分支未能保存到本机，请先复制需要保留的回答。</div>}
@@ -370,20 +404,37 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
         <span aria-hidden="true" className="title title-rendered"><QuotePreview text={draft.title}/></span>
         </div>
         {review && (anchor?<LocalReview editor={editor} anchor={anchor} visible={synthesis.reviewing}>{review}</LocalReview>:review)}
-        <div className="document-body" hidden={source!==null || replacing}>
+        <div className="document-body" hidden={source!==null || replacing}
+          onPasteCapture={e=>{
+            if (locked || picking) return
+            const files=e.clipboardData.files
+            if (files.length) {
+              e.preventDefault();e.stopPropagation()
+              void addImages(files)
+              return
+            }
+            const text=e.clipboardData.getData('text/plain')
+            if (!text.includes('|') || !text.includes('-') || editor.isActive('codeBlock')) return
+            const parsed=parseMarkdown(editor,text)
+            if (parsed.content?.some(node=>node.type==='table')) {
+              e.preventDefault();e.stopPropagation()
+              editor.commands.insertContent(parsed.content)
+            }
+          }}
+          onDragOverCapture={e=>{if(e.dataTransfer.types.includes('Files')) e.preventDefault()}}
+          onDropCapture={e=>{
+            if(!e.dataTransfer.files.length || locked || picking) return
+            e.preventDefault();e.stopPropagation()
+            const pos=editor.view.posAtCoords({left:e.clientX,top:e.clientY})?.pos
+            void addImages(e.dataTransfer.files,pos)
+          }}>
           <EditorContent editor={editor}/>
           <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}/>
           {writer.progress}
         </div>
-        {source!==null && !replacing && <textarea autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
-          onChange={e=>{
-            const value=e.target.value
-            setSource(value)
-            editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})
-            const body=editor.getJSON()
-            setDraft(d=>({...d,body,source:value}))
-            setPrevious(undefined)
-          }}/>}
+        {source!==null && !replacing && <textarea ref={sourceField} autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
+          onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void addImages(e.clipboardData.files)}}}
+          onChange={e=>changeSource(e.target.value)}/>}
       </article>
       {!focus && <footer><span>{size} 字</span><span>{failed ? '暂存失败，请导出' : ''}</span></footer>}
     </main>
