@@ -188,7 +188,7 @@ test('failed import keeps the excerpt and copy, shows an alert, and a retry succ
     target.__gbBusyEvents = []
     const open = document.querySelector('dialog[open]')!
     const observe = () => {
-      const confirm = open.querySelector<HTMLButtonElement>('button.primary')
+      const confirm = open.querySelector<HTMLButtonElement>('.gb-review-confirm')
       const cancel = [...open.querySelectorAll<HTMLButtonElement>('button')]
         .find(button => button.textContent === '取消')
       if (!confirm || !cancel) return
@@ -255,4 +255,59 @@ test('CRLF excerpt pasted on an existing canvas creates a new editable node with
   expect(await root.locator('.prose').innerText()).toBe(rootBefore)
   await expect(dialog).toHaveCount(0)
   expect(assist).toEqual([])
+})
+
+test('cancelling the excerpt review returns focus to the field that opened it', async ({page}) => {
+  await page.goto('/')
+  const field = page.getByLabel('开启话题')
+  const dialog = page.getByRole('dialog', {name: '核对摘录'})
+  const raw = windows(pack({version: 1, title: '焦点归还', text: '关闭预览后，光标应回到输入框。'}))
+
+  for (const how of ['Escape', 'cancel', 'close', 'backdrop']) {
+    await field.focus()
+    await paste(page, raw)
+    await expect(dialog).toBeVisible()
+    if (how === 'Escape') await page.keyboard.press('Escape')
+    else if (how === 'cancel') await dialog.getByRole('button', {name: '取消', exact: true}).click()
+    else if (how === 'close') await dialog.getByRole('button', {name: '关闭', exact: true}).click()
+    else await page.mouse.click(8, 8)
+    await expect(dialog).toHaveCount(0)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('')
+  }
+
+  // A malformed protocol error keeps the same predictable return path.
+  await field.focus()
+  await paste(page, 'GitBrain/1\n{not-json')
+  await expect(dialog.getByRole('alert')).toContainText('摘录格式或来源无效')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(field).toBeFocused()
+})
+
+test('the excerpt review uses the warm paper dialog and skips its fade under reduced motion', async ({page}) => {
+  await page.goto('/')
+  const field = page.getByLabel('开启话题')
+  const dialog = page.getByRole('dialog', {name: '核对摘录'})
+  const raw = pack({version: 1, title: '视觉核对', text: '原文保持字面，封面与首页使用同一套纸墨。'})
+
+  await field.focus()
+  await paste(page, raw)
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 254, 251)')
+  await expect(dialog.locator('.gb-review-title')).toHaveCSS('color', 'rgb(35, 33, 31)')
+  await expect(dialog.locator('.gb-review-excerpt')).toHaveCSS('border-left-color', 'rgb(166, 75, 53)')
+  await expect(dialog).toHaveCSS('animation-name', 'gb-review-in')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await page.emulateMedia({reducedMotion: 'reduce'})
+  await field.focus()
+  await paste(page, raw)
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveCSS('animation-name', 'none')
+  await expect(dialog).toHaveCSS('animation-duration', '0s')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(field).toBeFocused()
 })
