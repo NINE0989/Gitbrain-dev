@@ -21,6 +21,7 @@ import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
 import {openBranches} from '@gitbrain/runtime'
+import { integrationTarget } from './features/convergence/integration.ts'
 import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
@@ -286,6 +287,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
         root.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top:editor.view.coordsAtPos(position).top,align:true}}))
       })
     },
+    integration:nodes=>integrationTarget(editor,nodes),
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
       revision:head.number,branches:branches.rows,
       locked:busy || failed || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),

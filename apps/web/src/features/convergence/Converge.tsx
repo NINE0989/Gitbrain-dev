@@ -113,19 +113,21 @@ export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,
       setMinimized(false)
       if (manual) return
       retry=intent.kind==='local'?{...request,expected:nodes[0]}:request
-      const input=convergenceInput(plan,refs,request.instruction??'')
+      const integration=remove.length?registry.get(plan.current)!.integration(nodes):undefined
+      const input=convergenceInput(plan,refs,request.instruction??'',integration?.blocks)
       if (query) input.query=query
       input.context.push(...decisionContext(log,plan.ids,plan.anchor?.text??''))
       await check(review)
       ticket.signal.throwIfAborted()
       const {response}=await assist(input,ticket.signal)
-      const result=await completedAnswer(response)
+      const answer=await completedAnswer(response)
       if (!ticket.current()) return
       await check(review)
       if (!ticket.current()) return
       // Do not pull focus away from someone writing in another node.
       setMinimized(!!document.querySelector('dialog[open], .paper:not([data-synth]) :is(input,textarea,[contenteditable=true]):focus'))
-      setTask({...pending,review:{...review,result:result.trim()}})
+      const proposal=integration?integration.build(answer):{result:answer.trim()}
+      setTask({...pending,review:{...review,...proposal}})
     } catch(e) {
       if (ticket.current()) {
         setTask(undefined)

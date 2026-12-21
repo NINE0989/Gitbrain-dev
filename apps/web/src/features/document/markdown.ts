@@ -73,9 +73,8 @@ export function parseMarkdown(editor:Editor, value:string, generated=false) {
   return mapText(editor.markdown!.parse(safe),mathTokens.show)
 }
 
-export function markdownOf(editor:Editor) {
-  const doc=editor.getJSON()
-  const tokens=protector(editor.getText())
+export function markdownOf(editor:Editor,doc:JSONContent=editor.getJSON()) {
+  const tokens=protector(JSON.stringify(doc))
   const encoded=mapText(doc,text=>{
     for (const {index,raw,block,tex} of formulas(text).reverse()) {
       const legacy=!raw.startsWith('$') && !raw.startsWith('\\')

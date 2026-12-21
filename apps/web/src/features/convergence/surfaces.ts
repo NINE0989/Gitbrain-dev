@@ -1,5 +1,6 @@
 import {createContext, useContext, useLayoutEffect} from 'react'
 import type {Fragment} from '@gitbrain/core/v1'
+import type {integrationTarget} from './integration.ts'
 import type {Editor} from '@tiptap/react'
 import {closeHistory} from '@tiptap/pm/history'
 import type {Anchor, Branch, SnapshotNode, SourceRef} from '@gitbrain/runtime'
@@ -12,6 +13,7 @@ export type Surface={
   fragments:()=>Fragment[]
   locate:(fragment:Fragment)=>void
   read:()=>SnapshotNode
+  integration:(nodes:SnapshotNode[])=>ReturnType<typeof integrationTarget>
   verify:()=>Promise<boolean>
   write:(mode:Destination,markdown:string,refs:SourceRef[],anchor?:Anchor)=>void
   create:(title:string,markdown:string,refs:SourceRef[])=>void

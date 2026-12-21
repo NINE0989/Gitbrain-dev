@@ -1,5 +1,6 @@
 import { arrange } from '../../runtime/src/relevance.ts'
 
+import {integrationPrompt} from '../../runtime/src/integration.ts'
 import {prompts} from '../../runtime/src/convergence.ts'
 
 // Only the loopback service sees the current paragraph list. Build a new
@@ -22,6 +23,7 @@ export function messagesFor(input) {
   const string = value => typeof value === 'string'
   const filled = value => string(value) && value.trim()
   if (action==='converge' && (!Object.hasOwn(prompts,input.goal) || !context?.length || !['局部','节点','全局'].includes(text) || input.query && text!=='局部')) return null
+  if (input.integration!==undefined && (input.integration!==true || action!=='converge' || input.goal!=='auto' || text!=='节点' || context.length<2)) return null
   const writing = action === 'start' || action === 'continue'
   if (!['selection','ask','rewrite','start','continue','converge'].includes(action) || (!writing && !filled(text)) || !filled(instruction) ||
     !Array.isArray(context) || context.some(c => !filled(c?.label) || !filled(c?.text)) ||
@@ -33,7 +35,7 @@ export function messagesFor(input) {
   const document = JSON.stringify({ excerpts: excerpts.map(({label,text})=>({label,text})), selection: writing ? '' : text })
   const syntax = '并列步骤用 Markdown 有序列表，每项独占一行，数字、半角句点和空格后写正文。不要给标题手工加编号。数学公式使用 $...$ 或单独成段的 $$...$$，不要使用代码围栏包裹公式。'
   const memory='已确认的决策只在所述范围内生效。若新请求可能推翻它，说明冲突和影响，不要把讨论或旧稿当作新决定。'
-  const placement=input.goal!=='auto'?'':text==='局部'
+  const placement=input.integration?integrationPrompt:input.goal!=='auto'?'':text==='局部'
     ? '只输出能原位替换第一份选区的内容。结合本轮及之前的讨论，不重复周围段落。若选区只是标题或句子片段，保持其原有层级与语法，不额外添加标题符号。'
     : text==='节点'
       ? '以目标原文为底稿，将其他材料融入相关位置，输出替换该节点的完整正文。保留未涉及的章节、措辞、公式和链接，去除重复问答。标题由编辑器保管，不重复输出文稿总标题。'

@@ -1,6 +1,7 @@
 import type {Decision} from '@gitbrain/core/v1'
 import {openBranches, type Branch} from './branch.ts'
 import type {AssistInput} from './harness.ts'
+import {numbered,type TargetBlock} from './integration.ts'
 import {terms} from '@gitbrain/retrieval'
 
 export type RangeKind='local'|'node'|'global'
@@ -91,11 +92,19 @@ export function collect(nodes:SnapshotNode[],plan:Plan):SourceRef[] {
   return result
 }
 
-export function convergenceInput(plan:Plan,refs:SourceRef[],instruction:string):AssistInput {
-  const context=refs.map(({label,text})=>({label,text}))
+export function convergenceInput(plan:Plan,refs:SourceRef[],instruction:string,blocks?:TargetBlock[]):AssistInput {
+  let context=refs.map(({label,text})=>({label,text}))
+  if (plan.goal==='auto' && plan.range==='node' && plan.ids.length>1 && !blocks) throw Error('请先提供母节点的原文分块。')
+  if (blocks) {
+    if (!blocks.length || plan.range!=='node' || plan.ids.length<2 || plan.ids.some(id=>id!==plan.current && !refs.some(r=>r.node===id)))
+      throw Error('待整合的节点内容为空，请检查后重试。')
+    const target=refs.find(r=>r.node===plan.current)
+    context=[{label:target?.label??'目标原文',text:numbered(blocks)},...context.filter((_,i)=>refs[i]!==target)]
+  }
   if (JSON.stringify(context).length>28000) throw Error('材料过长，请减少节点或先分段整理。')
-  return {action:'converge',goal:plan.goal,text:ranges[plan.range],context,turns:[],
-    instruction:instruction.trim() || (plan.goal==='auto'?'请结合上下文整合材料，去重并保留重要细节。':'请按所选目标整理以上材料。')}
+  return {action:'converge',integration:blocks?true:undefined,goal:plan.goal,text:ranges[plan.range],context,turns:[],
+    instruction:instruction.trim() || (blocks?'仅根据材料将分支内容融入原文，按指定指令格式输出局部修改。':
+      plan.goal==='auto'?'请结合上下文整合材料，去重并保留重要细节。':'请按所选目标整理以上材料。')}
 }
 
 export function currentEntries(log:RecordEntry[]) {

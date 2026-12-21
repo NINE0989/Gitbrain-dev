@@ -54,3 +54,4 @@ export function candidateFor(task: Task, active: Task | null, text: string): Can
 export * from './harness.ts'
 export * from './branch.ts'
 export * from './convergence.ts'
+export * from './integration.ts'
