@@ -79,6 +79,11 @@ try {
   const noticeText = await notice.innerText()
   const noticeRole = await notice.getAttribute('role')
   const noticeRect = await notice.boundingBox()
+  const noticeClose = notice.getByRole('button', { name: '关闭提示', exact: true })
+  const noticeCloseRect = await noticeClose.boundingBox()
+  assert.ok(noticeCloseRect)
+  assert.ok(noticeCloseRect.width >= 44, 'notice close hit area must be at least 44px wide')
+  assert.ok(noticeCloseRect.height >= 44, 'notice close hit area must be at least 44px tall')
   const overlayCount = await page.locator('[data-gb-capture-overlay]').count()
   const clipboardAfter = await page.evaluate(() => navigator.clipboard.readText())
   const selectedAfter = await page.evaluate(() => getSelection().toString().length)
@@ -103,13 +108,14 @@ try {
     noticeRole,
     noticeText,
     noticeRect,
+    noticeCloseHitArea: { width: noticeCloseRect.width, height: noticeCloseRect.height },
     overlayCount,
     clipboardUnchanged: true,
     selectionKeptForReshortening: true,
     selectionLengthAfterClick: selectedAfter,
     selectionMethod: 'programmatic DOM Range over a >32,000-character text node produced by the official mock server; the pill and click were real host UI',
   })
-  await page.getByRole('button', { name: '关闭提示', exact: true }).click()
+  await noticeClose.click()
   await notice.waitFor({ state: 'detached', timeout: 3000 })
   assert.equal(await page.locator('[data-gb-capture-notice]').count(), 0)
   record('E1-23', 'overlong notice can be dismissed and leaves no overlay or notice nodes', true, {

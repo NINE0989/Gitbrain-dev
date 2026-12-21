@@ -451,6 +451,10 @@ async function main() {
   assert.equal(firstOpen.dialogText.includes('已发送'), false)
   assert.equal(firstOpen.buttons.some(button => button.text === '取消' && !button.disabled), true)
   assert.equal(firstOpen.buttons.some(button => button.text === '复制摘录' && !button.disabled), true)
+  const cardClose = firstOpen.buttons.find(button => button.label === '关闭')
+  assert.ok(cardClose)
+  assert.ok(Math.abs(cardClose.rect.width - 44) < 0.5, 'card close hit area must be 44px wide')
+  assert.ok(Math.abs(cardClose.rect.height - 44) < 0.5, 'card close hit area must be 44px tall')
   await shotDialog(page, '02-dsh-review-dark.png')
   contrast.darkReview = await measureContrast(page)
   assert.equal(contrast.darkReview.allPass, true, JSON.stringify(contrast.darkReview))
@@ -460,6 +464,7 @@ async function main() {
     initialFocus: firstOpen.active, pillAfter: firstOpen.pickCount, barAfter: firstOpen.barCount,
     selectionLengthAfter: firstOpen.selection.length, styleTags: firstOpen.styleCount,
     limitsPresent: firstOpen.dialogText.includes(LIMITS),
+    cardCloseHitArea: { width: cardClose.rect.width, height: cardClose.rect.height },
   })
 
   // Focus containment and background hit-testing.
@@ -849,8 +854,9 @@ async function main() {
   assert.match(narrow.cardRadius, /^20px 20px 0px 0px$/)
   assert.ok(narrow.scrollWidth <= 390)
   assert.equal(narrow.active?.heading, true)
-  for (const button of narrow.buttons.filter(button => button.text === '取消' || button.text === '复制摘录')) {
-    assert.ok(button.rect.height >= 44, 'primary and cancel buttons must be at least 44px tall')
+  for (const button of narrow.buttons) {
+    assert.ok(button.rect.width >= 44, `button ${button.text || button.label} must be at least 44px wide`)
+    assert.ok(button.rect.height >= 44, `button ${button.text || button.label} must be at least 44px tall`)
     assert.ok(button.rect.left >= 0 && button.rect.right <= 390.5)
     assert.ok(button.rect.top >= 0 && button.rect.bottom <= 844.5)
   }

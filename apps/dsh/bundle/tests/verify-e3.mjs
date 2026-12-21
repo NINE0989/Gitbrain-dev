@@ -237,6 +237,16 @@ async function main() {
   assert.equal(previewDialogText.includes(PRIVACY), true)
   assert.equal(previewDialogText.includes('会话标题'), true)
   assert.equal(previewDialogText.includes('http'), false)
+  const warmHome = await preview.evaluate(dialog => ({
+    backgroundColor: getComputedStyle(dialog).backgroundColor,
+    titleColor: getComputedStyle(dialog.querySelector('.gb-review-title')).color,
+    excerptBorder: getComputedStyle(dialog.querySelector('.gb-review-excerpt')).borderLeftColor,
+    excerptText: dialog.querySelector('.gb-review-excerpt')?.textContent ?? null,
+  }))
+  assert.equal(warmHome.backgroundColor, 'rgb(255, 254, 251)')
+  assert.equal(warmHome.titleColor, 'rgb(35, 33, 31)')
+  assert.equal(warmHome.excerptBorder, 'rgb(166, 75, 53)')
+  assert.equal(warmHome.excerptText, SENTENCE_A)
   assert.ok(pasteA)
   assert.equal(pasteA.replace(/\r\n?/g, '\n'), copiedA.raw.replace(/\r\n?/g, '\n'))
   assert.equal(assist.length, 0)
@@ -244,7 +254,7 @@ async function main() {
   record('E3-02', 'actual Windows Ctrl+V on GitBrain home populates the real preview from OS clipboard', true, {
     previewTitle, previewText, inputStayedEmpty: true, routeHashStayedEmpty: true,
     privacyCopyPresent: true, pasteEventEol: pasteA.includes('\r\n') ? 'CRLF' : pasteA.includes('\r') ? 'CR' : 'LF',
-    pasteEventMatchesClipboardAfterNormalization: true, assistRequests: assist.length,
+    pasteEventMatchesClipboardAfterNormalization: true, warmPaperPreview: warmHome, assistRequests: assist.length,
   })
 
   await preview.getByRole('button', { name: '取消', exact: true }).click()
@@ -252,8 +262,13 @@ async function main() {
   assert.equal(await field.inputValue(), '')
   assert.equal(await home.evaluate(() => location.hash), '')
   assert.equal(assist.length, 0)
+  const homeFocusAfterCancel = await home.evaluate(() => ({
+    tag: document.activeElement?.tagName ?? null,
+    label: document.activeElement?.getAttribute('aria-label') ?? null,
+  }))
+  assert.deepEqual(homeFocusAfterCancel, { tag: 'TEXTAREA', label: '开启话题' })
   record('E3-03', 'cancelling home preview leaves the real input and route untouched; zero model requests', true, {
-    inputValue: '', routeHash: '', assistRequests: assist.length,
+    inputValue: '', routeHash: '', focusReturnedToOpeningField: homeFocusAfterCancel, assistRequests: assist.length,
   })
 
   await field.focus()
@@ -313,6 +328,12 @@ async function main() {
   await canvasPreview.waitFor({ state: 'visible', timeout: 5000 })
   assert.equal(await canvas.locator('dialog[open] blockquote').textContent(), SENTENCE_B)
   assert.equal(await canvas.locator('dialog[open] h3').textContent(), sessionTitle)
+  const canvasWarm = await canvasPreview.evaluate(dialog => ({
+    backgroundColor: getComputedStyle(dialog).backgroundColor,
+    excerptBorder: getComputedStyle(dialog.querySelector('.gb-review-excerpt')).borderLeftColor,
+  }))
+  assert.equal(canvasWarm.backgroundColor, 'rgb(255, 254, 251)')
+  assert.equal(canvasWarm.excerptBorder, 'rgb(166, 75, 53)')
   const pasteB = await lastPaste(canvas)
   assert.ok(pasteB)
   assert.equal(pasteB.replace(/\r\n?/g, '\n'), copiedB.raw.replace(/\r\n?/g, '\n'))
@@ -321,7 +342,7 @@ async function main() {
   record('E3-06', 'actual Ctrl+V on existing /#demo opens preview with the new sentence and session title', true, {
     previewTitle: sessionTitle, previewText: SENTENCE_B,
     pasteEventEol: pasteB.includes('\r\n') ? 'CRLF' : pasteB.includes('\r') ? 'CR' : 'LF',
-    rootChildNodesBeforeCancel: 0, assistRequests: canvasAssist.length,
+    warmPaperPreview: canvasWarm, rootChildNodesBeforeCancel: 0, assistRequests: canvasAssist.length,
   })
 
   await canvasPreview.getByRole('button', { name: '取消', exact: true }).click()
@@ -330,8 +351,13 @@ async function main() {
   assert.equal(await root.locator('.prose').innerText(), rootBefore)
   assert.equal(new URL(canvas.url()).hash, '#demo')
   assert.equal(canvasAssist.length, 0)
+  const canvasFocusAfterCancel = await canvas.evaluate(() => ({
+    tag: document.activeElement?.tagName ?? null,
+    label: document.activeElement?.getAttribute('aria-label') ?? null,
+  }))
+  assert.deepEqual(canvasFocusAfterCancel, { tag: 'INPUT', label: '文稿标题' })
   record('E3-07', 'cancelling canvas preview leaves existing nodes and route unchanged; zero model requests', true, {
-    childNodes: 0, rootUnchanged: true, routeHash: '#demo', assistRequests: canvasAssist.length,
+    childNodes: 0, rootUnchanged: true, routeHash: '#demo', focusReturnedToOpeningField: canvasFocusAfterCancel, assistRequests: canvasAssist.length,
   })
 
   await titleField.focus()
@@ -360,7 +386,57 @@ async function main() {
   const unrelatedConsoleErrors = consoleErrors.filter(entry =>
     entry.message.startsWith('Failed to load resource') && entry.locationPath === '/favicon.ico')
   const applicationConsoleErrors = consoleErrors.filter(entry => !unrelatedConsoleErrors.includes(entry))
-  record('E3-09', 'no page errors or application console errors in the GitBrain cross-end flow (pre-existing favicon 404 recorded separately)', pageErrors.length === 0 && applicationConsoleErrors.length === 0, {
+  const reducedContext = await browser.newContext({
+    viewport: { width: 1360, height: 900 }, reducedMotion: 'reduce',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  })
+  const reducedPage = await reducedContext.newPage()
+  watch(reducedPage, 'gitbrain-reduced-motion')
+  const reducedAssist = []
+  reducedPage.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/assist') reducedAssist.push({ page: 'reduced-home', method: request.method() })
+  })
+  await reducedPage.goto(gitbrainUrl, { waitUntil: 'load' })
+  const reducedField = reducedPage.getByLabel('开启话题')
+  await reducedField.waitFor({ state: 'visible', timeout: 10000 })
+  await installPasteProbe(reducedPage)
+  await reducedPage.evaluate(text => navigator.clipboard.writeText(text), copiedB.raw)
+  await reducedField.focus()
+  await ctrlV(reducedPage)
+  const reducedDialog = reducedPage.getByRole('dialog', { name: '核对摘录' })
+  await reducedDialog.waitFor({ state: 'visible', timeout: 5000 })
+  const reducedInfo = await reducedDialog.evaluate(dialog => ({
+    prefersReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animationName: getComputedStyle(dialog).animationName,
+    animationDuration: getComputedStyle(dialog).animationDuration,
+    backgroundColor: getComputedStyle(dialog).backgroundColor,
+    titleColor: getComputedStyle(dialog.querySelector('.gb-review-title')).color,
+    excerptBorder: getComputedStyle(dialog.querySelector('.gb-review-excerpt')).borderLeftColor,
+    excerptText: dialog.querySelector('.gb-review-excerpt')?.textContent ?? null,
+    title: dialog.querySelector('.gb-review-title')?.textContent ?? null,
+  }))
+  assert.equal(reducedInfo.prefersReducedMotion, true)
+  assert.equal(reducedInfo.animationName, 'none')
+  assert.equal(reducedInfo.animationDuration, '0s')
+  assert.equal(reducedInfo.backgroundColor, 'rgb(255, 254, 251)')
+  assert.equal(reducedInfo.excerptText, SENTENCE_B)
+  assert.equal(reducedInfo.title, sessionTitle)
+  await reducedPage.screenshot({ path: resolve(outDir, '16-gitbrain-preview-reduced.png') })
+  await reducedPage.keyboard.press('Escape')
+  await reducedDialog.waitFor({ state: 'detached', timeout: 4000 })
+  const reducedFocus = await reducedPage.evaluate(() => ({
+    tag: document.activeElement?.tagName ?? null,
+    label: document.activeElement?.getAttribute('aria-label') ?? null,
+  }))
+  assert.deepEqual(reducedFocus, { tag: 'TEXTAREA', label: '开启话题' })
+  assert.equal(reducedAssist.length, 0)
+  record('E3-09', 'real reduced-motion context skips the warm preview fade, keeps paper style and returns focus', true, {
+    ...reducedInfo, focusAfterEscape: reducedFocus, assistRequests: reducedAssist.length,
+    note: 'Clipboard content is the exact raw payload copied by the formal DSH UI in E3-05; paste is real Control+V and the preview is the production Web build.',
+  })
+  await reducedContext.close()
+
+  record('E3-10', 'no page errors or application console errors in the GitBrain cross-end flow (pre-existing favicon 404 recorded separately)', pageErrors.length === 0 && applicationConsoleErrors.length === 0, {
     pageErrors, consoleErrors, applicationConsoleErrors, unrelatedConsoleErrors,
     failedResponses, assistRequests: { home: assist, canvas: canvasAssist },
     note: 'The built preview requests /favicon.ico, which is absent in the baseline (pre-existing 404). It is not caused by the DSH plugin, PasteBridge, /api/assist, or import flow; no application-flow console error occurred.',

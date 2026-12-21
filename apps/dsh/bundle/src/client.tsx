@@ -97,7 +97,7 @@ const STYLES = `
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-right: 38px;
+  padding-right: 50px;
   min-width: 0;
 }
 .gbx-mark {
@@ -255,12 +255,12 @@ const STYLES = `
 .gbx-btn-primary:disabled { opacity: 0.72; }
 .gbx-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 10px;
+  right: 10px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -340,8 +340,8 @@ const STYLES = `
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 8px;
