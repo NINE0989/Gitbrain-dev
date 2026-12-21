@@ -53,6 +53,7 @@
 - 可转发文案：[dsh-trial.md](../dsh-trial.md)（情境、三步、边界、安装/停止、隐私、试用邀请与四个问题）。
 - 定稿设计单页：[PDF](../media/member-02/dsh-trial-onepager.pdf) · [PNG](../media/member-02/dsh-trial-onepager.png) · [自包含 HTML](../media/member-02/dsh-trial-onepager.html)。A4 单页；暖纸/深墨/朱砂与原创“一句分叉，落笔成稿”母题；文字由 Edge 实际渲染 PDF 校验：1 页、49 条事实/边界文案全部命中、无禁用营销词。PDF/PNG/HTML 的 SHA-256 分别为 `44424ccc…`、`6b6a6afc…`、`118897a1…`。
 - **状态**：物料已完成、可经负责人核对后在获授权的内部渠道转发；本轮没有外发、招募或联系任何人；真实用户数据仍为 0，不能写成已获市场验证。
+- **自包含转发包**：[dsh-gitbrain-capture-0.1.0-trial-kit.zip](../../../apps/dsh/release/dsh-gitbrain-capture-0.1.0-trial-kit.zip)（约 1.14MB，SHA-256 `42abe3bc…`）。内含安装/停用/隐私/分工说明 README、单页 PDF/PNG/HTML、当前正式 tgz 与 `SHA256SUMS.txt`；单独转给同学时不再缺少安装步骤或插件包。邀请与反馈仍由负责人通过获授权的内部渠道发出，不附任何未授权联系方式。
 
 ## 3. 真实宿主验证
 
@@ -118,7 +119,7 @@
 | `npm test`（实现工程师与主代理分别复跑） | **48 项：47 通过，0 失败，1 跳过**；跳过是既有 BGE 可选权重测试。新增 `tests/dsh-protocol.test.ts` 6 项、`tests/dsh-bundle.test.ts` 3 项全部通过 |
 | `npm run build -w @gitbrain/web` | 退出 0 |
 | `npx playwright test tests/capture.spec.ts tests/capture-crlf.spec.ts --reporter=line` | **9/9 通过**（旧 capture 1 + CRLF/协议/失败/画布/焦点/暖纸 reduce/真实系统剪贴板共 8） |
-| 主代理 `npm run check`（本轮改动前） | 退出 0（同 48 项单测与构建）；本轮已分别复跑 typecheck、npm test、Web 构建、bundle build --check |
+| 主代理 `npm run check`（返工后最终复跑） | 退出 0（48 项：47 通过 / 0 失败 / 1 跳过；全仓 typecheck、构建） |
 
 新接收端测试覆盖：LF / CRLF / 孤立 CR 等价；多段空行、缩进、HTML/Markdown/emoji 字面；32,000 字符可导入、32,001 拒绝且保留输入；错误协议显示可读错误；真实普通文本 Ctrl+V 仍原生进输入框；失败保留预览并重试；取消不写；首页新话题可编辑；画布新增节点不改根节点；0 模型请求；Escape/取消/关闭/遮罩/错误态焦点归还；暖纸颜色与 reduce 取消淡入；真实系统剪贴板 + 真实 Ctrl+V 在首页取消、重试导入。既有 `tests/capture.spec.ts` 未改动且通过。
 

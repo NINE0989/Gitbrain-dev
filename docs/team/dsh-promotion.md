@@ -40,7 +40,7 @@
 - 安装、复制前核对、两次切换/粘贴、导入前核对都是真实成本；原生手动复制对偶尔摘一句的人可能已经足够。
 - 停用/卸载可去掉入口；已导入 GitBrain 的内容不会自动删除，需要在 GitBrain 中自行处理。
 
-可转发一页见 [DSH 摘录试用一页纸](dsh-trial.md)；PDF/PNG 见 [试用单页 PDF](media/member-02/dsh-trial-onepager.pdf)、[试用单页 PNG](media/member-02/dsh-trial-onepager.png)。安装、启停与故障排查见 [插件说明](../../apps/dsh/bundle/README.md)。
+可转发一页见 [DSH 摘录试用一页纸](dsh-trial.md)；PDF/PNG/HTML 见 [试用单页 PDF](media/member-02/dsh-trial-onepager.pdf)、[PNG](media/member-02/dsh-trial-onepager.png)、[HTML](media/member-02/dsh-trial-onepager.html)。若要把安装说明、单页和插件归档一次转给同学，使用 **自包含试用包** [dsh-gitbrain-capture-0.1.0-trial-kit.zip](../../apps/dsh/release/dsh-gitbrain-capture-0.1.0-trial-kit.zip)（内含安装/停止/隐私说明、A4 PDF/PNG/HTML、tgz 与 SHA256 清单；约 1.1MB）；仍由负责人确认内部渠道与最终文案，不公开招募。安装、启停与故障排查也可查 [插件说明](../../apps/dsh/bundle/README.md)。
 
 ## 一个可执行的小范围试用
 
