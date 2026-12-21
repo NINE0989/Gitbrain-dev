@@ -259,3 +259,89 @@ test('font sizes are independent of zoom, locally persisted and resettable',asyn
   await expect(body).toHaveCSS('font-size','20px')
   await expect(page.getByTitle('居中当前节点并恢复比例')).toHaveText('100%')
 })
+
+test('reverse creation, reflow, section folds and manual placement preserve source lines',async({page})=>{
+  await page.route('**/api/assist',route=>route.fulfill({json:{answer:'方案说明。'.repeat(18)}}))
+  await page.goto('/#demo')
+  await setText(page,'## 背景\n\n用户需求\n\n## 方向\n\n首期产品形态')
+  const root=page.locator('.paper.root')
+  const branches=page.locator('.paper.child')
+  const upper=branches.nth(1),lower=branches.first()
+  for (const i of [1,0]) {
+    await root.getByTitle('居中阅读').click()
+    const r=await root.locator('.prose p').nth(i).evaluate(el=>{
+      const range=document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().toJSON()
+    })
+    await page.mouse.move(r.left+1,r.top+r.height/2)
+    await page.mouse.down()
+    await page.mouse.move(r.right-1,r.top+r.height/2,{steps:8})
+    await page.mouse.up()
+    await page.getByLabel('指令').press('Enter')
+    await page.getByRole('button',{name:'展开为节点'}).click()
+    await expect(branches.nth(1-i).locator('main')).toBeVisible()
+  }
+  const y=async(el:Locator)=>(await el.boundingBox())!.y
+  async function check(folded=false) {
+    for (const i of [0,1]) {
+      const start=folded && !i ? root.locator('h2').first() : root.locator('.branch-mark').nth(i)
+      const line=page.locator('.links g').nth(1-i)
+      await expect.poll(async()=>{
+        const mark=(await start.boundingBox())!,dot=(await line.locator('circle').first().boundingBox())!
+        return Math.abs(mark.y+mark.height/2-dot.y-dot.height/2)
+      }).toBeLessThan(2)
+    }
+    await expect.poll(async()=>await y(lower)-await y(upper)-(await upper.boundingBox())!.height).toBeGreaterThan(0)
+  }
+  await root.getByTitle('居中阅读').click()
+  await check()
+  await page.getByTitle('适应全部节点').click()
+  await check()
+  await expect.poll(()=>lower.evaluate(el=>el.style.transform)).toBe('')
+  const original=await y(lower)
+  await root.getByTitle('收起章节 背景').click()
+  await check(true)
+  await root.getByTitle('展开章节 背景').click()
+  await expect.poll(async()=>Math.abs(await y(lower)-original)).toBeLessThan(1)
+  await upper.getByTitle('收起节点').click()
+  await expect.poll(()=>y(lower)).toBeLessThan(original-30)
+  await upper.getByTitle('展开节点').click()
+  await expect.poll(async()=>Math.abs(await y(lower)-original)).toBeLessThan(1)
+  const spacing=await y(lower)-await y(upper)
+  const body=upper.locator('.prose')
+  const text=await body.locator('p').first().innerText()
+  async function editParagraph(value:string) {
+    await body.focus()
+    await body.locator('p').first().evaluate(el=>{
+      const range=document.createRange()
+      range.selectNodeContents(el)
+      const selection=window.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+    await page.keyboard.insertText(value)
+  }
+  await editParagraph('长文内容'.repeat(150))
+  await expect.poll(async()=>await y(lower)-await y(upper)).toBeGreaterThan(spacing+80)
+  await check()
+  await editParagraph(text)
+  await expect.poll(async()=>Math.abs(await y(lower)-await y(upper)-spacing)).toBeLessThan(1)
+  await page.getByTitle('适应全部节点').click()
+  await expect.poll(()=>lower.evaluate(el=>el.style.transform)).toBe('')
+  const beforeDrag=await y(lower)
+  const handle=(await lower.locator('.handle').boundingBox())!
+  await page.mouse.move(handle.x+2,handle.y+3)
+  await page.mouse.down()
+  await page.mouse.move(handle.x+2,handle.y+83,{steps:5})
+  await page.mouse.up()
+  await upper.getByTitle('收起节点').click()
+  await expect.poll(async()=>Math.abs(await y(lower)-beforeDrag-80)).toBeLessThan(2)
+  await page.getByRole('button',{name:'自动排布'}).click()
+  await check()
+  await page.getByText('标题概览').click()
+  await expect(root.locator('.prose')).toBeHidden()
+  await page.getByText('返回正文').click()
+  await check()
+  await expect(upper.getByTitle('展开节点')).toBeVisible()
+})
