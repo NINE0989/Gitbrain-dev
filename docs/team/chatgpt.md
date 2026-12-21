@@ -1,25 +1,20 @@
-# 03　验证 ChatGPT 摘录，打磨编辑反馈
+# 03　在 ChatGPT 内打开画布，打磨编辑反馈
 
-**目标**　把一段 ChatGPT 回答带回 GitBrain，保留来源，用户始终知道哪些内容会被复制。进入编辑器后，划词、等待、收起和重新查看都应有明确反馈。
+**目标**　用户在 ChatGPT 对话中调用 GitBrain，从内联入口展开全屏画布，编辑首答、划词、展开分支并审阅修改。使用官方插件与 MCP Apps UI，浏览器摘录扩展仅保留为独立工具。
 
-## 先在真实网页走通一次
+## 先用一个例题验证
 
-当前交付物是 [Manifest V3 浏览器扩展](../../apps/browser-extension/manifest.json)。[通用适配器](../../apps/browser-extension/adapters/generic.ts) 读取选区，[弹窗](../../apps/browser-extension/popup.ts) 预览后复制。已有构建和导入测试，ChatGPT 实机兼容性待确认。官方 ChatGPT 应用或 MCP 可列为后续研究方向。
-
-1. 运行 `npm run build -w @gitbrain/browser-extension`。在 Chrome 或 Edge 开发者模式加载 `apps/browser-extension/dist`，用非敏感对话测试。在回答中划词，点击扩展图标，核对选文、标题和来源后复制。
-2. 在 Web 首页和已有画布分别粘贴。确认后检查新话题或新节点、来源链接及可编辑性。取消应不改正文。核对地址已移除查询和片段，注意会话路径本身也可能敏感。
-3. 覆盖跨段、代码、公式、空选区、输入框、页面切换和剪贴板受限。当前传递纯文本，记录格式损失。按实测决定是否增加站点适配。保留普通网页回归，不读取整页会话或登录凭据。
-
-> 按[插件指南](plugins.md)与 02 共测同一选文。扩展已请求 `activeTab` 和 `scripting`。按[分支规范](workflow.md)分开提交，扩展用 `feat/chatgpt-plugin`，编辑器用 `feat/editor-ui`。
+1. **确认测试资格。** 按[账号和工作区要求](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)核实测试账号权限。官方帮助列出 ChatGPT 网页版 Business、Enterprise 和 Edu 的自定义 MCP 支持，需确认工作区授权。按[联调指南](https://developers.openai.com/plugins/deploy/connect-chatgpt)使用受控 HTTPS 端点或 Secure MCP Tunnel。无权限时先用 Inspector 验证工具，另用测试宿主验证 UI，实机项标为「受阻」。
+2. **让画布出现在会话里。** 从 `@GitBrain` 发起「用画布解 x² = x，条件 x > 0」。让 ChatGPT 把题目和解答作为工具参数交给工作区，返回内联入口，点击请求[全屏](https://developers.openai.com/plugins/build/chatgpt-ui)。优先测输入法、选区、公式、手势和保留的聊天输入框。全屏不可用时记录内联可用范围。
+3. **验证第二轮结果能否回到原画布。** 在组件内划选条件，追问「改成 x ≥ 0 呢」。优先测由 ChatGPT 继续回答并调用工具回送提案。记录是否新开组件、原组件怎样刷新、能否定位到原节点。如需服务端另调模型，单独标记费用、延迟和数据流。两条路径见[插件指南](plugins.md)。
+4. **核对写入边界。** 分支应给出 0 和 1。拒绝后原题保持 x > 0，确认后仅修改选定文稿。测试重开、重复确认、切换会话和过期结果。不得依赖读取聊天页 DOM、任意历史或后台调用订阅模型。
 
 ## 同时负责图标与节点内反馈
 
 先梳理 [icons.tsx](../../apps/web/src/icons.tsx) 中品牌、分支、展开、收束、设置等图标的含义和尺寸，与 02 对齐首页所需图标。沿用低对比灰阶分区和浅黄高亮，保留按钮名称、键盘焦点与可读的悬停状态。
 
-重点检查 [Assistant.tsx](../../apps/web/src/features/document/Assistant.tsx) 和 [Writer.tsx](../../apps/web/src/features/document/Writer.tsx)。划词后不抢正文焦点，等待、生成、失败和重试可辨认。收起浮窗仍保留高亮和后台追问。减少动态效果时也有文字反馈。节点几何与视野交给 01。
+重点检查 [Assistant.tsx](../../apps/web/src/features/document/Assistant.tsx) 和 [Writer.tsx](../../apps/web/src/features/document/Writer.tsx)。划词后不抢正文焦点，等待、生成、失败和重试可辨认。收起浮窗仍保留高亮和后台追问。减少动态效果时也有文字反馈。节点排布由 01 负责。
 
 ## 推广验证与交付
 
-以“选中例题中的条件，保留来源并整理成笔记”为演示。比较普通复制和扩展的步骤、来源保留与格式损失。判断是否加选区快捷入口，哪些操作留在 Web。参考 [Vibe Learning 交互](../editor-and-chatgpt.md#vibe-learning-竞品观察)。
-
-交付扩展验证与修复、图标和关键状态前后对照、[个人测试报告](testing.md)。另附一页推广建议，比较小范围试装与商店分发，写清目标社群、权限说明、首次成功导入和再次使用如何衡量。注明实测与假设，本轮不对外发布。
+用 [feat/chatgpt-plugin 和 feat/editor-ui](workflow.md) 分开提交。交付最小工具服务与 UI、可复现实测或阻塞证据、图标与关键状态对照及[个人报告](testing.md)。对学习小组说明内测与公开分发的条件，记录从调用到首次分支、采纳和重新打开的成功率。仅评估分发，不发布。

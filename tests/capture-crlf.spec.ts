@@ -45,7 +45,7 @@ test('LF, CRLF and lone CR excerpts preview identically and CRLF imports literal
     await expect(field).toHaveValue('')
     await paste(page, variant)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('会话标题', {exact: true})).toBeVisible()
+    await expect(dialog.getByText('来源标题', {exact: true})).toBeVisible()
     await expect(dialog.getByText('会话标题样品', {exact: true})).toBeVisible()
     await expect(dialog.locator('blockquote')).toHaveText(LITERAL)
     await expect(dialog.getByText(PRIVACY, {exact: true})).toBeVisible()
@@ -285,7 +285,7 @@ test('cancelling the excerpt review returns focus to the field that opened it', 
   await expect(field).toBeFocused()
 })
 
-test('the excerpt review uses the warm paper dialog and skips its fade under reduced motion', async ({page}) => {
+test('the excerpt review uses the monochrome dialog and skips its fade under reduced motion', async ({page}) => {
   await page.goto('/')
   const field = page.getByLabel('开启话题')
   const dialog = page.getByRole('dialog', {name: '核对摘录'})
@@ -294,9 +294,9 @@ test('the excerpt review uses the warm paper dialog and skips its fade under red
   await field.focus()
   await paste(page, raw)
   await expect(dialog).toBeVisible()
-  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 254, 251)')
-  await expect(dialog.locator('.gb-review-title')).toHaveCSS('color', 'rgb(35, 33, 31)')
-  await expect(dialog.locator('.gb-review-excerpt')).toHaveCSS('border-left-color', 'rgb(166, 75, 53)')
+  await expect(dialog).toHaveCSS('background-color', 'rgb(250, 250, 250)')
+  await expect(dialog.locator('.gb-review-title')).toHaveCSS('color', 'rgb(32, 32, 32)')
+  await expect(dialog.locator('.gb-review-excerpt')).toHaveCSS('border-left-color', 'rgb(87, 87, 87)')
   await expect(dialog).toHaveCSS('animation-name', 'gb-review-in')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)

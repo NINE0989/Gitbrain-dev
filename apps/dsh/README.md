@@ -1,11 +1,48 @@
-# DSH 摘录适配器
+# GitBrain × dsh　0.2.0
 
-[bundle/](bundle/) 是当前正式可安装的 DSH `0.3.0-rc.4` 本地插件，包名 `dsh-gitbrain-capture`，版本 `0.1.0`；已构建的安装包在 [release/dsh-gitbrain-capture-0.1.0.tgz](release/dsh-gitbrain-capture-0.1.0.tgz)。它不是已发布到商店的条目，也没有真实模型或真实用户试用结论。
+在 DeepSeek Harness 的侧栏打开 GitBrain。输入一句话起稿，或从聊天选文和一条已完成的回答开始。划选正文追问，把答复展开成并排的文稿，最后在「收束」中挑选材料、预览和写入。已有内容也可以手写、保存版本、回看历史和导出 Markdown。
 
-- **安装与使用**：[bundle/README.md](bundle/README.md) 说明环境前提、本地目录/tgz 安装、启用/停用/卸载、核对界面、失败恢复、权限裁剪、已知限制与故障排查。`bundle/docs/DETAIL*.md` 是插件管理页用的单图详情文档。
-- **实际能力**：浏览器端注册到官方 `conversation.chat.selection-actions` 和 `shell.overlay`；用户选中聊天文字后点“摘到 GitBrain”，只读取一次当前选区，冻结 `{sessionId, title, text}` 快照到内存，核对后用 `@gitbrain/bridge` 的 `pack` 写 `GitBrain/1` 剪贴板。Host 入口是无操作的 `export function apply() {}`，没有 RPC、会话日志读取、存储迁移或模型调用。
-- **明确不承诺**：没有消息位置、URL、消息 ID、跳回原消息或格式保真；不会自动打开 GitBrain、自动发送、回填聊天草稿或修改聊天；安装本身不删除或改写 GitBrain 中已导入的内容。
-- **共享入口**：[selection.ts](selection.ts) 保留 `dshCapture(read)`，把宿主提供的已授权选文读取回调经 `@gitbrain/bridge` 的 `selection` 规范化为 `CapturePort`。它是共享适配入口和单测路径；正式浏览器 bundle 在其自有源码中使用同一 `@gitbrain/bridge` 语义，不依赖 Node/fs/RPC。
-- **验证**：`node --test tests/dsh-*.test.ts` 覆盖协议/边界、bundle 形状、可复现构建和资源校验；真实宿主脚本在 `bundle/tests/verify-*.mjs`，需隔离 `DSH_HOME`、专用 profile、独立端口与官方 mock 模型，不能由默认 `npm test` 替代。实现者的脱敏实机结果、截图与 SHA256 记录在工作区 `.work/member02/evidence/dsh-final/` 和 `.work/member02/dsh-implementation-report.md`（不随包发布）。
+## 在 Windows 上使用
 
-早期规划见[任务 02](../../docs/team/dsh.md)与 [M0 手册](../../docs/M0.md)；与本文件冲突时，以当前 bundle 的 README、真实源码与本次实机证据为准。
+验证环境为 DeepSeek Harness **0.3.0-rc.4 的 Web 宿主**、Node.js 24 和 Microsoft Edge。安装包是 `dsh-gitbrain-0.2.0.tgz`，无需单独运行 GitBrain Web 服务。没有验证其他宿主版本、原生桌面窗口或移动端安装。
+
+**随附启动包。** 完整解压后双击 `start-live.cmd`。它为真实模型建立独立 dsh 配置，模型由你在 dsh 里登录或设置。窗口里的 `start.cmd` 入口使用独立的本地预设回答，可先试完操作再接模型。两边的文稿、会话和备份独立。保存后关闭专用页面，回启动窗口按 Enter 停止。具体路径及故障处理见启动包 README。
+
+**装到已有 dsh Web 配置。** 如果要和已有的会话、默认模型共用配置，使用对应 dsh 的插件管理命令。先检查命令指向的版本和数据目录，停止该配置正在运行的服务，备份该配置并保留安装包。以下 PowerShell 示例修改名为 `web` 的配置。其他配置需替换名称。如果此前单独安装过旧摘录包，先核对配置和包名，再用 `dsh plugin --profile web remove dsh-gitbrain-capture` 卸载旧包。
+
+```powershell
+dsh --version
+$package = (Resolve-Path .\dsh-gitbrain-0.2.0.tgz).Path
+dsh plugin --profile web add --offline --ignore-scripts $package
+dsh --profile web
+```
+
+若 PATH 里的 dsh 版本不同，请用启动包或与桌面版一致的命令。在本机默认安装位置可在单独的 PowerShell 窗口设置 `$env:ELECTRON_RUN_AS_NODE='1'`，把上述每条 `dsh` 替换为 `& 'D:\DSH\DeepSeek Harness.exe' 'D:\DSH\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js'`。核实该命令实际使用的配置目录，桌面版和独立 CLI 可能不同。卸载时先导出重要内容，停服后执行 `dsh plugin --profile web remove dsh-gitbrain`，再重启。卸载插件不会清理已写入的浏览器数据与主机备份。
+
+## 跟着试一遍
+
+1. 从侧栏打开 GitBrain，输入「校园夜间巴士要不要按需停靠？」。按 Enter 起稿，Shift + Enter 换行。也可以选「空白写作」或从最近话题打开示例，这两项无需模型。
+2. 选中「按需停靠」，问「司机怎么做？」。点击「展开为节点」。可以点子节点「归并」，逐条核对增删，拒绝后原稿仍在。要单独成稿，点「收束」再勾选另一节点，选「合成新节点」，核对「预览排版」后点「接受并新建」。点击节点顶栏的居中图标能单独阅读。
+3. 点顶部聊天图标返回 dsh，选中回复的一段文字，点「在 GitBrain 中打开」。要取整条回答，使用回复下的 GitBrain 图标。核对原文和会话标题，选择新话题、当前画布或最近打开的其他画布。取消不导入。选文始终按字面导入。整条回答只提取最终文本块，默认按 Markdown 排版，可取消勾选以保留源码。不导入工具运行过程、附件和思考内容。导入是文字快照，不会跟随原消息修改。
+4. 选中画布文字，点「带回聊天」。可改用本轮答复，或编辑后核对会话，点「追加到草稿」。已有文字保留，发送由你决定。仅支持有唯一活动会话且输入框可编辑的普通草稿。会话变化或忙碌时先回聊天检查再试。
+5. 点「保存」为当前节点新增版本。通过「设置 → 画布备份」手动保存整份画布到 dsh。恢复会创建独立副本。点 GitBrain 标识回首页，打开最近话题继续。
+
+## 数据和权限
+
+- 侧栏、主面板、选区动作和完整回答动作由 dsh 注册。编辑界面复用项目的 Web 代码，在同源框架中隔离路由和样式。宿主提供登录保护、当前模型、会话草稿和备份存储。安装同源插件需要信任其代码。
+- 宿主模型输入仅限文字，面板关闭了 Web 专用的附件与语音通道。正文仍能插入本地图片。生成使用 dsh 默认模型，消耗相应额度。插件将本次要求、相关文稿片段、选区、分支历史或适用决策交给宿主整理后生成。插件不读取模型密钥、不自动发送聊天、不调用聊天工具。只导入、手写、打开示例、回填和备份不会请求生成。检索使用关键词，未启用 Web 版的本地向量模型和网页搜索。
+- 文稿、草稿、布局、图片及版本保存在当前浏览器的站点存储中，随活动会话所属的工作区切换。找不到唯一归属时，先回到聊天选择会话。项目分区用于防止串稿，同源插件之间没有访问隔离。切换浏览器、地址、端口或清理站点数据可能让它们不可见。生成时离开可能中断任务，请先等生成结束并保存。主机备份包含版本、暂存草稿、布局、回收站、问答和决策，不含未提交的指令框内容。每份最多 128 个节点、8 MiB，共 64 份，按工作区 ID 分组，同一 dsh 数据目录共用容量。旧版没有工作区标识的数据保留原位，不会自动归到当前项目。含图片的版本无法整体备份，请在相应节点单独导出 Markdown 和图片。
+
+## 源码复现
+
+在仓库根目录安装锁定依赖后，用 Node.js 24 依次运行以下命令。验证脚本仅使用新建测试目录。需要安装匹配的 dsh 和 Edge。
+
+```sh
+node apps/dsh/build.mjs
+node apps/dsh/verify.mjs
+node apps/dsh/verify.mjs --light
+node apps/dsh/verify.mjs --live
+node apps/dsh/promo/build.mjs
+```
+
+前两轮通过本机预设服务验证流程。最后一轮在无密钥配置验证手写、保存和跨项目恢复，不会发送付费请求。真实推理另测，详见仓库 `docs/team/reports/member-02-workspace.md`。单独检出插件分支可使用集成分支原有首页，合入首页 PR 后重新构建，即可启用新版动效与输入区。产物位于 `apps/dsh/dist`。在 Windows PowerShell 中执行 `.\apps\dsh\deliver.ps1` 可按白名单生成 `output/GitBrain-dsh-0.2.0` 启动包。

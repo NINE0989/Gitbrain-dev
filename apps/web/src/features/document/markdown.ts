@@ -63,19 +63,47 @@ function lists(value:string) {
 // delimiters from opening/closing. Pad inside the delimiters during parsing only.
 export const quotedBold = /(?<![\\*])\*\*([“‘「『《【（][^*\n]+?[”’」』》】）])\*\*(?!\*)/g
 
-export function parseMarkdown(editor:Editor, value:string, generated=false) {
+// Some models put a blank paragraph between every row. Only join pipe
+// rows after seeing a matching GFM delimiter. Code and math are masked here.
+function compactTables(input:string) {
+  const lines=input.split('\n')
+  const row=(s:string)=>/^ {0,3}\|.*\|\s*$/.test(s)
+  const separator=(s:string)=>/^ {0,3}\|(?:[ \t]*:?-+:?[ \t]*\|)+\s*$/.test(s)
+  const width=(s:string)=>s.match(/(?<!\\)\|/g)?.length
+  const next=(i:number)=>{while(i<lines.length && !lines[i]!.trim()) i++; return i}
+  const result:string[]=[]
+  for (let i=0;i<lines.length;i++) {
+    const header=lines[i]!
+    result.push(header)
+    if (!row(header)) continue
+    const j=next(i+1)
+    const columns=width(header)
+    if (!separator(lines[j] ?? '') || width(lines[j]!)!==columns) continue
+    result.push(lines[j]!)
+    i=j
+    for (;;) {
+      const k=next(i+1), line=lines[k] ?? ''
+      if (!row(line) || width(line)!==columns || separator(lines[next(k+1)] ?? '')) break
+      result.push(line)
+      i=k
+    }
+  }
+  return result.join('\n')
+}
+
+export function parseMarkdown(editor:Pick<Editor,'markdown'>, value:string, generated=false) {
   const mathTokens=protector(value)
   const codeTokens=protector(value+'\uE000')
-  let input=value.replace(codeOrMath,(raw,fence,code)=>fence || code ? codeTokens.hide(raw) : mathTokens.hide(raw))
+  let input=value.replace(/\r\n?/g,'\n').replace(codeOrMath,(raw,fence,code)=>fence || code ? codeTokens.hide(raw) : mathTokens.hide(raw))
+  if (input.includes('|')) input=compactTables(input)
   if (generated) input=lists(input)
   input=input.replace(quotedBold,(_,phrase)=>'**'+mathTokens.hide('')+phrase+mathTokens.hide('')+'**')
   const safe=codeTokens.show(input.replace(/<(?=[a-zA-Z!/?])/g,'&lt;'))
   return mapText(editor.markdown!.parse(safe),mathTokens.show)
 }
 
-export function markdownOf(editor:Editor) {
-  const doc=editor.getJSON()
-  const tokens=protector(editor.getText())
+export function markdownOf(editor:Editor,doc:JSONContent=editor.getJSON()) {
+  const tokens=protector(JSON.stringify(doc))
   const encoded=mapText(doc,text=>{
     for (const {index,raw,block,tex} of formulas(text).reverse()) {
       const legacy=!raw.startsWith('$') && !raw.startsWith('\\')
@@ -85,6 +113,30 @@ export function markdownOf(editor:Editor) {
     return text
   })
   return tokens.show(editor.markdown!.serialize(encoded))
+}
+
+// Old editors stored unsupported tables as a run of literal paragraphs.
+// Upgrade only unformatted pipe paragraphs, leaving old revisions untouched.
+export function recoverTables(editor:Editor) {
+  const {doc,tr}=editor.state
+  let start=0, rows:string[]=[]
+  function flush(end:number) {
+    if (rows.length) {
+      const parsed=parseMarkdown(editor,rows.join('\n')).content
+      if (parsed?.length===1 && parsed[0]?.type==='table')
+        tr.replaceWith(tr.mapping.map(start),tr.mapping.map(end),editor.schema.nodeFromJSON(parsed[0]))
+    }
+    rows=[]
+  }
+  doc.forEach((node,pos)=>{
+    if (node.type.name==='paragraph' && node.childCount===1 && node.firstChild?.isText &&
+        !node.firstChild.marks.length && /^ {0,3}\|.*\|\s*$/s.test(node.textContent)) {
+      if (!rows.length) start=pos
+      rows.push(node.textContent)
+    } else flush(pos)
+  })
+  flush(doc.content.size)
+  if (tr.docChanged) editor.view.dispatch(tr)
 }
 
 /** Short summaries must not split a TeX expression or its closing delimiter. */

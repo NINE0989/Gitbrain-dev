@@ -14,9 +14,9 @@
 
 `c6fcef4` 基线通过 39 项单元与契约测试、56 项 Edge 测试。使用真实本地权重，联网使用协议样例，插件实机仍需验证。
 
-- **手动**　视觉改动请用相同视口、缩放和字号对照。插件记录授权、取消、实际复制内容和导入去向，区分实机和模拟。
+- **手动**　视觉改动请用相同视口、缩放和字号对照。插件记录宿主版本、账号权限、模型调用路径、提案回传和重开结果。按[指南](plugins.md)演示，无需跨应用复制。实机、模拟、受阻分别记录。
 - **自动**　运行 `npm run check` 检查类型、单测和构建，`npm run test:e2e` 默认使用 Edge。缺少权重时记录跳过项。无密钥可用受控回答，真实服务可能计费。
-- **重点回归**　01 看 [outline](../../tests/outline.spec.ts) 与 [reading](../../tests/reading.spec.ts)。02 看 [capture](../../tests/capture.spec.ts)、[topic](../../tests/topic.spec.ts) 和 [settings](../../tests/settings.spec.ts)。03 看 [capture](../../tests/capture.spec.ts)、[interaction](../../tests/interaction.spec.ts) 和 [branches](../../tests/branches.spec.ts)。三人都可参考 [convergence](../../tests/convergence.spec.ts)。
+- **重点回归**　01 看 [outline](../../tests/outline.spec.ts) 与 [reading](../../tests/reading.spec.ts)。02 看 [topic](../../tests/topic.spec.ts) 和 [settings](../../tests/settings.spec.ts)。03 看 [interaction](../../tests/interaction.spec.ts) 和 [branches](../../tests/branches.spec.ts)。三人都可参考 [convergence](../../tests/convergence.spec.ts)。
 
 ## 复制这段，随 [PR](workflow.md#pr-说明可直接复制) 一起交
 

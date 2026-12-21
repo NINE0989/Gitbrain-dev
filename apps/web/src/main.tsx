@@ -2,15 +2,13 @@ import type { Version } from './store.ts'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { Markdown } from '@tiptap/markdown'
 import { createPortal } from 'react-dom'
 import { Board, type NodeProps } from './Board.tsx'
 import { Topics, remember } from './Topics.tsx'
 import { Outline, SectionButtons } from './features/document/Outline.tsx'
-import { LiveMarkdown } from './features/document/LiveMarkdown.ts'
+import { documentExtensions } from './features/document/editor.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
-import { parseMarkdown, markdownOf, formulas } from './features/document/markdown.ts'
+import { parseMarkdown, markdownOf, formulas, recoverTables } from './features/document/markdown.ts'
 import { useWriter } from './features/document/Writer.tsx'
 import { Icon } from './icons.tsx'
 import { BranchMarks, isActive, useBranches, type Branch } from './features/document/branches.ts'
@@ -18,10 +16,11 @@ import type { Turn } from './features/document/context.ts'
 import { useSelection, type Scope } from './features/document/Manuscript.tsx'
 import { Branches, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
-import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
+import { cleanTitle, clipKey, dirty, draftKey, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
-import {openBranches,type Anchor} from '@gitbrain/runtime'
-import { Converge } from './features/convergence/Converge.tsx'
+import {openBranches} from '@gitbrain/runtime'
+import { integrationTarget } from './features/convergence/integration.ts'
+import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
 import { DisplaySettings } from './DisplaySettings.tsx'
@@ -31,6 +30,8 @@ import './style.css'
 import './canvas.css'
 import './display.css'
 import './features/convergence/converge.css'
+import { downloadNode, localImages, storeImages, insertImages, imageTypes } from './features/media/images.ts'
+import './features/media/media.css'
 
 // Links stay editable in the manuscript. Ctrl/Cmd-click follows them there.
 document.addEventListener('click',event=>{
@@ -42,12 +43,17 @@ document.addEventListener('click',event=>{
   if (['https:','http:'].includes(link.protocol)) window.open(link.href,'_blank','noopener,noreferrer')
 },true)
 
-type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' } | {mode:'converge';anchor?:Anchor}
-const extensions = [StarterKit.configure({
-  heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
-}), Markdown, LiveMarkdown, BranchMarks, Outline]
+type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
+const extensions = [...documentExtensions, BranchMarks, Outline, ReviewSlot]
 
-function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, takeFiles, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+  const locked=synthesis.locked.has(id)
+  const review=synthesis.task?.plan.current===id?synthesis.review:undefined
+  const anchor=synthesis.task?.plan.anchor
+  const replacing=!!review && synthesis.reviewing && !anchor
+  const visibleReview=!!review && synthesis.reviewing
+  const wasReviewing=useRef(false)
+  const picking=!!synthesis.choices
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
   const head = versions[0]!
@@ -61,13 +67,15 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
   const [previous, setPrevious] = useState<Draft>()
   const [, setClock] = useState(0)
   const active = useRef(false)
+  const picker=useRef<HTMLInputElement>(null)
+  const sourceField=useRef<HTMLTextAreaElement>(null)
   const changed = dirty(draft, head)
   const stale = draft.base !== head.number
   const assisting = view?.mode === 'assist'
 
   const editor = useEditor({
     extensions, content: draft.body, immediatelyRender: true,
-    editorProps: { attributes: { 'aria-label': '文稿正文', role: 'textbox', 'aria-multiline': 'true',
+    editorProps: { attributes: { 'aria-label': '文稿正文', role: 'textbox', 'aria-multiline': 'true', 'aria-readonly':String(locked),
       spellcheck: 'false', class: 'prose' } },
     onTransaction: () => setClock(n => n + 1),
     onUpdate({ editor }) {
@@ -77,6 +85,14 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       setPrevious(undefined)
     }
   })
+  useLayoutEffect(()=>{
+    const justClosed=wasReviewing.current && !visibleReview
+    wasReviewing.current=visibleReview
+    if (!justClosed || !current || focus) return
+    // A discarded long proposal may leave the shortened node above the camera.
+    const rect=editor.view.dom.closest('.paper')?.getBoundingClientRect()
+    if (rect && (rect.bottom<120 || rect.top>innerHeight-80)) reveal()
+  },[visibleReview,current,focus,editor,reveal])
   useEffect(()=>{
     if (!current || focus) return
     const node=editor.view.dom
@@ -86,7 +102,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       frame=requestAnimationFrame(()=>{
         if (editor.isDestroyed || !editor.isFocused || !editor.state.selection.empty || editor.view.composing) return
         const {top,bottom}=editor.view.coordsAtPos(editor.state.selection.head)
-        node.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top,bottom}}))
+        if (bottom>top) node.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top,bottom}}))
       })
     }
     node.addEventListener('input',revealCaret)
@@ -97,10 +113,16 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       node.removeEventListener('keyup',revealCaret)
     }
   },[current,editor,focus])
+  useLayoutEffect(()=>{
+    if (editor.isEditable===locked) editor.setEditable(!locked,false)
+    if (locked || picking) setView(undefined)
+  },[editor,locked,picking])
   const branches = useBranches(editor,id)
+  useEffect(()=>{recoverTables(editor)},[editor])
   const currentFork=useRef(fork)
   currentFork.current=fork
-  const writer = useWriter(editor,draft,setDraft,prompt)
+  const writer = useWriter(editor,draft,setDraft,prompt,locked,takeFiles,
+    !current || focus || collapsed || source!==null || stale || picking)
   useEffect(()=>{if (!child) remember(id,draft.title)},[id,draft.title,child])
   useEffect(()=>{if (!current || collapsed) setView(undefined)},[current,collapsed])
   useEffect(()=>{if (collapsed) setSource(null)},[collapsed])
@@ -109,6 +131,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     if (source===null) editor.view.dom.closest('main')?.scrollTo(0,readTop.current)
   },[source===null,editor])
   function toggleSource() {
+    if (locked) return
     expand()
     if (source===null) readTop.current=editor.view.dom.closest('main')?.scrollTop ?? 0
     writer.interrupt()
@@ -119,7 +142,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     b.from===view.scope.from && b.to===view.scope.to) : undefined
   function openBranch(row:Branch,reveal=false) {
     const snapshot=editor.state.doc
-    if (!isActive(snapshot,row)) return
+    if (locked || !isActive(snapshot,row)) return
     writer.interrupt()
     const {from,to,text}=row
     setView({mode:'assist',scope:{from,to,text,head:to,snapshot,reopen:true}})
@@ -136,7 +159,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       main.scrollBy(0,(rect.top-bounds.top-bounds.height*.3)*main.offsetHeight/bounds.height)
     })
   }
-  useSelection(editor, source===null && (!view || assisting), (scope,branchId)=>{
+  useSelection(editor, !locked && !picking && source===null && (!view || assisting), (scope,branchId)=>{
     const existing=branches.rows.find(b=>b.id===branchId)
     if (scope) {
       writer.interrupt()
@@ -157,9 +180,9 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       if (!current || e.isComposing) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (!view) void save()
+        if (!view && !locked && !document.querySelector('dialog[open]')) void save()
       }
-      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]') || (synthesis.reviewing && !assisting)) return
       if (assisting) {
         e.preventDefault()
         close()
@@ -173,16 +196,40 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     return () => window.removeEventListener('keydown', key)
   })
   const markdown = () => '# ' + cleanTitle(draft.title) + '\n\n' + (draft.source ?? markdownOf(editor))
-  function download() {
-    const url = URL.createObjectURL(new Blob([markdown()], { type: 'text/markdown;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = exportName(draft.title)
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const images=localImages(draft.body)
+  async function download(archive=false) {
+    try {await downloadNode(draft.title,markdown(),images,archive)}
+    catch(error) {setMessage(error instanceof Error?error.message:'导出失败，请检查本机存储。')}
   }
+  async function addImages(files:FileList,pos?:number) {
+    if (!files.length || locked || picking) return
+    writer.interrupt()
+    const before=editor.state.doc, field=sourceField.current
+    const point=field?.selectionStart ?? pos ?? editor.state.selection.from
+    try {
+      const added=await storeImages(Array.from(files))
+      if (editor.isDestroyed || !editor.isEditable || before!==editor.state.doc || field!==sourceField.current)
+        throw Error('正文已变化，请重新选择插入位置。')
+      expand()
+      if (field) {
+        const md=added.map(({attrs})=>'!['+attrs.alt+']('+attrs.src+')').join('\n\n')
+        field.setRangeText(md,point,point,'end')
+        changeSource(field.value)
+        field.focus()
+      } else insertImages(editor,added,point)
+    } catch(error) {setMessage(error instanceof Error?error.message:'无法插入图片，请检查本机存储。')}
+  }
+  function changeSource(value:string) {
+    setSource(value)
+    editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})
+    const body=editor.getJSON()
+    setDraft(d=>({...d,body,source:value}))
+    setPrevious(undefined)
+  }
+  const insertButton=<button disabled={locked || picking} title="插入图片到正文" aria-label="插入图片"
+    onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current?.click()}><Icon name="image" size={19}/></button>
   async function save() {
-    if (active.current || !changed || stale || view || editor.view.composing) return
+    if (locked || active.current || !changed || stale || view || editor.view.composing) return
     writer.interrupt()
     active.current = true
     setBusy(true)
@@ -219,7 +266,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     setMessage('已删除分支')
   }
   function apply(row:Branch,turn:Turn,append:boolean) {
-    if (!assisting || !turn.answer.trim()) return
+    if (locked || !assisting || !turn.answer.trim()) return
     const {scope}=view
     if (scope.snapshot!==editor.state.doc || stale || !isActive(editor.state.doc,row) ||
       row.from!==scope.from || row.to!==scope.to) {
@@ -276,84 +323,123 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
         root.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top:editor.view.coordsAtPos(position).top,align:true}}))
       })
     },
+    body:anchor=>{
+      const doc=editor.state.doc
+      if (!anchor) return editor.getJSON()
+      const start=doc.resolve(anchor.from),end=doc.resolve(anchor.to)
+      if (start.sameParent(end) && start.parent.isTextblock)
+        return {type:'doc',content:[start.parent.cut(start.parentOffset,end.parentOffset).toJSON()]}
+      return undefined
+    },
+    integration:nodes=>integrationTarget(editor,nodes),
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
-      revision:head.number,branches:branches.rows,locked:busy || stale || writer.running || editor.isDestroyed}),
+      revision:head.number,branches:branches.rows,
+      locked:busy || failed || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
-    write(mode,value,refs,anchor) {
-      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
+    write(mode,value,refs,anchor,body) {
+      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor,body)
       if (branch) branches.merge(branch,before)
       setSource(null)
       setDraft(d=>({...d,evidence:[...d.evidence,...evidence(refs,value)]}))
       expand()
+    },
+    create(title,markdown,refs,body=parseMarkdown(editor,markdown,true)) {
+      currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
+        quote:title,branch:'',turn:0},false)
     },
     reveal
   })
   const size = Array.from(editor.getText().replace(/\s/g, '')).length
   const status = failed ? '草稿未暂存' : stale ? '待核对' : changed ? '未保存' : '已保存'
   return <>
+    <input hidden type="file" ref={picker} multiple accept={imageTypes} aria-label="选择正文图片"
+      onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>
     {!focus && <header>
-      <a className="brand" title="返回首页" href="#"><span><Icon name="branch" size={21}/></span>GitBrain</a>
+      <a className="brand" title="返回首页" aria-label="返回首页" href="#"><span><Icon name="home" size={21}/></span>GitBrain</a>
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
-        <button aria-pressed={view?.mode!=='branches' && view?.mode!=='converge'} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
-        <button aria-pressed={view?.mode==='branches'} onClick={()=>{
+        <button aria-pressed={view?.mode!=='branches' && !synthesis.choices && !synthesis.task} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
+        <button disabled={locked} aria-pressed={view?.mode==='branches'} onClick={()=>{
           writer.interrupt()
           setSource(null)
           setView({mode:'branches'})
         }}><Icon name="branch"/>分支{branches.rows.length>0 && <small>{branches.rows.length}</small>}</button>
-        <button className="converge-trigger" aria-pressed={view?.mode==='converge'} disabled={busy || stale}
-          onClick={()=>{writer.interrupt();setView({mode:'converge'})}}><Icon name="converge"/>收束</button>
+        <button className="converge-trigger" aria-pressed={!!synthesis.choices || !!synthesis.task}
+          disabled={!!synthesis.task && !synthesis.task.review}
+          title="整理当前节点，或点选多个节点合成新稿" onClick={()=>{close();synthesis.picker(id)}}>
+          <Icon name="converge"/>{synthesis.task?.review?'预览':'收束'}</button>
       </nav>
       <div className="actions">
           <DisplaySettings/>
-          <button title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
+          {insertButton}
+          <button disabled={locked} title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
             onClick={toggleSource}>&lt;/&gt;</button>
-          <button title="专注写作" aria-label="专注写作" onClick={()=>{ expand(); writer.interrupt(); setFocus(true) }}><Icon name="focus"/></button>
-          <button title="版本历史" aria-label="版本历史" onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>
+          <button disabled={!!synthesis.choices} title="专注写作" aria-label="专注写作" onClick={()=>{ expand(); writer.interrupt(); setFocus(true) }}><Icon name="focus"/></button>
+          <button disabled={locked} title="版本历史" aria-label="版本历史" onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>
             <Icon name="history" size={19}/><span>v{head.number}</span></button>
-          <button title="导出当前文稿为 Markdown" aria-label="导出 Markdown" onClick={download}>
+          {!!images.size && <button title="打包 Markdown 和图片目录 (.zip)" aria-label="打包文稿和图片" onClick={()=>void download(true)}>
+            <Icon name="archive" size={18}/></button>}
+          <button title="导出当前节点为 Markdown，内嵌本地图片" aria-label="导出 Markdown" onClick={()=>void download()}>
             <Icon name="export" size={18}/><span>导出</span></button>
-          <button className="primary save" aria-label={busy?'保存中':'保存'} disabled={!changed || busy || stale} title="保存 (Ctrl / ⌘ + S)"
+          <button className="primary save" aria-label={busy?'保存中':'保存'} disabled={locked || !changed || busy || stale} title="保存 (Ctrl / ⌘ + S)"
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
-    {focus && <div className="focus-tools"><DisplaySettings/><button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
+    {focus && <div className="focus-tools"><DisplaySettings/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
     </>,document.body)}
     <main data-unsaved={changed}>
       {branches.failed && <div className="notice" role="alert">分支未能保存到本机，请先复制需要保留的回答。</div>}
       {stale && <div className="notice" role="alert">原稿已变化，草稿仍保留。请先导出备份，再核对 v{head.number}。
         <button onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>查看版本</button></div>}
       {previous && <div className="notice">已加载 v{draft.restoredFrom}，保存前不会改动历史。
-        <button onClick={() => {load(previous); setPrevious(undefined)}}>撤销恢复</button></div>}
-      <article onClick={e => { if (source===null && e.target === e.currentTarget) editor.commands.focus('end') }}>
+        <button disabled={locked} onClick={() => {load(previous); setPrevious(undefined)}}>撤销恢复</button></div>}
+      <article onClick={e => { if (!locked && !picking && source===null && e.target === e.currentTarget) editor.commands.focus('end') }}>
         <div className={'title-wrap'+(formulas(draft.title).length?' with-math':'')}>
-        <input className="title" autoFocus={!prompt && !draft.title} aria-label="文稿标题" placeholder="未命名文稿"
+        <input className="title" readOnly={locked} autoFocus={!prompt && !draft.title} aria-label="文稿标题" placeholder="未命名文稿"
           value={draft.title} onChange={e => { writer.interrupt(); setDraft({ ...draft, title: e.target.value }); setPrevious(undefined) }}
           onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
             if (source===null) editor.commands.focus('start')
             else e.currentTarget.closest('article')?.querySelector<HTMLTextAreaElement>('.md-source')?.focus() }}/>
         <span aria-hidden="true" className="title title-rendered"><QuotePreview text={draft.title}/></span>
         </div>
-        <div className="document-body" hidden={source!==null}>
+        {review && (anchor?<LocalReview editor={editor} anchor={anchor} visible={synthesis.reviewing}>{review}</LocalReview>:review)}
+        <div className="document-body" hidden={source!==null || replacing}
+          onPasteCapture={e=>{
+            if (locked || picking) return
+            const files=e.clipboardData.files
+            if (files.length) {
+              e.preventDefault();e.stopPropagation()
+              void addImages(files)
+              return
+            }
+            const text=e.clipboardData.getData('text/plain')
+            if (!text.includes('|') || !text.includes('-') || editor.isActive('codeBlock')) return
+            const parsed=parseMarkdown(editor,text)
+            if (parsed.content?.some(node=>node.type==='table')) {
+              e.preventDefault();e.stopPropagation()
+              editor.commands.insertContent(parsed.content)
+            }
+          }}
+          onDragOverCapture={e=>{if(e.dataTransfer.types.includes('Files')) e.preventDefault()}}
+          onDropCapture={e=>{
+            if(!e.dataTransfer.files.length || locked || picking) return
+            e.preventDefault();e.stopPropagation()
+            const pos=editor.view.posAtCoords({left:e.clientX,top:e.clientY})?.pos
+            void addImages(e.dataTransfer.files,pos)
+          }}>
           <EditorContent editor={editor}/>
           <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}/>
           {writer.progress}
         </div>
-        {source!==null && <textarea autoFocus className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
-          onChange={e=>{
-            const value=e.target.value
-            setSource(value)
-            editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})
-            const body=editor.getJSON()
-            setDraft(d=>({...d,body,source:value}))
-            setPrevious(undefined)
-          }}/>}
+        {source!==null && !replacing && <textarea ref={sourceField} autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
+          onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void addImages(e.clipboardData.files)}}}
+          onChange={e=>changeSource(e.target.value)}/>}
       </article>
       {!focus && <footer><span>{size} 字</span><span>{failed ? '暂存失败，请导出' : ''}</span></footer>}
     </main>
-    {!focus && source===null && !stale && !collapsed && writer.dock}
+    {!focus && source===null && !stale && !collapsed && !replacing && writer.dock}
     {current && createPortal(<>
     {view?.mode==='branches' && <Overlay name="局部分支" close={close}>
       <Branches rows={branches.rows} legacy={legacy} open={row=>openBranch(row,true)} remove={removeBranch}/>
@@ -361,18 +447,11 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     {view?.mode === 'history' && <Overlay name="版本历史" close={close}>
       <History versions={versions} changed={changed} restore={restore}/>
     </Overlay>}
-    {view?.mode==='converge' && <Converge current={id} anchor={view.anchor} close={close}
-      notify={setMessage}
-      localQuery={anchor=>currentQuery(editor.state.doc,draft.title,draft.directions??[],
-        {...anchor,snapshot:editor.state.doc,head:anchor.to})}
-      create={(title,markdown,refs,anchor)=>{
-        const body=parseMarkdown(editor,markdown,true)
-        currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
-          quote:anchor?.text??title,branch:anchor?.branch??'',turn:anchor?.turn??0},false)
-      }}/>}
-    {assisting && <Assistant converge={turn=>{
-      const {text,from,to}=view.scope
-      setView({mode:'converge',anchor:{text,from,to,branch:branch?.id,turn}})
+    {assisting && !locked && <Assistant reviewing={!!synthesis.task} converge={(instruction,turn,quote)=>{
+      const {text,from,to,snapshot}=view.scope
+      if (editor.state.doc!==snapshot) return
+      void synthesis.start({intent:{kind:'local',id,anchor:{text,from,to,branch:branch?.id,turn},quote},
+        instruction,query:currentQuery(snapshot,draft.title,draft.directions??[],view.scope)})
     }} fork={(request,background)=>{if (!background) close();currentFork.current(request,background)}} directions={draft.directions ?? []} editor={editor} title={draft.title} close={close}
       scope={view.scope} branch={branch} apply={apply} tasks={branches} remove={removeBranch}/>}
     {message && <div className="toast" role="status">{message}</div>}

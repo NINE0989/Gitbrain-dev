@@ -1,0 +1,117 @@
+import {test,expect} from '@playwright/test'
+import {pack} from '@gitbrain/bridge'
+
+test('dsh restores an independent canvas, remaps references and rolls back failed copies',async({page})=>{
+  const packets:unknown[] = []
+  const path = '../apps/dsh/archive.mjs'
+  const {registerArchive} = await import(path)
+  const records = new Map()
+  let handler!:(req:Request)=>Promise<Response>
+  const workspace = crypto.randomUUID()
+  await registerArchive({workspaceRegistry:{get:(id:string)=>id===workspace},effect:()=>{},storageDomain:{async open(){return {table:()=>({
+    entries:()=>records.entries(), get:(key:string)=>records.get(key),
+    put:(key:string,data:unknown)=>records.set(key,data), delete:(key:string)=>records.delete(key)
+  })}}}},(_path:string,_method:string,fn:typeof handler)=>{handler=fn})
+  // Same app, with the plugin build's HTML flag. No dsh profile, login or model.
+  await page.route('**/',async route=>{
+    const response = await route.fetch()
+    await route.fulfill({response,body:(await response.text()).replace('<html ','<html data-dsh="true" ')})
+  })
+  await page.route('**/archive',async route=>{
+    const request = route.request()
+    packets.push(request.postDataJSON())
+    // The standalone Web build does not inject the dsh panel's workspace header.
+    const response = await handler(new Request(request.url(),{method:'POST',body:request.postData(),
+      headers:{...request.headers(),'x-gitbrain-workspace':workspace}}))
+    await route.fulfill({status:response.status,json:await response.json()})
+  })
+  await page.goto('/#demo')
+  const button = (name:string)=>page.getByRole('button',{name,exact:true})
+  const root = page.locator('.paper.root .prose')
+  await expect(root).toContainText('用户需求')
+  await root.fill('已保存的总稿')
+  await button('保存').click()
+  await expect(button('版本历史')).toContainText('v2')
+  await root.fill('尚未发布的总稿')
+  await page.evaluate(raw=>{
+    const data = new DataTransfer()
+    data.setData('text/plain',raw)
+    window.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}))
+  },pack({version:1,title:'摘录',text:'子节点原文'}))
+  await button('导入为节点').click()
+  const child = page.locator('.paper.child .prose')
+  await expect(child).toHaveText('子节点原文')
+  const oldId = await page.locator('.paper.child').getAttribute('data-id')
+  await page.evaluate(id=>{
+    localStorage.setItem('gitbrain:branch:1:unrelated:invalid','other-private-topic')
+    const branch = {id:crypto.randomUUID(),text:'子节点',before:'',after:'原文',from:1,to:4,
+      updated:Date.now(),turns:[{question:'如何验证？',answer:'保留来源。'}]}
+    localStorage.setItem('gitbrain:branch:1:'+id+':'+branch.id,JSON.stringify(branch))
+    localStorage.setItem('gitbrain:decisions:1:demo',JSON.stringify([{documentId:'demo',node:id,id:crypto.randomUUID(),
+      revision:1,scope:'node',status:'active',value:'保留',reason:'有参考价值',timestamp:Date.now(),
+      sources:[{node:'demo',revision:2,label:'原稿',text:'已保存的总稿'}]}]))
+  },oldId)
+  await button('设置').click()
+  await button('画布备份').click()
+  await button('备份当前画布').click()
+  await expect(button('恢复为副本')).toBeVisible()
+  expect(JSON.stringify(packets)).not.toContain('other-private-topic')
+  expect(records.size).toEqual(1)
+  await page.screenshot({path:test.info().outputPath('archive.png')})
+  await page.setViewportSize({width:390,height:810})
+  await expect(button('恢复为副本')).toBeInViewport()
+  await expect.poll(()=>page.locator('.gb-archive').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  await page.screenshot({path:test.info().outputPath('archive-narrow.png')})
+  await page.setViewportSize({width:1280,height:720})
+  const before = await page.evaluate(async()=>{
+    const put = Storage.prototype.setItem
+    Storage.prototype.setItem = function(key,value) {
+      if (key.startsWith('gitbrain:branch:1:')) {
+        Storage.prototype.setItem = put
+        throw new DOMException('模拟空间不足','QuotaExceededError')
+      }
+      put.call(this,key,value)
+    }
+    return {db:await indexedDB.databases(),keys:Object.keys(localStorage).sort()}
+  })
+  await button('恢复为副本').click()
+  await expect(page.locator('.gb-archive [role=alert]')).toBeVisible()
+  expect(await page.evaluate(async()=>({db:await indexedDB.databases(),keys:Object.keys(localStorage).sort()}))).toEqual(before)
+  await button('恢复为副本').click()
+  await button('打开副本').click()
+  await button('保留草稿离开').click()
+  await expect(page).not.toHaveURL(/#demo$/)
+  await expect(root).toHaveText('尚未发布的总稿')
+  await expect(child).toHaveText('子节点原文')
+  const id = await page.locator('.paper.child').getAttribute('data-id')
+  expect(id).not.toBe(oldId)
+  const topic = new URL(page.url()).hash.slice(1)
+  const result = await page.evaluate(({topic,id})=>({
+    decisions:JSON.parse(localStorage.getItem('gitbrain:decisions:1:'+topic)!),
+    parent:JSON.parse(localStorage.getItem('gitbrain:canvas:'+topic+':'+id)!).parent,
+    branches:Object.keys(localStorage).filter(k=>k.startsWith('gitbrain:branch:1:'+id+':'))
+  }),{topic,id})
+  expect(result.decisions[0].node).toBe(id)
+  expect(result.decisions[0].sources[0].node).toBe(topic)
+  expect(result.parent).toBe(topic)
+  expect(result.branches).toHaveLength(1)
+  await expect(button('版本历史')).toContainText('v2')
+  await button('保存').click()
+  await expect(button('版本历史')).toContainText('v3')
+  await page.goto('/#demo')
+  await expect(root).toHaveText('尚未发布的总稿')
+  // The dsh panel returns to the last active child. Versions are per node.
+  await expect(page.locator('.paper.current .prose')).toHaveText('子节点原文')
+  await root.click()
+  await expect(button('版本历史')).toContainText('v2')
+  await page.evaluate(()=>{location.hash=''})
+  await button('保留草稿离开').click()
+  await button('设置').click()
+  await button('画布备份').click()
+  await expect(button('备份当前画布')).toHaveCount(0)
+  await button('恢复为副本').click()
+  await button('打开副本').click()
+  await expect(page).not.toHaveURL(new RegExp('#'+topic+'$'))
+  await expect(root).toHaveText('尚未发布的总稿')
+  await expect(button('版本历史')).toContainText('v2')
+})

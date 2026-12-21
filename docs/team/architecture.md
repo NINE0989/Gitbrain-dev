@@ -6,7 +6,7 @@
 
 1. **阅读与转向。** 首页输入后按 Enter，首答流入可编辑的 Markdown 节点。借鉴 Skydive 的连续交互，读完再改主意也能续写。手改或输入新方向会停止旧的正文生成，已写内容保留。
 2. **划词与分支。** 选中即可继续扩选、删除或按 Enter 求解释。收起浮窗保留后台追问，点浅黄高亮重开。浮窗内再问仍留在分支，明确点「展开为节点」才复制到右侧。两份内容此后独立编辑。
-3. **收束与交付。** 选区、节点、整张画布都能整理成笔记、文稿或决策。确认后才写入，全局成稿默认新建节点。决策可替代、撤回，冲突由人核对。逐句归因和跨节点原子写入尚未完成。
+3. **收束与交付。** 划词局部整理，归并写回上一级，吸纳整合下级，多选新建文稿。模型自行组织笔记、文稿与决策。逐项开关增删，接受后才写入。归并与吸纳的来源节点进入回收区。决策可替代、撤回，冲突由人核对。逐句归因和跨节点原子写入尚未完成。
 
 ## 开发时从哪里看
 
@@ -15,9 +15,9 @@
 | 开启话题、移动视野 | [Topics.tsx](../../apps/web/src/Topics.tsx) 管首页与话题，[Board.tsx](../../apps/web/src/Board.tsx) 管布局、连线、视野和回收。位置变化不会改变取材范围。 |
 | 改正文、追问、保存 | [main.tsx](../../apps/web/src/main.tsx) 为每个节点装配 Tiptap 编辑器。[document](../../apps/web/src/features/document/) 管选区、公式、分支和流式写入。[store.ts](../../apps/web/src/store.ts) 按节点校验版本。 |
 | 选择材料、生成、确认 | [runtime](../../packages/runtime/src/) 处理调度、分支历史、收束和决策。[convergence](../../apps/web/src/features/convergence/) 连接编辑器，确认前复核来源、目标和版本。 |
-| 从宿主导入 | [core/v1](../../packages/core/src/v1/ports.ts) 定义嵌入、检索、搜索、摘录和工作区五类接口。[bridge](../../packages/bridge/src/index.ts) 校验摘录，[PasteBridge](../../apps/web/src/features/bridge/PasteBridge.tsx) 负责预览和确认。 |
+| 可选摘录导入 | [core/v1](../../packages/core/src/v1/ports.ts) 定义嵌入、检索、搜索、摘录和工作区五类接口。[bridge](../../packages/bridge/src/index.ts) 校验摘录，[PasteBridge](../../apps/web/src/features/bridge/PasteBridge.tsx) 负责预览和确认。 |
 
-各端共用 `GitBrain/1` 摘录格式，导入不自动提问。宿主适配、可复用模块和联调样例见[插件开发与架构适配指南](plugins.md)。
+dsh 优先复用宿主推理，ChatGPT 优先通过官方插件呈现全屏画布。两端都要在宿主中完成工作。`GitBrain/1` 仅用于可选导入。实施方案见[插件开发与架构适配指南](plugins.md)。
 
 ## 三层分工与生成时机
 

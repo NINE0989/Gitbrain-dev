@@ -1,3 +1,5 @@
+import {DshDraft} from '../../adapters/DshDraft.tsx'
+import {inDsh} from '../../adapters/dsh.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { useAssist, useLocalContext } from '../intelligence/client.ts'
@@ -12,28 +14,32 @@ import type { Branch, useBranches } from './branches.ts'
 import { Answer } from './Answer.tsx'
 
 import { WritingProgress } from './Writer.tsx'
+import {useMedia} from '../media/useMedia.tsx'
 import type { Fork } from '../../Board.tsx'
 
 type Props = {
-  converge:(turn?:number)=>void
+  converge:(instruction:string,turn?:number,quote?:string)=>void
+  reviewing:boolean
   fork:(request:Fork,background:boolean)=>void
   editor:Editor; title:string; directions:string[]; scope:Scope; branch?:Branch
   tasks:ReturnType<typeof useBranches>; remove:(id:string)=>void
   apply:(branch:Branch,turn:Turn,append:boolean)=>void; close:()=>void
 }
 
-export function Assistant({converge,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
+export function Assistant({converge,reviewing,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
   const job=tasks.job(branch?.id)
   const [input,setInput]=useState(job?.input ?? '')
   const [quote,setQuote]=useState(job?.quote ?? '')
   const [excerpt,setExcerpt]=useState(job?.excerpt ?? '')
   const pending=branch?.status==='pending'
+  const field=useRef<HTMLTextAreaElement>(null)
+  const media=useMedia(field,setInput,pending,scope)
+  const asking=!!(quote || input.trim() || media.files.length)
   const [error,setError]=useState('')
   const [index,setIndex]=useState<number>()
   const [edit,setEdit]=useState<string>()
   const [deleting,setDeleting]=useState(false)
   const panel=useRef<HTMLDivElement>(null)
-  const field=useRef<HTMLTextAreaElement>(null)
   const visible=useRef<Scope|null>(null)
 
   const turns=branch?.turns ?? []
@@ -73,13 +79,15 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
   },[pending])
   useEffect(()=>{
     function outside(e:PointerEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog[open]')) return
       if (!(e.target instanceof Node) || panel.current?.contains(e.target) || editor.view.dom.contains(e.target)) return
       close()
     }
     document.addEventListener('pointerdown',outside)
     return ()=>document.removeEventListener('pointerdown',outside)
   },[editor,close])
-  useEffect(()=>{
+  // Enter must already be intercepted on the first painted selection frame.
+  useLayoutEffect(()=>{
     const root=editor.view.dom
     function selectionKey(e:KeyboardEvent) {
       if (e.isComposing || e.keyCode===229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
@@ -114,8 +122,8 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
     fork({quote:scope.text,branch:branch.id,turn:conversation.length-1,content,markdown},visible.current!==scope)
   }
   async function submit(expand=false) {
-    if (pending || editor.state.doc!==scope.snapshot || editor.view.composing) return
-    const instruction=input.trim() || '请结合上下文，进一步解释选中的内容。'
+    if (pending || media.busy || editor.state.doc!==scope.snapshot || editor.view.composing) return
+    const instruction=input.trim() || (media.files.length?'请结合附件和上下文解释选中的内容。':'请结合上下文，进一步解释选中的内容。')
     const query=currentQuery(editor.state.doc,title,directions,scope)
     const context=quote ? [{label:'回答中选中的文字',text:quote},{label:'原文选区',text:scope.text},
       {label:'所选回答片段',text:excerpt}] : []
@@ -124,13 +132,15 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
     const request=task.controller
     setError('')
     try {
-      const {response,ensureCurrent}=await assist({action:'selection',text:quote || scope.text,instruction,context,query,turns:history},request.signal)
+      const {response,ensureCurrent}=await assist({action:'selection',text:quote || scope.text,instruction,context,query,turns:history,
+        attachments:media.files.length?media.files:undefined},request.signal)
       const answer=await completedAnswer(response)
       if (request.signal.aborted || editor.isDestroyed || scope.snapshot!==editor.state.doc) return
       ensureCurrent()
       const next={question:instruction,answer,quote:quote || undefined}
       tasks.remember(scope,next,task.anchor.id)
       tasks.finish(task)
+      if (visible.current===scope) media.setFiles([])
       if (expand) { promote([...turns,next]); return }
       if (visible.current===scope) {
         select()
@@ -152,8 +162,9 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
         </>}
-        <button disabled={pending || edit!==undefined} aria-label="局部收束" title="整理选区与本轮之前的问答"
-          onClick={()=>converge(turn?current:undefined)}><Icon name="converge" size={15}/>收束</button>
+        {inDsh && !pending && <DshDraft text={quote||scope.text} answer={answer}/>}
+        <button disabled={pending || edit!==undefined || reviewing || media.busy || !!media.files.length} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
+          onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
         <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
       </div>
       {branch && turn && <>
@@ -187,8 +198,9 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
         <Icon name="branch" size={15}/>追问<span><QuotePreview text={quote}/></span>
         <button aria-label="取消引用" disabled={pending} onClick={()=>setQuote('')}><Icon name="close" size={14}/></button>
       </div>}
-      <textarea aria-label="指令" ref={field} rows={1} value={input}
-        placeholder={quote ? '继续在弹窗中追问…' : turn ? '继续这个分支…' : '按 Tab 输入问题或修改要求…'}
+      {media.shelf}
+      <textarea aria-label="指令" ref={field} rows={1} value={input} onPaste={media.paste}
+        placeholder={quote ? '继续在弹窗中追问…' : turn ? '继续追问，或输入要求后点收束…' : '按 Tab 提问，或输入要求后点收束…'}
         onKeyDown={e=>{
           if (e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229) {
             e.preventDefault()
@@ -202,13 +214,14 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
         onChange={e=>{stop();setInput(e.target.value)}}/>
       {(error || job?.error) && <p role="alert">{error || job?.error}</p>}
       <div className="line bottom">
-        {!pending && !input.trim() && <small className="explain-tip"><kbd>Enter ↵</kbd> {quote?'解释引用':'直接解释选文'}</small>}
+        {!pending && media.buttons}
+        {!pending && !input.trim() && !media.busy && <small className="explain-tip"><kbd>Enter ↵</kbd> {quote?'解释引用':'直接解释选文'}</small>}
         {turn && !pending && !deleting && edit===undefined && <button className="promote"
-          onClick={()=>quote || input.trim() ? void submit(true) : promote(turns)}
+          disabled={media.busy} onClick={()=>asking ? void submit(true) : promote(turns)}
           title="将本分支全部问答复制到右侧，保留原文高亮"><Icon name="branch" size={16}/>
-          {quote || input.trim() ? '追问并展开' : '展开为节点'}</button>}
+          {asking ? '追问并展开' : '展开为节点'}</button>}
         {pending ? <button onClick={stop}>停止生成</button> :
-          <button className="primary" aria-label="发送" title={input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
+          <button className="primary" disabled={media.busy} aria-label="发送" title={input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
             onClick={()=>void submit()}><Icon name="arrow" size={17}/></button>}
       </div>
     </div>
