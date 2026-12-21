@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "GitBrain capture",
+    "description": "Select text in a DSH chat and choose “摘到 GitBrain” to review the selection and conversation title, then copy a plain-text excerpt for GitBrain. Copying does not import anything, change the chat, or call a model. Importing in GitBrain writes to that browser’s local storage; relevant passages may later be sent to your configured model when you actively continue writing. The excerpt includes only the selected text and conversation title: no message position, URL, or link back to the original message.",
+    "detail": "docs/DETAIL.md"
+  }
+}
