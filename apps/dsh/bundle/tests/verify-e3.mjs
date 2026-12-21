@@ -226,6 +226,7 @@ async function main() {
   await ctrlV(home)
   const preview = home.getByRole('dialog', { name: '核对摘录' })
   await preview.waitFor({ state: 'visible', timeout: 5000 })
+  await home.waitForTimeout(240)
   const previewText = await home.locator('dialog[open] blockquote').textContent()
   const previewTitle = await home.locator('dialog[open] h3').textContent()
   const previewDialogText = await preview.innerText()
@@ -250,7 +251,7 @@ async function main() {
   assert.ok(pasteA)
   assert.equal(pasteA.replace(/\r\n?/g, '\n'), copiedA.raw.replace(/\r\n?/g, '\n'))
   assert.equal(assist.length, 0)
-  await home.screenshot({ path: resolve(outDir, '10-gitbrain-preview-home.png') })
+  await home.screenshot({ path: resolve(outDir, '10-gitbrain-preview-home.png'), animations: 'disabled' })
   record('E3-02', 'actual Windows Ctrl+V on GitBrain home populates the real preview from OS clipboard', true, {
     previewTitle, previewText, inputStayedEmpty: true, routeHashStayedEmpty: true,
     privacyCopyPresent: true, pasteEventEol: pasteA.includes('\r\n') ? 'CRLF' : pasteA.includes('\r') ? 'CR' : 'LF',
@@ -293,7 +294,7 @@ async function main() {
   const homeAfterRoute = new URL(home.url())
   assert.match(homeAfterRoute.hash, /^#[0-9a-f-]{36}$/)
   assert.equal(assist.length, 0)
-  await home.screenshot({ path: resolve(outDir, '11-gitbrain-imported-topic.png') })
+  await home.screenshot({ path: resolve(outDir, '11-gitbrain-imported-topic.png'), animations: 'disabled' })
   record('E3-04', 'home Ctrl+V then confirm imports a new editable topic literally with zero model requests', true, {
     routeChangedToNewTopicUuid: true, titleMatchesSession: true, bodyMatchedSelectionBeforeEdit: true,
     editableAfterImport: true, appendedTextPersisted: true, assistRequests: assist.length,
@@ -326,6 +327,7 @@ async function main() {
   await ctrlV(canvas)
   const canvasPreview = canvas.getByRole('dialog', { name: '核对摘录' })
   await canvasPreview.waitFor({ state: 'visible', timeout: 5000 })
+  await canvas.waitForTimeout(240)
   assert.equal(await canvas.locator('dialog[open] blockquote').textContent(), SENTENCE_B)
   assert.equal(await canvas.locator('dialog[open] h3').textContent(), sessionTitle)
   const canvasWarm = await canvasPreview.evaluate(dialog => ({
@@ -338,7 +340,7 @@ async function main() {
   assert.ok(pasteB)
   assert.equal(pasteB.replace(/\r\n?/g, '\n'), copiedB.raw.replace(/\r\n?/g, '\n'))
   assert.equal(canvasAssist.length, 0)
-  await canvas.screenshot({ path: resolve(outDir, '12-gitbrain-preview-canvas.png') })
+  await canvas.screenshot({ path: resolve(outDir, '12-gitbrain-preview-canvas.png'), animations: 'disabled' })
   record('E3-06', 'actual Ctrl+V on existing /#demo opens preview with the new sentence and session title', true, {
     previewTitle: sessionTitle, previewText: SENTENCE_B,
     pasteEventEol: pasteB.includes('\r\n') ? 'CRLF' : pasteB.includes('\r') ? 'CR' : 'LF',
@@ -377,7 +379,7 @@ async function main() {
   assert.equal(await root.locator('.prose').innerText(), rootBefore)
   assert.equal(new URL(canvas.url()).hash, '#demo')
   assert.equal(canvasAssist.length, 0)
-  await canvas.screenshot({ path: resolve(outDir, '13-gitbrain-imported-node.png') })
+  await canvas.screenshot({ path: resolve(outDir, '13-gitbrain-imported-node.png'), animations: 'disabled' })
   record('E3-08', 'confirming on /#demo adds exactly one literal editable node without altering the root or calling a model', true, {
     childNodes: 1, childTitle: sessionTitle, childTextMatchedSelection: true, childEditable: true,
     rootUnchanged: true, routeHash: '#demo', assistRequests: canvasAssist.length,
@@ -421,7 +423,7 @@ async function main() {
   assert.equal(reducedInfo.backgroundColor, 'rgb(255, 254, 251)')
   assert.equal(reducedInfo.excerptText, SENTENCE_B)
   assert.equal(reducedInfo.title, sessionTitle)
-  await reducedPage.screenshot({ path: resolve(outDir, '16-gitbrain-preview-reduced.png') })
+  await reducedPage.screenshot({ path: resolve(outDir, '16-gitbrain-preview-reduced.png'), animations: 'disabled' })
   await reducedPage.keyboard.press('Escape')
   await reducedDialog.waitFor({ state: 'detached', timeout: 4000 })
   const reducedFocus = await reducedPage.evaluate(() => ({
