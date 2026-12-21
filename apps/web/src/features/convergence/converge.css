@@ -57,11 +57,15 @@
 
 .review-range {background:var(--highlight);border-radius:3px}
 .paper .prose .local-review {margin-block:16px 26px;font-weight:400;user-select:text}
-.paper .prose .local-review .cm-content {user-select:text}
+.review-tools {position:relative;z-index:3;padding:6px 0 10px;background:var(--surface)}
+.review-tools::before {content:"";position:absolute;inset:0 -48px;background:inherit;z-index:-1;pointer-events:none}
+.solo .review-tools {position:sticky;top:0}
+.review-content {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.review-content>input {width:100%}
 .paper .review-caption .review-target {margin-right:auto}
 .paper .review-caption button {padding:5px 7px;flex:none}
-.review>small {color:#656565}
-.review>[role=alert] {margin:0}
+.review-tools>[role=alert] {margin:8px 0 0}
+.review-key .first-change {font-size:var(--small-size);padding:2px 6px}
 .review {font-size:var(--label-size);display:flex;flex-direction:column;gap:12px}
 .review button,.review summary {color:#555}
 .review-caption,.review-target,.review-key {display:flex;align-items:center;gap:9px}
@@ -71,42 +75,38 @@
 .paper .review-caption :is(.primary,.reject) {padding:6px 16px}
 .review-target {min-width:0;white-space:nowrap}
 .review-target span {overflow:hidden;text-overflow:ellipsis;color:#717171}
-.review-key {flex-wrap:wrap;gap:7px}
-.review-key>small {margin-left:auto}
+.review-key {flex-wrap:wrap;gap:7px;color:#717171;margin-top:8px}
+.review-key:empty {display:none}
+.review-key .recycle-note {margin-left:auto}
+.review-key .diff-help {display:inline-flex;align-items:center;gap:5px}
 .change-nav {display:flex;align-items:center;gap:4px}
 .change-nav button {padding:4px}
 .change-nav button:first-child svg {transform:rotate(180deg)}
-.review-key span {font-size:var(--small-size);border-radius:6px;padding:1px 8px}
-.review-key .added {background:#e2f6e9;color:#20653c}
-.review-key .removed {background:#ffe9ea;color:#933631}
-.review-key {margin-bottom:12px}
-.diff-editor[data-empty-base=true] .cm-deletedChunk {display:none}
-.diff-editor,.synth-rendered {background:#f8f8f8;border-radius:14px;overflow:hidden;min-width:0}
-.diff-editor .cm-editor,.synth-rendered {
-  font-size:clamp(16px,var(--reading-size),24px);min-height:clamp(160px,25dvh,260px);max-height:clamp(180px,48dvh,640px);outline:0
+.diff-editor {position:relative}
+.review-key b,.paper .diff-switch {border-radius:7px;font-weight:600;line-height:1.2}
+.review-key b {display:inline-grid;width:20px;height:20px;place-items:center}
+.review-key .added,.paper .diff-switch.add {background:#d6f4e1;color:#12673a}
+.review-key .removed,.paper .diff-switch.remove {background:#ffe3e3;color:#9b3333}
+.paper .diff-switch {
+  position:absolute;left:-37px;transform:translateY(-50%);padding:0;
+  display:grid;place-items:center;width:28px;height:28px;font-size:19px;user-select:none
 }
-.local-review .diff-editor .cm-editor,.local-review .synth-rendered {height:auto;min-height:110px;max-height:46dvh}
-.local-review .diff-editor .cm-scroller {min-height:110px}
-.diff-editor .cm-editor.cm-focused {outline:none}
-.diff-editor .cm-scroller,.synth-rendered {
-  font-family:var(--sans);line-height:1.68;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain
+.paper .diff-switch[aria-pressed=false] {filter:grayscale(.9);opacity:.6;box-shadow:inset 0 0 0 1px #999}
+.paper .diff-switch:hover {opacity:1;filter:brightness(.94)}
+.paper .review-prose {cursor:text}
+.paper .review-prose > [data-change] {
+  background:var(--tint);box-shadow:0 0 0 4px var(--tint);border-radius:5px;
+  transition:opacity .14s,filter .14s
 }
-.synth-rendered {padding:16px 24px}
-.synth-rendered .answer-prose {font-size:inherit}
-.diff-editor .cm-content {padding:14px 0;caret-color:#222}
-.diff-editor .cm-editor .cm-line,.diff-editor .cm-editor .cm-deletedLine {
-  position:relative;padding:0 22px 0 38px;white-space:pre-wrap;overflow-wrap:anywhere
-}
-.diff-editor .cm-editor .cm-deletedChunk {padding:0;background:#ffebeb;color:#6d312d}
-.diff-editor .cm-editor .cm-deletedChunk .cm-deletedText {background:#ffcaca}
-.diff-editor .cm-editor.cm-merge-b .cm-changedLine {background:#e2f6e9;color:#173e27}
-.diff-editor .cm-editor.cm-merge-b .cm-changedText {background:#b4ebc9}
-.diff-editor :is(.cm-deletedLine,.cm-changedLine)::before {
-  position:absolute;left:12px;top:0;color:#20824b;content:"+";font-weight:550;pointer-events:none
-}
-.diff-editor .cm-deletedLine::before {content:"−";color:#b03939}
+.diff-add {--tint:#e1f6e9}
+.diff-remove {--tint:#ffebeb;cursor:default;user-select:text}
+.review-prose .diff-off {opacity:.45;filter:grayscale(.9)}
+.paper .review-prose>.diff-remove + :is(.diff-add,h1,h2,h3,h4,h5,h6) {margin-top:.6em}
+.paper .review-prose > hr[data-change] {height:3px}
+.review [data-change]::selection {background:var(--selected)}
+.review-sources pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .review summary {cursor:pointer;font-weight:500;padding:3px 0}
-.review-sources[open],.synth-history[open] {max-height:185px;overflow:auto}
+.synth-history[open] {max-height:185px;overflow:auto}
 .review-sources pre,.synth-history>div {background:#f4f4f4;border-radius:12px;padding:12px 16px;margin:6px 0}
 .decision-edit {display:grid;max-height:44dvh;overflow:auto;gap:12px;border:0;padding:0;margin:0;min-width:0}
 .review :is(input,textarea,select) {padding:10px 14px;min-width:0;max-width:100%;background:#f4f4f4;border:none;border-radius:12px}
@@ -118,12 +118,12 @@
   .review {gap:8px}
   .review-caption .line {order:1;width:100%;gap:5px;justify-content:flex-end}
   .review-caption .reject {margin-left:auto}
-  .review-key:has(.change-nav)>small {display:none}
+  .review-key .recycle-note {margin-left:0}
+  .review-key {gap:4px}
   .change-nav {margin-left:auto}
   .review-target span {display:none}
   .paper .review-caption :is(.primary,.reject) {padding:6px 10px}
-  .diff-editor .cm-editor .cm-line,.diff-editor .cm-editor .cm-deletedLine {padding-inline:26px 10px}
-  .diff-editor :is(.cm-changedLine,.cm-deletedLine)::before {left:8px}
+  .paper .diff-switch {left:-26px;width:21px;height:23px;font-size:16px}
 }
 @media(max-width:430px) {
   body:has(.board) .switch {gap:0}

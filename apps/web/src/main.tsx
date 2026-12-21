@@ -2,13 +2,11 @@ import type { Version } from './store.ts'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { Markdown } from '@tiptap/markdown'
 import { createPortal } from 'react-dom'
 import { Board, type NodeProps } from './Board.tsx'
 import { Topics, remember } from './Topics.tsx'
 import { Outline, SectionButtons } from './features/document/Outline.tsx'
-import { LiveMarkdown } from './features/document/LiveMarkdown.ts'
+import { documentExtensions } from './features/document/editor.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { parseMarkdown, markdownOf, formulas } from './features/document/markdown.ts'
 import { useWriter } from './features/document/Writer.tsx'
@@ -44,15 +42,15 @@ document.addEventListener('click',event=>{
 },true)
 
 type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
-const extensions = [StarterKit.configure({
-  heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
-}), Markdown, LiveMarkdown, BranchMarks, Outline, ReviewSlot]
+const extensions = [...documentExtensions, BranchMarks, Outline, ReviewSlot]
 
 function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
   const locked=synthesis.locked.has(id)
   const review=synthesis.task?.plan.current===id?synthesis.review:undefined
   const anchor=synthesis.task?.plan.anchor
   const replacing=!!review && synthesis.reviewing && !anchor
+  const visibleReview=!!review && synthesis.reviewing
+  const wasReviewing=useRef(false)
   const picking=!!synthesis.choices
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
@@ -83,6 +81,14 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       setPrevious(undefined)
     }
   })
+  useLayoutEffect(()=>{
+    const justClosed=wasReviewing.current && !visibleReview
+    wasReviewing.current=visibleReview
+    if (!justClosed || !current || focus) return
+    // A discarded long proposal may leave the shortened node above the camera.
+    const rect=editor.view.dom.closest('.paper')?.getBoundingClientRect()
+    if (rect && (rect.bottom<120 || rect.top>innerHeight-80)) reveal()
+  },[visibleReview,current,focus,editor,reveal])
   useEffect(()=>{
     if (!current || focus) return
     const node=editor.view.dom
@@ -92,7 +98,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       frame=requestAnimationFrame(()=>{
         if (editor.isDestroyed || !editor.isFocused || !editor.state.selection.empty || editor.view.composing) return
         const {top,bottom}=editor.view.coordsAtPos(editor.state.selection.head)
-        node.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top,bottom}}))
+        if (bottom>top) node.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top,bottom}}))
       })
     }
     node.addEventListener('input',revealCaret)
@@ -287,20 +293,27 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
         root.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top:editor.view.coordsAtPos(position).top,align:true}}))
       })
     },
+    body:anchor=>{
+      const doc=editor.state.doc
+      if (!anchor) return editor.getJSON()
+      const start=doc.resolve(anchor.from),end=doc.resolve(anchor.to)
+      if (start.sameParent(end) && start.parent.isTextblock)
+        return {type:'doc',content:[start.parent.cut(start.parentOffset,end.parentOffset).toJSON()]}
+      return undefined
+    },
     integration:nodes=>integrationTarget(editor,nodes),
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
       revision:head.number,branches:branches.rows,
       locked:busy || failed || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
-    write(mode,value,refs,anchor) {
-      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
+    write(mode,value,refs,anchor,body) {
+      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor,body)
       if (branch) branches.merge(branch,before)
       setSource(null)
       setDraft(d=>({...d,evidence:[...d.evidence,...evidence(refs,value)]}))
       expand()
     },
-    create(title,markdown,refs) {
-      const body=parseMarkdown(editor,markdown,true)
+    create(title,markdown,refs,body=parseMarkdown(editor,markdown,true)) {
       currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
         quote:title,branch:'',turn:0},false)
     },

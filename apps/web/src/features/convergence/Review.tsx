@@ -1,17 +1,16 @@
-import {lazy,Suspense,useContext,useEffect,useState} from 'react'
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
+import type {JSONContent} from '@tiptap/react'
 import {currentEntries,ranges,type RecordEntry} from '@gitbrain/runtime'
 import {TopicContext} from '../intelligence/client.ts'
-import {Answer} from '../document/Answer.tsx'
+import {DiffEditor,type Result} from './DiffEditor.tsx'
 import {Icon} from '../../icons.tsx'
 import {useDecisionHints} from './hints.ts'
 import {record} from './ledger.ts'
 import type {ReviewData} from './Converge.tsx'
 
-const DiffEditor=lazy(()=>import('./DiffEditor.tsx'))
-
 type Props={
   data:ReviewData;minimized:boolean;minimize:()=>void;reject:()=>void
-  apply:(data:ReviewData,value:string,title:string)=>Promise<void>
+  apply:(data:ReviewData,value:string,title:string,body:JSONContent)=>Promise<void>
   check:(data:ReviewData)=>Promise<void>;finish:(message:string)=>void
 }
 
@@ -21,7 +20,11 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
   const isNew=plan.range==='global'
   const target=nodes[0]!.title||'未命名文稿'
   const [title,setTitle]=useState('整理 · '+target)
-  const [value,setValue]=useState(data.result)
+  const [result,setResult]=useState<Result>()
+  const value=result?.value??data.result
+  const [step,setStep]=useState(1)
+  const steps=result?.steps??0
+  const region=useRef<HTMLDivElement>(null)
   const [formatted,setFormatted]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -34,8 +37,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
   const entries=currentEntries(log)
   const active=entries.filter(x=>x.status==='active')
   const candidates=useDecisionHints(decisions?decision:'',log)
-  const unchanged=value.trim()===original.trim()
-  const blocked=decisions?!decision.trim() || !reason.trim():!value.trim() || unchanged
+  const blocked=decisions?!decision.trim() || !reason.trim():!result || !value.trim() || result.unchanged
 
   async function save(retire?:RecordEntry) {
     if (busy || (!retire && blocked)) return
@@ -43,7 +45,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
     setError('')
     try {
       if (!decisions) {
-        await apply({...data,log},value.trim(),title.trim()||'画布整理')
+        if (result) await apply({...data,log},value.trim(),title.trim()||'画布整理',result.body)
         return
       }
       await check({...data,log})
@@ -71,26 +73,79 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
   })
-  if (minimized) return null
-  return <div role="region" aria-label={decisions?'决策记录':'收束预览'} className={plan.anchor?'review local-review':'review'}>
-      <div className="review-caption">
-        <div className="review-target"><Icon name="converge"/>{decisions?'决策记录':label}{isNew && <span>{nodes.length} 个节点</span>}</div>
-        {!decisions && <button onClick={()=>setFormatted(!formatted)}><Icon name={formatted?'compare':'page'}/>
-          {formatted?'返回差异':'预览排版'}</button>}
-        <div className="line">
-          {!data.decisions && <button disabled={busy} onClick={()=>{
-            if (!decisions) setDecision(value)
-            setDecisions(!decisions);setError('')
-          }}>{decisions?'返回差异':'记为决策'}</button>}
-          <button className="reject" onClick={reject} disabled={busy}>{decisions?'取消':'拒绝'}</button>
-          <button className="primary" disabled={busy || blocked} onClick={()=>void save()}>
-            <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':'接受'}
-          </button>
+  useLayoutEffect(()=>{
+    const root=region.current
+    const tools=root?.querySelector<HTMLElement>('.review-tools')
+    if (!root || !tools || minimized) return
+    // The board pans by transforms, so native sticky positioning only works
+    // in the solo reader. Pin the tools inside this review, in canvas units.
+    const pin=()=>{
+      const box=root.getBoundingClientRect()
+      const scale=box.width/root.offsetWidth
+      if (!scale || root.closest('.solo')) {tools.style.transform='';return}
+      const top=root.closest('.board')!.getBoundingClientRect().top
+      const shift=Math.max(0,Math.min((top-box.top)/scale,root.offsetHeight-tools.offsetHeight))
+      tools.style.transform='translateY('+shift+'px)'
+    }
+    const observer=new ResizeObserver(pin)
+    observer.observe(root)
+    window.addEventListener('gitbrain:camera',pin)
+    pin()
+    return ()=>{observer.disconnect();window.removeEventListener('gitbrain:camera',pin)}
+  },[minimized])
+  // Jump to a distant first change once. Never interrupt reading or typing
+  // when local edits cause the diff to be recomputed.
+  const ready=!!result
+  useEffect(()=>{
+    if (!ready || minimized || decisions) return
+    const frame=requestAnimationFrame(()=>{
+      const first=region.current?.querySelector<HTMLElement>('[data-step="1"]')
+      if (first && first.getBoundingClientRect().top>innerHeight-100) jump(0)
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[ready,minimized,decisions])
+  function jump(delta:number) {
+    if (!steps) return
+    const next=delta?(Math.min(steps,step)-1+delta+steps)%steps+1:1
+    const el=region.current?.querySelector<HTMLElement>('[data-step="'+next+'"]')
+    if (!el) return
+    setStep(next)
+    const top=el.getBoundingClientRect().top
+    if (el.closest('.solo')) el.closest('main')?.scrollBy(0,top-180)
+    else el.dispatchEvent(new CustomEvent('gitbrain:reveal',{bubbles:true,detail:{top,align:true}}))
+  }
+  return <div ref={region} hidden={minimized} role="region" aria-label={decisions?'决策记录':'收束预览'} className={plan.anchor?'review local-review':'review'}>
+      <div className="review-tools">
+        <div className="review-caption">
+          <div className="review-target"><Icon name="converge"/>{decisions?'决策记录':label}{isNew && <span>{nodes.length} 个节点</span>}</div>
+          {!decisions && <button onClick={()=>setFormatted(!formatted)}><Icon name={formatted?'compare':'page'}/>
+            {formatted?'返回差异':'预览排版'}</button>}
+          <div className="line">
+            {!data.decisions && <button disabled={busy || (!decisions && !value.trim())} onClick={()=>{
+              if (!decisions) setDecision(value)
+              setDecisions(!decisions);setError('')
+            }}>{decisions?'返回差异':'记为决策'}</button>}
+            <button className="reject" onClick={reject} disabled={busy}>{decisions?'取消':'拒绝'}</button>
+            <button className="primary" disabled={busy || blocked} onClick={()=>void save()}>
+              <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':'接受'}
+            </button>
+          </div>
+          <button disabled={busy} onClick={close} aria-label={data.decisions?'关闭决策记录':'暂时收起预览'}><Icon name="down"/></button>
         </div>
-        <button disabled={busy} onClick={close} aria-label={data.decisions?'关闭决策记录':'暂时收起预览'}><Icon name="down"/></button>
+        {!decisions && <div className="review-key">
+          {!formatted && steps>0 && <small className="diff-help">点 <b className="added">＋</b>{original && <> <b className="removed">−</b></>} 切换改动</small>}
+          {!formatted && steps===1 && <button className="first-change" onClick={()=>jump(0)}>定位改动</button>}
+          {!formatted && steps>1 && <div className="change-nav">
+            <button aria-label="上一处改动" onClick={()=>jump(-1)}><Icon name="down" size={16}/></button>
+            <small>{Math.min(steps,step)} / {steps}</small>
+            <button aria-label="下一处改动" onClick={()=>jump(1)}><Icon name="down" size={16}/></button>
+          </div>}
+          {!!result?.off && <small>已停用 {result.off} 项</small>}
+          {result?.unchanged && <small>正文无改动</small>}
+          {data.remove.length>0 && <small className="recycle-note">接受后，{data.remove.length} 个来源节点移入「已删除节点」</small>}
+        </div>}
+        {error && <p role="alert">{error}</p>}
       </div>
-      {!decisions && data.remove.length>0 && <small>接受后，{data.remove.length} 个来源节点将移入「已删除节点」。</small>}
-      {error && <p role="alert">{error}</p>}
       {decisions?<fieldset disabled={busy} className="decision-edit">
         <p>{plan.range==='global'?'适用于整个话题':plan.anchor?'适用于原选区':'适用于目标节点'}，只更新决策记录，正文不变。</p>
         <textarea aria-label="决定内容" rows={3} value={decision} onChange={e=>setDecision(e.target.value)} placeholder="写下要保留的决定"/>
@@ -115,17 +170,15 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
               void save(entry):setWithdraw(entry.id)}>{withdraw===entry.id?'确认撤回':'撤回决策'}</button>}
           </div>)}
         </details>
-      </fieldset>:<>
+      </fieldset>:null}
+      {!data.decisions && <div className="review-content" hidden={decisions}>
         {isNew && <input aria-label="新节点标题" value={title} onChange={e=>setTitle(e.target.value)} placeholder="新节点标题"/>}
-        <div hidden={formatted} className="review-work" inert={busy}>
-          <Suspense fallback={<p>正在加载对比编辑器…</p>}>
-            <DiffEditor original={original} initial={value} change={setValue}/>
-          </Suspense>
+        <div className="review-work" inert={busy}>
+          <DiffEditor data={data} formatted={formatted} change={setResult}/>
         </div>
-        {formatted && <div className="synth-rendered"><Answer value={value}/></div>}
         <details className="review-sources"><summary>来源 · {refs.length} 份材料</summary>
           {refs.map((s,i)=><div key={i}><strong>{s.label}</strong><pre>{s.text}</pre></div>)}
         </details>
-      </>}
+      </div>}
     </div>
 }

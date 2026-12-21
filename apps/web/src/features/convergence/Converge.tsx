@@ -1,3 +1,4 @@
+import type {JSONContent} from '@tiptap/react'
 import {useContext,useEffect,useRef,useState} from 'react'
 import {
   collect, completedAnswer, convergenceInput, decisionContext, generationSlot, planFor,
@@ -11,6 +12,7 @@ import {Review} from './Review.tsx'
 
 export type ReviewData={
   plan:Plan; nodes:SnapshotNode[]; refs:SourceRef[]; log:RecordEntry[]
+  base?:JSONContent;body?:JSONContent
   label:string; original:string; result:string; decisions:boolean; remove:string[]
 }
 type Task={plan:Plan; label:string; review?:ReviewData}
@@ -106,7 +108,8 @@ export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,
         plan.range==='global'?'合成新节点':'整理本节点'
       const original=plan.range==='global'?'':plan.anchor?.text??nodes[0]!.markdown
       const remove=intent.kind==='merge'||intent.kind==='absorb'?plan.ids.slice(1):[]
-      const review:ReviewData={plan,nodes,log,refs,label,original,result:original,decisions:!!decisions,remove}
+      const base=plan.range!=='global'?registry.get(plan.current)!.body(plan.anchor):undefined
+      const review:ReviewData={plan,base,nodes,log,refs,label,original,result:original,decisions:!!decisions,remove}
       const pending={plan,label}
       setTask({...pending,review:manual?review:undefined})
       setSelection(undefined)
@@ -135,14 +138,14 @@ export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,
       }
     } finally { if(ticket.current()) ticket.finish() }
   }
-  async function apply(data:ReviewData,value:string,title:string){
+  async function apply(data:ReviewData,value:string,title:string,body:JSONContent){
     await check(data)
     if (!live.current) return
     const {plan,refs}=data
     const target=registry.get(plan.current)!
-    if (plan.range==='global') target.create(title,value,refs)
+    if (plan.range==='global') target.create(title,value,refs,body)
     else {
-      commit(data,()=>target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor))
+      commit(data,()=>target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor,body))
       if (!plan.anchor) target.reveal()
     }
     finish(data.remove.length?'已写入草稿，'+data.remove.length+' 个来源节点可从「已删除节点」恢复':
