@@ -478,3 +478,40 @@ test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 3
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+test('low-height zoom proxies keep both actions and the promise inside the first viewport', async ({ page }) => {
+  // These are layout proxies for 1440×900 and 1920×1080 at 200% zoom, not a
+  // substitute for real browser zoom/text-only enlargement (still unverified).
+  for (const viewport of [{ width: 720, height: 450 }, { width: 960, height: 540 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    const field = page.getByLabel('开启话题')
+    await field.fill('先做 Web 原型\n再验证真实摘录')
+    const promise = await boxOf(page, '#gb-promise')
+    const primary = await boxOf(page, '.gb-button-primary')
+    const secondary = await boxOf(page, '.gb-button-secondary')
+    for (const box of [promise, primary, secondary]) {
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5)
+    }
+    expect(primary.height).toBeGreaterThanOrEqual(44)
+    expect(secondary.height).toBeGreaterThanOrEqual(44)
+    expect(promise.y + promise.height).toBeLessThanOrEqual(primary.y + 0.5)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
+  }
+
+  // At UI 20 the compact layout still leaves both actions visible.
+  const settings = await page.context().newPage()
+  await settings.setViewportSize({ width: 720, height: 450 })
+  await settings.addInitScript(() => localStorage.setItem('gitbrain:display:1', JSON.stringify({ reading: 20, ui: 20 })))
+  await settings.goto('/')
+  await settings.getByLabel('开启话题').fill('先做 Web 原型\n再验证真实摘录')
+  for (const selector of ['.gb-button-primary', '.gb-button-secondary']) {
+    const box = await settings.locator(selector).boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.y + box!.height).toBeLessThanOrEqual(450.5)
+  }
+  await settings.close()
+})

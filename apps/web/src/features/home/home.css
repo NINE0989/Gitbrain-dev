@@ -780,10 +780,15 @@
   .home.gb-home .gb-keyhint > span { gap: 4px; }
 }
 
-/* 720×450 is only a layout proxy for 200% zoom, not a zoom test itself. */
-@media (max-height: 560px) and (min-width: 761px) {
-  .home.gb-home main, .gb-handoff-body { padding-top: clamp(28px, 7dvh, 60px); }
-  .home.gb-home .wave, .gb-handoff .wave { width: clamp(196px, 19vw, 260px); margin-bottom: 18px; }
+/* Low-height windows keep the promise and both actions above the fold.
+ * 720×450 and 960×540 approximate 1440×900 / 1920×1080 at 200% zoom, but are
+ * layout proxies only; real browser zoom and text-only enlargement stay U. */
+@media (max-height: 560px) and (min-width: 480px) {
+  .home.gb-home main, .gb-handoff-body { padding-top: clamp(20px, 6dvh, 44px); padding-bottom: 16px; }
+  .home.gb-home .wave, .gb-handoff .wave { width: clamp(168px, 34dvh, 248px); margin-bottom: 12px; }
+  .home.gb-home, .gb-handoff { --gb-promise-gap: 14px; }
+  .home.gb-home .gb-controls { margin-top: 12px; }
+  .home.gb-home .gb-footer { margin-top: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
