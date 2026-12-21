@@ -15,9 +15,10 @@
 | `npm run typecheck` | 退出 0 |
 | `npm test` | 39 项：**38 通过，0 失败，1 跳过**（跳过项是既有 BGE 本地权重测试，本次未安装可选权重） |
 | `npm run build -w @gitbrain/web` | 退出 0；Vite 生产构建 |
-| 全部浏览器测试（2026-12-21 主代理独立复跑） | **78 通过，0 失败，1 跳过，约 3.4 分钟**（`--workers=1`；跳过项是既有的可选本地权重检索测试） |
+| 全部浏览器测试（2026-12-21 主代理独立复跑，返工后最终值） | **87 通过，0 失败，1 跳过（共 88 项，约 3.9 分钟）**（`--workers=1`；跳过项是既有的可选本地权重检索测试） |
 | 原有三组回归 `topic` / `capture` / `settings` | **11/11 通过**，原测试文件未修改 |
-| 新增首页测试 `home-ui` / `home-handoff` | **23/23 通过**（13 + 10） |
+| 新增首页测试 `home-ui` / `home-handoff` | **24/24 通过**（14 + 10，含低高度缩放代理） |
+| 新增摘录接收/预览测试 `capture-crlf` | **8/8 通过**：CRLF/CR/LF 协议矩阵、32,000 边界、失败重试、画布节点、焦点归还、暖纸预览与减少动效、**真实系统剪贴板 + 真实 Control+V** |
 | 基线对照 | 改动前 `npm run check` 通过，三个相关旧测试文件 11/11 通过；首页仍存在下文 §4 的问题 |
 
 复跑命令（在干净检出、无嵌套 worktree 时）：
@@ -51,7 +52,7 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 - 主组从固定上沿自然向下排，**不再随内容高度整组重新垂直居中**：单行、多行或长文增长时，页头与墨脉的 y 坐标保持不变，只让文字/操作向下生长。
 - 多行/折行文字左对齐，每行有稳定起点；输入块仍位于页面中轴。草稿高度上限约 34dvh，更长时在输入区内滚动，结果说明与两个按钮留在视野内。
 - 应用内「界面字号」真实影响首页：UI 16 → 20 时，1440 桌面主输入 35.28 → 39.68px、结果说明 16 → 20px、按钮 15 → 18px；390 窄屏主输入 26 → 30.4px、说明 16 → 20px。390 下大字号邀请自然折成两个完整短句，不裁切。
-- 正常动效仅为 8 秒周期的轻微呼吸与 120ms 级别的线/色反馈；`prefers-reduced-motion: reduce` 下全部停止，不新增首屏 600ms 入场仪式。
+- 正常动效仅为 8 秒周期的轻微呼吸与 120ms 级别的线/色反馈；`prefers-reduced-motion: reduce` 下首页墨脉、落笔线、按钮反馈、交接层与新增核对预览的淡入均停止。该规则只作用于首页/核对摘录作用域，未改全局共享 dialog；不新增首屏 600ms 入场仪式。
 
 ### 2.3 最近话题不再把示例伪装成历史
 
@@ -68,6 +69,16 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 - 交接层 `pointer-events: none`、无可聚焦元素；视觉部分 `aria-hidden`，只留一个短 `role="status"`。它不延迟 Board 挂载，Board 的等待文案、骨架、停止按钮与错误重试保持原样，且可在覆盖层仍在时被点击/聚焦。用 `elementFromPoint` 验证停止按钮可命中并成功停止。
 - Board 真正提交并绘出第一帧（双 rAF）后，交接层仅以 180ms 透明度淡出；减少动态效果时直接移除。`doc.history()` 失败或正文流出错时立即让出，`role="alert"` 与返回入口不被遮挡，锁被释放可重新提交。
 - 点最近话题、示例或粘贴导入**不会**触发假交接；返回首页不重播入场，可再次提交。
+
+### 2.5 核对摘录收尾与 Windows 真实粘贴（评估返工）
+
+首页的“粘贴 → 核对 → 确认”不再在门口换成旧式白色弹窗，而是同一张暖纸上的 **“核对摘录”校样卡**：暖纸底 `#fffefb`、深墨文字、朱砂细侧线 `#a64b35`、墨色圆角主按钮与清晰分隔；原文仍是字面 `<blockquote>`，可独立滚动，不被 Markdown/HTML 渲染。它只作用于这个预览，不改共享 `Overlay` 或其它弹窗。
+
+- **Windows 真实可用**：首页分支也带上了接收端 `\r\n`/`\r`→`\n` 归一化（与 DSH 分支相同的两提交内容）。真实系统剪贴板写入合法 LF 协议、Windows 回读 CRLF 后，真实 `Control+V` 在首页分支单独即可弹预览；取消不改输入/路由，重试确认后只新建一个可编辑话题，`/api/assist` 为 0。
+- **焦点归还**：打开预览前记住当前输入控件；Escape、取消、关闭、点遮罩以及格式错误后关闭，都把焦点还给原输入区（自动测试覆盖；`activeElement` 为「开启话题」）。不再落回 `BODY`；成功导入走导航，不强行聚焦旧输入。
+- **减少动效**：预览正常为 160ms 轻微透明度/上移入场；`prefers-reduced-motion: reduce` 下该 dialog 与遮罩的 `animation` 为 `none`（0s），内容/焦点/状态不受影响。
+- **低高度/大字号**：`720×450` 与 `960×540` 的 200% 缩放布局代理下，输入后承诺句与两个 44px 按钮完整留在首屏，页脚可纵向滚动；真实浏览器 200% 缩放/仅文本放大仍为未验 **U**。
+- **证据/口径**：这是对独立评估 P2-01/P2-02/P2-04/P2-05 与 P1-01 分支依赖的返工。视觉与焦点测试只证明 DOM/计算样式/键盘行为，不等于真实读屏器或完整 WCAG 审计。
 
 ## 3. 时序与关键量测
 
@@ -92,6 +103,10 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 | 320×640 | 无 | 22px | 16px | 同上 | 空态/单行首屏完整；多行或 UI20 时页脚示例链接需纵向滚动，输入/说明/按钮仍在首屏 |
 | 1440×900，UI 20 | 无 | 39.68px | 20px | 高 45.2px | 品牌/最近/设置不挤坏 |
 | 390×844，UI 20 | 无 | 30.4px | 20px | 高 45.2px | 大字自然换行，不横向滚动 |
+| 720×450（缩放布局代理） | 无 | 26px | 16px | 150×44 / 152×44px | 输入两行后承诺底 304、按钮底 360 < 450；页脚底 463 可滚动，主操作完整在首屏 |
+| 960×540（缩放布局代理） | 无 | 32px | 16px | 150×44 / 152×44px | 按钮底 378、页脚底 443 < 540；全页无纵向溢出 |
+
+**核对预览实测（最终 DOM）：** 1440 卡片 600px 宽、暖纸底 `rgb(255,254,251)`、标题 `rgb(35,33,31)`、原文边线 `rgb(166,75,53)`，普通入场 `gb-review-in`；reduce 下 `animation-name:none`、`animation-duration:0s`。390 下卡片 x=19..371（宽 352）、y≈148..696、文档宽 390 无横向溢出。关闭方式 Escape/取消/关闭/遮罩后焦点均回到「开启话题」。
 
 **最终 DOM 计算对比度（sRGB）：** 墨字/纸 15.23:1，soft 文字/纸 6.82:1，主按钮文字/底 14.89:1，次按钮边界/纸 3.47:1，品牌标白图标/深灰底 13.2:1。均高于各自适用文本/非文字界面边界目标；这不是完整 WCAG 审计。
 
@@ -106,6 +121,10 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 | 「最近话题」只有示例且冒充历史 | 基线 `recent-open.png` | 实际条目与示例分组，页脚示例入口；有/无条目、长标题、键盘路径测试 |
 | 非空 Enter 卸载首页到 Board 出现约 230ms 空白 | 基线页面内时序探针 | Topics 交接层 + 同步提交锁；新时序探针 + 10 项交接测试；若 E2 不稳原计划整项撤回，本轮实测通过 |
 | 320 多行/UI20 页脚低于首屏 | 320 设计极限 | 页面可纵向滚动、无裁切；输入内部滚动且承诺/按钮留在首屏；记录为取舍 |
+| **首页分支单独**在 Windows 真实 Ctrl+V 被旧接收端忽略（P1-01） | 独立评估 E4；CRLF 对旧 LF-only 前缀不匹配 | 首页分支同步纳入 CRLF 归一化、预览文案/视觉/焦点修复与测试；真实系统剪贴板+Control+V 回归 1 项通过，另有合成 CRLF/LF/CR 矩阵 5 项通过 |
+| 预览关闭后焦点落回 BODY（P2-01） | 独立评估；共享 Overlay 关闭未归还 | `PasteBridge` 记录触发控件并在非成功关闭路径 rAF 归还；Escape/取消/关闭/遮罩/错误 5 路测试通过 |
+| 720×450 缩放代理下按钮在首屏外；旧注释与断点不符（P2-02） | 独立评估实测 controls bottom=474.9 > 450 | 低高度 `max-height:560px && min-width:480px` 收紧留白/墨脉并修正注释；新增 720×450、960×540 与 UI20 回归；按钮底 360/378 |
+| 核对预览与首页视觉割裂、reduce 淡入未覆盖（P2-04/05） | 独立评估：暖纸首页后出现旧白/冷紫弹窗；全局 `dialog` 动画仍淡入 | 预览采用 scoped 暖纸校样卡与统一墨色按钮；reduce 下关闭预览动画；已实拍 1440/390 并检查 computed style |
 
 ## 5. 未测、风险与边界
 
@@ -115,8 +134,8 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 2. **真实中文输入法与浏览器矩阵**：仅 Edge Chromium + `isComposing`/`keyCode 229` 合成回归（含 Safari 事件顺序模拟）；未用微软拼音/苹果拼音真机手测，未跑 Safari/Firefox。下游「继续话题」的 IME 守卫不在本分支范围，仍需负责人/成员三跟进。
 3. **真实触屏与软键盘**：仅 Playwright `hasTouch` Chromium 仿真按下真实按钮；真实手机键盘高度/可见性/`enterKeyHint` 表现未测。
 4. **真实读屏器、200% 浏览器缩放、仅文本放大、文本间距覆盖**：验证了语义属性、键盘顺序的一部分、320 CSS 重排与界面字号 20，但未实际用 NVDA/Narrator 或 200% 系统缩放；不声称完整 WCAG 2.2 AA。
-5. **视觉质量**：有同条件前后截图、独立评估师待复核；最终审美取舍由用户/负责人面对真实成品判断，作者不给自己“漂亮已完成”的分数。
-6. **范围外且本轮未做**：粘贴预览的视觉重做、导入后落地提示与自动焦点、暖纸版预览、任何 Board/Writer/图标/公共接口修改。预览 CRLF 与文案在 `feat/dsh-plugin` 分支独立交付；两条合并后应按集成树复验跨端路径。
+5. **视觉质量**：独立评估在返工前给主视觉“3 良好、接近优秀”，主要保留是核对预览与首页语言割裂；返工已把核对预览统一为同纸墨体系（1440/390 实拍），最终档位仍由评估师/用户对照新版判断，作者不给自己“优秀”的分数。
+6. **范围外且仍未做**：导入成功后的“已放好”落地提示与自动焦点（成功导入后按导航进入新话题，不强行聚焦旧输入）；任何 Board/Writer/图标/公共接口改动。预览焦点归还仅覆盖取消/关闭/错误路径，不应写成“导入后焦点体验已完成”。共享 `PasteBridge` 同样带入 `feat/dsh-plugin` PR，两处内容一致、由负责人协调合并顺序；两条合并后的集成树由主代理与评估师复验。
 7. **性能结论**：单次本地加载/时序只作诊断，无 p75 LCP/INP/CLS 或移动真机指标；构建的既有大块警告仍存在（Web JS 约 1.07MB 未压缩），本分支未做代码分割。
 
 ## 6. 截图与复现
@@ -139,8 +158,17 @@ npx playwright test --config=scripts/playwright.home.config.ts --reporter=line -
 
 现在：提交瞬间的交接层与 Board 就绪后的淡出中段（真实流程抓帧；holding 视觉截图用冻结 rAF 保持不透明，时序另由上表真实探针测得）
 ![交接层 holding](../media/member-02/home-handoff-holding-1440.png)
+
 ![交接层淡出与 Board](../media/member-02/home-handoff-revealing-1440.png)
 
 更多对照：320 空态 [截图](../media/member-02/home-empty-320.png)、390 输入态 [截图](../media/member-02/home-typing-390.png)、界面字号 20 [截图](../media/member-02/home-ui20-empty-1440.png)、交接完成后画布 [截图](../media/member-02/home-board-after-submit-1440.png)。可用 `node scripts/capture-home.mjs` 在自己的端口重新生成完整截图与量测；它自起停预览，不占用既有服务。
 
-**改动文件**：`apps/web/src/Topics.tsx`、`apps/web/src/features/home/{Home.tsx,HomeHandoff.tsx,home.css}`、`tests/home-{ui,handoff}.spec.ts`、`scripts/{capture-home.mjs,playwright.home.config.ts}`，以及本报告与媒体。未改旧测试、共享 CSS、`main.tsx`、`Board.tsx`、`Writer.tsx`、`icons.tsx`、`PasteBridge.tsx`、`packages/**`、根配置/锁文件。
+现在：返工后的暖纸「核对摘录」预览（1440 / 390）
+![暖纸核对摘录预览 1440](../media/member-02/home-preview-1440.png)
+
+![暖纸核对摘录预览 390](../media/member-02/home-preview-390.png)
+
+现在：720×450 低高度缩放代理，承诺与两个动作完整在首屏
+![720×450 缩放代理](../media/member-02/home-zoom-proxy-720x450.png)
+
+**改动文件**：`apps/web/src/Topics.tsx`、`apps/web/src/features/home/{Home.tsx,HomeHandoff.tsx,home.css}`、`apps/web/src/features/bridge/PasteBridge.tsx`（共享接收端 CRLF、预览文案/视觉/焦点/减少动效）、`tests/home-{ui,handoff}.spec.ts`、`tests/capture-crlf.spec.ts`、`scripts/{capture-home.mjs,playwright.home.config.ts}`，以及本报告与媒体。未改旧三组测试、共享 CSS、`main.tsx`、`Board.tsx`、`Writer.tsx`、`icons.tsx`、`packages/**`、根配置/锁文件。共享 `PasteBridge` 改动同时出现在 DSH 分支的交付中，PR 说明已明示。
