@@ -1,0 +1,795 @@
+/*
+ * GitBrain home — scoped warm paper, ink and the handoff sheet.
+ *
+ * This sheet is imported through Home.tsx, which the app imports before the
+ * shared stylesheets, so no rule relies on source order: everything is anchored
+ * on .home.gb-home (or .gb-handoff) and overrides the old .home rules explicitly.
+ * Shared tokens, the Board and the canvas are untouched.
+ */
+
+.home.gb-home,
+.gb-handoff {
+  --gb-paper: #faf9f5;
+  --gb-paper-raised: #fffefb;
+  --gb-ink: #23211f;
+  --gb-ink-soft: #5b574f;
+  --gb-ink-muted: #6c675e;
+  --gb-rule: #d8d3c9;
+  --gb-rule-strong: #8b857b;
+  --gb-wash: #f1eee7;
+  --gb-action: #25231f;
+  --gb-action-ink: #faf9f5;
+  --gb-focus: #23211f;
+  --gb-prompt-size: calc(clamp(32px, 2.45vw, 36px) + (var(--ui-size, 16px) - 16px) * 1.1);
+  --gb-promise-size: calc(16px + (var(--ui-size, 16px) - 16px));
+  --gb-promise-gap: clamp(22px, 2.8dvh, 26px);
+  --gb-small-size: calc(14px + (var(--ui-size, 16px) - 16px) * 0.6);
+}
+
+/* Keep the two halves of a short phrase on one line when the paper narrows. */
+.home.gb-home .gb-nowrap { white-space: nowrap; }
+
+/* ---------- Paper, header, wave ---------- */
+
+.home.gb-home {
+  position: relative;
+  min-height: 100dvh;
+  color: var(--gb-ink);
+  background:
+    radial-gradient(ellipse 44% 32% at 50% 31%, rgba(241, 238, 231, 0.9) 0%, rgba(241, 238, 231, 0) 72%),
+    var(--gb-paper);
+}
+
+.home.gb-home header {
+  position: relative;
+  z-index: 10;
+  height: 78px;
+  padding: 0 clamp(18px, 3vw, 44px);
+  gap: 14px;
+  background: transparent;
+  border: 0;
+}
+
+.home.gb-home .brand {
+  gap: 9px;
+  color: var(--gb-ink);
+  font-size: calc(var(--ui-size, 16px) + 5px);
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+
+/* The existing black-on-white mark is part of the brand; do not repaint it. */
+.home.gb-home .brand span,
+.gb-handoff .brand span {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  background: rgb(48, 48, 48);
+}
+
+.home.gb-home .recent {
+  position: static;
+  margin-left: auto;
+  color: var(--gb-ink-soft);
+}
+
+.home.gb-home .recent > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--gb-ink-soft);
+  font-size: calc(16px + (var(--ui-size, 16px) - 16px) * 0.5);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.home.gb-home .recent > button:hover,
+.home.gb-home .recent > button[aria-expanded="true"] {
+  background: var(--gb-wash);
+  color: var(--gb-ink);
+}
+
+.home.gb-home .settings-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--gb-ink-soft);
+}
+
+.home.gb-home .settings-button:hover {
+  background: var(--gb-wash);
+  color: var(--gb-ink);
+}
+
+.home.gb-home button:focus-visible,
+.home.gb-home a:focus-visible {
+  outline: 2px solid var(--gb-focus);
+  outline-offset: 3px;
+}
+
+.home.gb-home main {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: min(760px, calc(100vw - 40px));
+  min-height: calc(100dvh - 78px);
+  margin: 0 auto;
+  padding: clamp(84px, 17.5dvh, 172px) 0 clamp(32px, 5dvh, 56px);
+}
+
+.home.gb-home .wave {
+  width: clamp(232px, 25vw, 340px);
+  height: auto;
+  margin: 0 auto clamp(20px, 2.6dvh, 26px);
+  overflow: visible;
+}
+
+.home.gb-home .wave path {
+  transform-origin: center;
+  animation: gb-ink-breathe 8s ease-in-out infinite alternate;
+}
+
+.home.gb-home .wave path:nth-of-type(3n) { animation-delay: -2.6s; }
+.home.gb-home .wave path:nth-of-type(3n + 1) { animation-delay: -5.2s; }
+
+@keyframes gb-ink-breathe {
+  from { transform: scaleY(0.975); }
+  to { transform: scaleY(1.02); }
+}
+
+/* ---------- The prompt: one column, fixed top, natural growth ---------- */
+
+.home.gb-home .prompt-entry {
+  position: relative;
+  display: grid;
+  width: 100%;
+  color: var(--gb-ink);
+  font-size: var(--gb-prompt-size);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+}
+
+.home.gb-home .prompt-entry > textarea {
+  grid-area: 1 / 1;
+  display: block;
+  align-self: start;
+  width: 100%;
+  min-height: 1.55em;
+  max-height: 34dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  field-sizing: content;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  text-align: left;
+  color: var(--gb-ink);
+  caret-color: var(--gb-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A hint is only rendered while the field is literally empty. Typing even a
+ * space unmounts it, so the native caret takes over immediately. */
+.home.gb-home .prompt-entry:has(.prompt-hint) > textarea {
+  caret-color: transparent;
+}
+
+.home.gb-home .prompt-hint {
+  grid-area: 1 / 1;
+  align-self: center;
+  position: static;
+  inset: auto;
+  display: block;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  color: var(--gb-ink-soft);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+.home.gb-home .prompt-hint::before {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.08em;
+  margin: 0 0.2em 0 calc(-0.2em - 2px);
+  border-radius: 2px;
+  vertical-align: -0.17em;
+  background: var(--gb-ink);
+  opacity: 0;
+}
+
+/* The blink animation comes from the shared sheet (and stops under reduced
+ * motion there); this rule only takes over the caret's colour and position. */
+.home.gb-home .prompt-entry:focus-within .prompt-hint::before {
+  opacity: 1;
+}
+
+/* 落笔线 — a thin baseline that gathers the column together. */
+.home.gb-home .prompt-entry::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: min(420px, 78%);
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent 0%, var(--gb-rule-strong) 16%,
+    var(--gb-ink-soft) 50%, var(--gb-rule-strong) 84%, transparent 100%);
+  opacity: 0.46;
+  transition: opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.home.gb-home .prompt-entry:focus-within::after {
+  opacity: 0.95;
+}
+
+/* ---------- Promise, help, actions ---------- */
+
+.home.gb-home .gb-promise {
+  margin: var(--gb-promise-gap) 0 0;
+  text-align: center;
+  color: var(--gb-ink-soft);
+  font-size: var(--gb-promise-size);
+  font-weight: 450;
+  line-height: 1.65;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+
+.home.gb-home .gb-promise .gb-clause { display: inline; }
+
+.home.gb-home .gb-promise strong {
+  color: var(--gb-ink);
+  font-weight: 600;
+}
+
+/* Fixed-height slot: the keycaps, the refusal line and the two real buttons
+ * replace one another without moving the promise above or the folio below. */
+.home.gb-home .gb-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  min-height: 44px;
+  margin-top: 18px;
+  color: var(--gb-ink-soft);
+  font-size: var(--gb-small-size);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.home.gb-home .gb-keyhint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  color: var(--gb-ink-soft);
+  line-height: 1.6;
+}
+
+.home.gb-home .gb-keyhint > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.home.gb-home .gb-touch-hint {
+  display: none;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.home.gb-home kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--gb-rule);
+  border-radius: 6px;
+  background: #f5f2eb;
+  box-shadow: none;
+  color: var(--gb-ink-soft);
+  font-family: var(--sans);
+  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.45);
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.home.gb-home .gb-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 4px;
+  color: var(--gb-ink-soft);
+  font-size: var(--gb-small-size);
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.home.gb-home .gb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.home.gb-home .gb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: calc(15px + (var(--ui-size, 16px) - 16px) * 0.75);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+
+.home.gb-home .gb-button kbd {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  opacity: 0.7;
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.home.gb-home .gb-button-primary {
+  background: var(--gb-action);
+  border: 1px solid var(--gb-action);
+  color: var(--gb-action-ink);
+}
+
+.home.gb-home .gb-button-primary:hover:not(:disabled) {
+  background: #141311;
+  border-color: #141311;
+  color: var(--gb-action-ink);
+}
+
+.home.gb-home .gb-button-primary:active {
+  background: #0e0d0c;
+}
+
+.home.gb-home .gb-button-secondary {
+  background: transparent;
+  border: 1px solid var(--gb-rule-strong);
+  color: var(--gb-ink);
+}
+
+.home.gb-home .gb-button-secondary:hover:not(:disabled) {
+  background: var(--gb-wash);
+  border-color: var(--gb-ink-soft);
+  color: var(--gb-ink);
+}
+
+.home.gb-home .gb-button:focus-visible {
+  outline: 2px solid var(--gb-focus);
+  outline-offset: 3px;
+}
+
+/* ---------- Folio: the quiet dsh note and the example link ---------- */
+
+.home.gb-home .gb-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  width: 100%;
+  margin: clamp(22px, 3.4dvh, 32px) 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--gb-ink-soft);
+  font-size: var(--gb-small-size);
+  font-weight: 400;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.home.gb-home .gb-dsh-note {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.home.gb-home .gb-dsh-title {
+  margin: 0;
+  color: var(--gb-ink);
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+}
+
+.home.gb-home .gb-dsh-copy {
+  margin: 2px 0 0;
+  color: var(--gb-ink-soft);
+  font-size: inherit;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+.home.gb-home .gb-example-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-left: auto;
+  border-radius: 4px;
+  color: var(--gb-ink-soft);
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1.75;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--gb-rule-strong);
+  text-underline-offset: 4px;
+}
+
+.home.gb-home .gb-example-link:hover {
+  color: var(--gb-ink);
+  text-decoration-color: var(--gb-ink);
+}
+
+/* ---------- Recent topics: own history and the example are separate ---------- */
+
+.home.gb-home .gb-topics {
+  position: absolute;
+  top: 64px;
+  right: calc(clamp(18px, 3vw, 44px) + 58px);
+  z-index: 30;
+  display: block;
+  width: min(320px, calc(100vw - 16px));
+  max-height: min(70dvh, 540px);
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--gb-rule);
+  border-radius: 14px;
+  background: var(--gb-paper-raised);
+  box-shadow: 0 18px 44px rgba(35, 33, 31, 0.10), 0 2px 8px rgba(35, 33, 31, 0.05);
+  color: var(--gb-ink);
+  text-align: left;
+}
+
+.home.gb-home .gb-topics section + section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gb-rule);
+}
+
+.home.gb-home .gb-topics-label {
+  margin: 4px 10px;
+  color: var(--gb-ink-muted);
+  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.4);
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+}
+
+.home.gb-home .gb-topics-empty {
+  margin: 0 10px;
+  padding: 4px 0 8px;
+  color: var(--gb-ink-muted);
+  font-size: calc(14px + (var(--ui-size, 16px) - 16px) * 0.5);
+  line-height: 1.6;
+}
+
+.home.gb-home .gb-topics a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--gb-ink);
+  font-size: calc(15.5px + (var(--ui-size, 16px) - 16px) * 0.55);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.home.gb-home .gb-topics a:hover {
+  background: var(--gb-wash);
+  color: var(--gb-ink);
+}
+
+.home.gb-home .gb-topics a:focus-visible {
+  outline: 2px solid var(--gb-focus);
+  outline-offset: -2px;
+}
+
+.home.gb-home .gb-topic-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home.gb-home .gb-topics a > .gb-demo-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  white-space: normal;
+}
+
+.home.gb-home .gb-demo-title {
+  font-weight: 500;
+}
+
+.home.gb-home .gb-demo-sub {
+  color: var(--gb-ink-muted);
+  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.35);
+  line-height: 1.55;
+}
+
+/* ---------- The handoff sheet: same paper, same wave, real title summary ---------- */
+
+.gb-handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--gb-ink);
+  background:
+    radial-gradient(ellipse 44% 32% at 50% 31%, rgba(241, 238, 231, 0.9) 0%, rgba(241, 238, 231, 0) 72%),
+    var(--gb-paper);
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+  will-change: opacity;
+}
+
+.gb-handoff.is-leaving {
+  opacity: 0;
+}
+
+/* Qualified by .gb-handoff: once the Board mounts underneath, the shared
+ * `body:has(.board) header/.brand` rules would otherwise shrink the brand and
+ * paint the shared white header background over the handoff header. */
+.gb-handoff .gb-handoff-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 78px;
+  padding: 0 clamp(18px, 3vw, 44px);
+  background: transparent;
+  border: 0;
+}
+
+.gb-handoff .gb-handoff-head .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--gb-ink);
+  font-size: calc(var(--ui-size, 16px) + 5px);
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+
+.gb-handoff-body {
+  width: min(760px, calc(100vw - 40px));
+  margin: 0 auto;
+  padding-top: clamp(84px, 17.5dvh, 172px);
+}
+
+.gb-handoff-visual {
+  display: flex;
+  flex-direction: column;
+}
+
+.gb-handoff .wave {
+  width: clamp(232px, 25vw, 340px);
+  height: auto;
+  margin: 0 auto clamp(20px, 2.6dvh, 26px);
+  overflow: visible;
+}
+
+.gb-handoff-title {
+  margin: 0;
+  color: var(--gb-ink);
+  font-size: var(--gb-prompt-size);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.gb-handoff-rule {
+  display: block;
+  width: min(420px, 78%);
+  height: 1px;
+  margin: 12px auto 0;
+  background: linear-gradient(90deg, transparent 0%, var(--gb-rule-strong) 16%,
+    var(--gb-ink-soft) 50%, var(--gb-rule-strong) 84%, transparent 100%);
+  opacity: 0.95;
+}
+
+.gb-handoff-status {
+  /* The rule (12px gap + 1px line) is in flow here, while the Home rule is
+   * absolutely positioned; subtracting it puts the status sentence exactly
+   * where the result promise stood for a one-line draft. */
+  margin: calc(var(--gb-promise-gap) - 13px) 0 0;
+  text-align: center;
+  color: var(--gb-ink-soft);
+  font-size: var(--gb-promise-size);
+  font-weight: 450;
+  line-height: 1.65;
+  letter-spacing: 0.005em;
+}
+
+/* ---------- Narrow paper ---------- */
+
+@media (any-pointer: coarse) {
+  .home.gb-home .gb-touch-hint { display: inline; }
+}
+
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .home.gb-home .gb-keyhint { display: none; }
+}
+
+@media (max-width: 780px) {
+  .home.gb-home .gb-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  /* In a column the row basis would become a 320px tall note. */
+  .home.gb-home .gb-dsh-note { flex: 0 0 auto; max-width: none; }
+  .home.gb-home .gb-example-link { margin-left: 0; }
+}
+
+@media (max-width: 760px) {
+  .home.gb-home,
+  .gb-handoff {
+    --gb-prompt-size: calc(26px + (var(--ui-size, 16px) - 16px) * 1.1);
+    --gb-promise-gap: 22px;
+  }
+
+  .home.gb-home header,
+  .gb-handoff .gb-handoff-head {
+    height: 62px;
+    padding: 0 20px;
+    gap: 6px;
+  }
+
+  .home.gb-home .brand,
+  .gb-handoff .gb-handoff-head .brand {
+    gap: 7px;
+    font-size: calc(var(--ui-size, 16px) + 2px);
+  }
+
+  .home.gb-home .brand span,
+  .gb-handoff .gb-handoff-head .brand span { width: 28px; height: 28px; border-radius: 8px; }
+  .home.gb-home .brand svg,
+  .gb-handoff .gb-handoff-head .brand svg { width: 17px; height: 17px; }
+
+  .home.gb-home .recent > button {
+    gap: 5px;
+    padding: 8px 6px;
+  }
+
+  .home.gb-home main {
+    width: min(760px, calc(100vw - 40px));
+    min-height: calc(100dvh - 62px);
+    padding: clamp(64px, 17.5dvh, 150px) 0 clamp(28px, 5dvh, 44px);
+  }
+
+  .home.gb-home .wave,
+  .gb-handoff .wave {
+    width: clamp(232px, 60vw, 300px);
+    margin-bottom: 20px;
+  }
+
+  .gb-handoff-body {
+    width: min(760px, calc(100vw - 40px));
+    padding-top: clamp(64px, 17.5dvh, 150px);
+  }
+
+  /* On the narrow paper the promise breaks at its comma, between two whole
+   * clauses, rather than splitting “初稿” or leaving a dangling “着问。”. */
+  .home.gb-home .gb-promise .gb-clause { display: block; }
+  .home.gb-home .gb-controls { margin-top: 16px; gap: 8px 16px; }
+  .home.gb-home .gb-keyhint { gap: 6px 16px; }
+  .home.gb-home .gb-footer { margin-top: 22px; }
+  .home.gb-home .gb-topics { top: 54px; right: 10px; }
+}
+
+@media (max-width: 520px) {
+  /* The keycap hints above already teach Enter / Shift+Enter; on narrow paper
+   * the real buttons keep only their action words so both stay on one row. */
+  .home.gb-home .gb-button kbd { display: none; }
+}
+
+@media (any-pointer: coarse) {
+  .home.gb-home .gb-button { min-height: 44px; }
+}
+
+@media (max-width: 360px) {
+  .home.gb-home header { gap: 2px; padding-inline: 14px; }
+  .home.gb-home .brand { gap: 6px; font-size: min(calc(var(--ui-size, 16px) + 2px), 20px); }
+  .home.gb-home .recent > button { gap: 4px; padding-inline: 4px; font-size: min(calc(16px + (var(--ui-size, 16px) - 16px) * 0.5), 16px); }
+  .home.gb-home .recent > button svg:last-child { display: none; }
+  .home.gb-home main { width: calc(100vw - 40px); }
+  .gb-handoff-body { width: calc(100vw - 40px); }
+  .gb-handoff .gb-handoff-head { padding-inline: 14px; gap: 6px; }
+  .gb-handoff .gb-handoff-head .brand { gap: 6px; font-size: min(calc(var(--ui-size, 16px) + 2px), 20px); }
+}
+
+@media (max-width: 340px) {
+  .home.gb-home,
+  .gb-handoff { --gb-prompt-size: calc(22px + (var(--ui-size, 16px) - 16px) * 1); }
+  .home.gb-home .gb-keyhint { gap: 4px 12px; }
+  .home.gb-home .gb-keyhint > span { gap: 4px; }
+}
+
+/* 720×450 is only a layout proxy for 200% zoom, not a zoom test itself. */
+@media (max-height: 560px) and (min-width: 761px) {
+  .home.gb-home main, .gb-handoff-body { padding-top: clamp(28px, 7dvh, 60px); }
+  .home.gb-home .wave, .gb-handoff .wave { width: clamp(196px, 19vw, 260px); margin-bottom: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home.gb-home .wave path { animation: none; }
+  .home.gb-home .prompt-hint::before { animation: none; }
+  .home.gb-home .prompt-entry::after,
+  .home.gb-home .gb-button { transition: none; }
+  .gb-handoff { transition: none; }
+}
