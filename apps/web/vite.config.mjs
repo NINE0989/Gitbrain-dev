@@ -1,4 +1,5 @@
 import { modelSessions } from './model-session.mjs'
+import { attachFiles, transcribe } from '../../packages/providers/src/media.mjs'
 import { messagesFor, completion, sourceNotes, providerRequest, requestError, statusError, publicTokens } from '../../packages/providers/src/index.mjs'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
@@ -27,7 +28,8 @@ function install(server) {
   const models=modelSessions()
   server.middlewares.use(async (req, res, next) => {
     const settings=req.url==='/api/model'
-    if (!settings && req.url!=='/api/assist') return next()
+    const speech=req.url==='/api/transcribe'
+    if (!settings && !speech && req.url!=='/api/assist') return next()
     const send = (status, result) => {
       if (res.destroyed || res.writableEnded) return
       if (res.headersSent) return res.end(JSON.stringify({ error: '回答中断，已保留生成的文字。' }) + '\n')
@@ -42,7 +44,7 @@ function install(server) {
     res.on('close', () => abort.abort())
     try {
       if (req.method !== 'GET' && (req.method !== 'POST' || req.headers.origin !== 'http://' + host ||
-          req.headers['content-type'] !== 'application/json')) return send(403, {})
+          req.headers['content-type'] !== (speech?'audio/wav':'application/json'))) return send(403, {})
       const defaults=credentials()
       if (settings) return await models.configure(req,res,send,defaults,abort.signal)
       const config=models.active(req,defaults)
@@ -50,20 +52,35 @@ function install(server) {
       const { proxy, endpoint, key, model } = config
       if (req.method === 'GET') return send(200, { ready: Boolean(key && model) })
       if (!key || !model) return send(503, { error: '请先配置模型服务。' })
+      if (speech) {
+        const chunks=[]
+        let size=0
+        for await (const chunk of req) {
+          size+=chunk.length
+          if (size>3840044) return send(413,{error:'单次录音最长 120 秒。'})
+          chunks.push(chunk)
+        }
+        const [status,result]=await transcribe(config,Buffer.concat(chunks),abort.signal)
+        return send(status,result)
+      }
       let body = ''
       req.setEncoding('utf8')
       for await (const part of req) {
         body += part
-        if (body.length > 1024 * 1024) return send(413, { error: '上下文过长，请缩小范围或重新发起追问。' })
+        if (body.length > 12 * 1024 * 1024) return send(413, { error: '请求过大，请减少附件或缩小范围。' })
       }
       let input
       try { input = JSON.parse(body) } catch { return send(400, {error:'无法读取请求，请刷新页面后重试。'}) }
       if (!input) return send(400, {error:'请求内容为空。'})
+      const {attachments,...context}=input
+      if (JSON.stringify(context).length>1024*1024) return send(413,{error:'上下文过长，请缩小范围。'})
       const stream = input.action === 'start' || input.action === 'continue'
       const messages = messagesFor(input)
       if (!messages) return send(400, { error: '请重新检查选区、上下文和问题。' })
       if (JSON.stringify(messages).length > 36000) return send(413, { error: '选文或问答过长，请缩小范围后重试。' })
       const payload=completion(config,stream,messages,input)
+      const problem=attachFiles(config,payload,attachments)
+      if (problem) return send(400,{error:problem})
       const response = await providerRequest(endpoint, {
         method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(payload.tools?180000:90000)]),
@@ -71,6 +88,8 @@ function install(server) {
       }, proxy)
       if (!response.ok) {
         await response.body?.cancel().catch(()=>{})
+        if (response.status===400 && attachments?.some(file=>file.kind==='image'))
+          return send(502,{error:'模型未接受图文请求，请检查图片或切换到支持图片的模型。'})
         return send(502, { error: statusError(response.status) })
       }
       if (stream) {

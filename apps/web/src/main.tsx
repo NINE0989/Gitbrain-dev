@@ -46,7 +46,7 @@ document.addEventListener('click',event=>{
 type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
 const extensions = [...documentExtensions, BranchMarks, Outline, ReviewSlot]
 
-function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, takeFiles, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
   const locked=synthesis.locked.has(id)
   const review=synthesis.task?.plan.current===id?synthesis.review:undefined
   const anchor=synthesis.task?.plan.anchor
@@ -121,7 +121,8 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   useEffect(()=>{recoverTables(editor)},[editor])
   const currentFork=useRef(fork)
   currentFork.current=fork
-  const writer = useWriter(editor,draft,setDraft,prompt,locked)
+  const writer = useWriter(editor,draft,setDraft,prompt,locked,takeFiles,
+    !current || focus || collapsed || source!==null || stale || picking)
   useEffect(()=>{if (!child) remember(id,draft.title)},[id,draft.title,child])
   useEffect(()=>{if (!current || collapsed) setView(undefined)},[current,collapsed])
   useEffect(()=>{if (collapsed) setSource(null)},[collapsed])

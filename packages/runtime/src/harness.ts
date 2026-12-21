@@ -2,7 +2,9 @@ import type { EmbeddingPort, Fragment } from '@gitbrain/core/v1'
 import { chunks, hybrid, type Query } from '@gitbrain/retrieval'
 
 export type DraftQuery=Omit<Query,'question'|'related'>
+export type Attachment={kind:'image'|'text';name:string;data:string}
 export type AssistInput = {
+  attachments?:Attachment[]
   action:'start'|'continue'|'selection'|'converge'
   instruction:string
   text?:string
