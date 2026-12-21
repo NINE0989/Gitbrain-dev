@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {collect,convergenceInput,revise,decisionContext,reviewCandidates,type RecordEntry,type Plan} from '@gitbrain/runtime'
+import {planFor,collect,convergenceInput,revise,decisionContext,reviewCandidates,type RecordEntry,type Plan} from '@gitbrain/runtime'
 
 const branch={id:'x',text:'试用期',from:1,to:4,before:'',after:'',updated:0,
   turns:[{question:'限制？',answer:'七天'},{question:'备选？',answer:'三天'}]}
@@ -47,4 +47,46 @@ test('gateway accepts only known convergence goals and keeps materials in the us
   assert.doesNotMatch(messages[0].content,/试用期/)
   assert.match(messages[1].content,/试用期/)
   assert.equal(messagesFor({...input,goal:'unknown'}),null)
+})
+
+test('absorb follows live descendants, merge stays one level up, selection is exact',()=>{
+  const graph=[{id:'a'}, {id:'c',parent:'b'}, {id:'b',parent:'a',branch:'x'},
+    {id:'d',parent:'a'}, {id:'e',parent:'a',deleted:true}, {id:'f',parent:'e'}]
+  const all=planFor(graph,{kind:'absorb',id:'a'})
+  assert.deepEqual(all.ids,['a','b','d','c'])
+  assert.equal(all.current,'a')
+  assert.equal(all.range,'node')
+  assert.deepEqual(planFor(graph,{kind:'absorb',id:'b'}).ids,['b','c'])
+  assert.deepEqual(planFor(graph,{kind:'merge',id:'b'}).ids,['a','b'])
+  assert.deepEqual(planFor(graph,{kind:'merge',id:'c'}).ids,['b','c'])
+  assert.throws(()=>planFor(graph,{kind:'merge',id:'f'}))
+  assert.throws(()=>planFor(graph,{kind:'absorb',id:'d'}))
+  assert.throws(()=>planFor(graph,{kind:'selection',ids:['e']}))
+  const selected=planFor(graph,{kind:'selection',ids:['a','d','d']})
+  assert.equal(selected.range,'global')
+  assert.deepEqual(selected.ids,['a','d'])
+  assert.equal(collect(nodes,planFor(graph,{kind:'selection',ids:['a']})).length,1)
+})
+
+test('automatic convergence mixes purposes in one call and separates the target from supporting material',async()=>{
+  const path='../apps/web/messages.mjs'
+  const {messagesFor}=await import(path)
+  const graph=[{id:'a'},{id:'b',parent:'a',branch:'x'}]
+  const plan=planFor(graph,{kind:'merge',id:'b'})
+  const refs=collect([nodes[0]!,{...nodes[1]!,parent:'a',origin:'x'}],plan)
+  assert.equal(refs.length,2)
+  assert.match(refs[0]!.label,/目标原文/)
+  assert.match(refs[1]!.label,/试用期/)
+  const input=convergenceInput(plan,refs,'保留推导和取舍')
+  const messages=messagesFor(input)
+  assert.equal(input.goal,'auto')
+  assert.match(messages[0].content,/融合知识笔记、文稿和决策/)
+  assert.match(messages[0].content,/完整正文/)
+  assert.doesNotMatch(messages[0].content,/保留推导|试用期/)
+  assert.match(messages[1].content,/保留推导和取舍/)
+  const local=planFor(graph,{kind:'local',id:'a',anchor:base.anchor!})
+  const request=convergenceInput(local,collect(nodes,local),'')
+  assert.equal(request.context.length,2)
+  assert.match(messagesFor(request)[0].content,/原位替换/)
+  assert.doesNotMatch(JSON.stringify(request.context),/三天/)
 })

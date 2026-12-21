@@ -1,6 +1,7 @@
 import {createContext, useContext, useLayoutEffect} from 'react'
 import type {Fragment} from '@gitbrain/core/v1'
 import type {Editor} from '@tiptap/react'
+import {closeHistory} from '@tiptap/pm/history'
 import type {Anchor, Branch, SnapshotNode, SourceRef} from '@gitbrain/runtime'
 import type {Evidence} from '../../store.ts'
 import {isActive} from '../document/branches.ts'
@@ -13,6 +14,7 @@ export type Surface={
   read:()=>SnapshotNode
   verify:()=>Promise<boolean>
   write:(mode:Destination,markdown:string,refs:SourceRef[],anchor?:Anchor)=>void
+  create:(title:string,markdown:string,refs:SourceRef[])=>void
   reveal:()=>void
 }
 export type Registry=Map<string,Surface>
@@ -26,8 +28,12 @@ export function useSurface(id:string,surface:Surface) {
     return ()=>{registry.delete(id)}
   })
 }
-export function snapshots(registry:Registry) {
-  return Array.from(registry.values(),s=>s.read())
+export function snapshots(registry:Registry,ids:string[]) {
+  return ids.map(id=>{
+    const surface=registry.get(id)
+    if (!surface) throw Error('节点尚未加载，请稍后重试。')
+    return surface.read()
+  })
 }
 
 export async function verify(registry:Registry,nodes:SnapshotNode[],ids:string[]) {
@@ -60,7 +66,10 @@ export function writeTo(editor:Editor, rows:Branch[], mode:Destination, value:st
     : mode==='rewrite' ? {from:0,to:before.content.size}
     : anchor ? before.resolve(anchor.to).after(1) : before.content.size
   const content=range && parsed.length===1 && parsed[0]?.type==='paragraph' ? parsed[0].content??[] : parsed
+  // Keep the accepted patch in a separate undo group, even right after typing.
+  editor.view.dispatch(closeHistory(editor.state.tr))
   if (!editor.commands.insertContentAt(target,content) || before.eq(editor.state.doc))
     throw Error('未能写入，请检查正文和目标内容。')
+  editor.view.dispatch(closeHistory(editor.state.tr))
   return {before,branch:range?branch:undefined}
 }

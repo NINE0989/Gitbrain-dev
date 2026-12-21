@@ -10,7 +10,7 @@ export type AssistInput = {
   turns:readonly {question:string;answer:string}[]
   query?:Omit<Query,'question'>
   webMode?:'off'|'auto'|'deep'
-  goal?:'knowledge'|'draft'|'decision'
+  goal?:'knowledge'|'draft'|'decision'|'auto'
 }
 
 export function passages(query:DraftQuery):Fragment[] {

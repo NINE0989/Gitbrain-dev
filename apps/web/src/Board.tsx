@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { Workspace } from './Topics.tsx'
 import { createPortal } from 'react-dom'
 import { Overlay } from './features/document/Panels.tsx'
@@ -12,6 +12,7 @@ import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
+import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
@@ -20,6 +21,7 @@ type Point = { x:number; y:number }
 export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
 type Card = Point & { id:string; order?:number; width?:number; stack?:boolean; deleted?:boolean; deletedTitle?:string; collapsed?:boolean; folds?:string[]; parent?:string; quote?:string; branch?:string; turn?:number; title?:string }
 export type NodeProps = Workspace & {
+  synthesis:Pick<ReturnType<typeof useConvergence>,'locked'|'choices'|'task'|'picker'|'start'>
   present:()=>boolean; parent?:string;origin?:string;reveal:()=>void
   current:boolean; child:boolean; overview:()=>void; focus:boolean; setFocus:(value:boolean)=>void
   collapsed:boolean; folds?:string[]; fold:(keys:string[],all:boolean)=>void; expand:()=>void; fork:(request:Fork,background:boolean)=>void
@@ -65,8 +67,17 @@ function dimensions() {
 
 export function Board({root,render}:{root:Workspace;render:Render}) {
   const [registry]=useState<Registry>(()=>new Map())
+  return <TopicContext.Provider value={root.id}><Surfaces.Provider value={registry}>
+    <Canvas root={root} render={render}/>
+  </Surfaces.Provider></TopicContext.Provider>
+}
+
+function Canvas({root,render}:{root:Workspace;render:Render}) {
+  const registry=useContext(Surfaces)
   const prefix='gitbrain:canvas:'+root.id+':'
   const [layout,setCards]=useState(()=>readCards(prefix,root.id))
+  const synthesis=useConvergence(layout)
+  const {task,locked,choices}=synthesis
   const cards=layout.filter(c=>!c.deleted)
   const trash=layout.filter(c=>c.deleted)
   const [deleting,setDeleting]=useState<Card>()
@@ -260,7 +271,7 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       if (delta) setCamera(c=>({...c,y:c.y+delta}))
     }
     function wheel(e:WheelEvent) {
-      if (focus || !(e.target instanceof Element) || e.target.closest('.tools')) return
+      if (focus || !(e.target instanceof Element) || e.target.closest('.tools,.synth-bar')) return
       pendingOverview.current=false
       const zooming=e.ctrlKey || e.metaKey
       const paper=e.target.closest('.paper')
@@ -353,7 +364,7 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
     if (card) store(cards.find(c=>c.id===card.id)!)
     drag.current=null
   }
-  return <TopicContext.Provider value={root.id}><Surfaces.Provider value={registry}><div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
+  return <div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
       onPointerDownCapture={()=>{pendingOverview.current=false}}
       onPointerDown={e=>{if (e.target===e.currentTarget) start(e)}} onPointerMove={move}
       onLostPointerCapture={end} onPointerUp={end} onPointerCancel={end}>
@@ -372,25 +383,47 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       </svg>
       {cards.map((card,index)=>{
         const active=current===card.id, paper=paperWidth(card)
-        const show=(workspace:Workspace)=><NodeId.Provider value={card.id}>{render({...workspace,
+        const participating=locked.has(card.id)
+        const hasParent=card.parent && cards.some(n=>n.id===card.parent)
+        const hasChildren=cards.some(n=>n.parent===card.id)
+        const picked=choices?.includes(card.id)
+        const show=(workspace:Workspace)=><NodeId.Provider value={card.id}>{render({...workspace,synthesis,
           present:()=>!JSON.parse(localStorage.getItem(prefix+card.id) || '{}').deleted,
           parent:card.parent,origin:card.branch,reveal:()=>{activate(card.id);setFocus(false);setCamera(center(card))},child:!!card.parent,current:active,focus:focus && active,
           setFocus,overview:()=>frame(cards),collapsed:!!card.collapsed,folds:card.folds,fold:(keys,all)=>setFolds(card,all,keys),expand:()=>{if(card.collapsed || card.folds?.length) setFolds(card,false)},fork:(request,background)=>fork(card,request,background)})}</NodeId.Provider>
         const top=topOf(card)
         return <section className={'paper '+(card.parent?'child':'root')+(active?' current':'')+(card.collapsed?' collapsed':'')} key={card.id} data-id={card.id}
+          data-picked={!!choices?!!picked:undefined} data-synth={participating?(task?.review?'review':'pending'):undefined}
+          aria-busy={participating && !task?.review}
           aria-label={card.parent?'子节点 '+index:'母节点'}
           style={{left:card.x*dx-paper/2,top,width:paper}}
-          onPointerDownCapture={()=>activate(card.id)} onFocusCapture={()=>activate(card.id)}>
+          onPointerDownCapture={e=>{
+            const el=e.target as Element
+            if (e.button===0 && !task && (choices || (e.shiftKey && el.closest('.grip'))) && !el.closest('button,.resize-edge')) {
+              e.preventDefault()
+              e.stopPropagation()
+              synthesis.toggle(card.id)
+              return
+            }
+            activate(card.id)
+          }} onFocusCapture={()=>activate(card.id)}>
           <div className="grip" onPointerDown={e=>{if (!(e.target as Element).closest('button')) start(e,card)}}>
+            {choices && <button className="pick-node" aria-label="选择节点" aria-pressed={!!picked}
+              onClick={()=>synthesis.toggle(card.id)}>{picked && <Icon name="check" size={15}/>}</button>}
             <span className="handle" aria-hidden="true"/>
-            {!card.collapsed && card.parent && cards.some(n=>n.id===card.parent) && <button title="定位父节点" onClick={()=>{
+            {!choices && !task && hasChildren && <button className="synth-action" title="将所有下级节点整合到本节点，保留原分支"
+              onClick={()=>void synthesis.start({intent:{kind:'absorb',id:card.id}})}><Icon name="converge" size={15}/>吸纳</button>}
+            {!choices && !task && hasParent && <button className="synth-action" title="将本节点整合到上一级，保留本节点"
+              onClick={()=>void synthesis.start({intent:{kind:'merge',id:card.id}})}><Icon name="undo" size={15}/>归并</button>}
+            {participating && <span className="synth-label">{task?.review?'待审阅':'整理中'}</span>}
+            {!card.collapsed && hasParent && <button title="定位父节点" onClick={()=>{
               const parent=cards.find(p=>p.id===card.parent)
               if (parent) {activate(parent.id);setCamera(center(parent))}
             }}>↖ <span><QuotePreview text={card.quote ?? ''}/></span></button>}
             <button className="center-node" title="居中阅读" onClick={()=>setCamera(center(card))}><Icon name="focus" size={15}/></button>
             <button className="collapse" aria-expanded={!card.collapsed} title={card.collapsed?'展开节点':'收起节点'}
               onClick={()=>setFolds(card,!card.collapsed)}><Icon name="down" size={17}/></button>
-            <button className="delete-node" title="删除节点" onClick={()=>setDeleting(card)}><Icon name="trash" size={16}/></button>
+            <button className="delete-node" disabled={participating} title="删除节点" onClick={()=>setDeleting(card)}><Icon name="trash" size={16}/></button>
           </div>
           {card.parent ? <Child card={card} request={requests.current.get(card.id)}>{show}</Child> : show(restored ?? root)}
           {!focus && [-1,1].map(side=><div key={side} role="separator" aria-orientation="vertical"
@@ -430,5 +463,6 @@ export function Board({root,render}:{root:Workspace;render:Render}) {
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
-  </div></Surfaces.Provider></TopicContext.Provider>
+    {synthesis.controls}
+  </div>
 }

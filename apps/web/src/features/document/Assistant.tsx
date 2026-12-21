@@ -15,14 +15,15 @@ import { WritingProgress } from './Writer.tsx'
 import type { Fork } from '../../Board.tsx'
 
 type Props = {
-  converge:(turn?:number)=>void
+  converge:(instruction:string,turn?:number,quote?:string)=>void
+  reviewing:boolean
   fork:(request:Fork,background:boolean)=>void
   editor:Editor; title:string; directions:string[]; scope:Scope; branch?:Branch
   tasks:ReturnType<typeof useBranches>; remove:(id:string)=>void
   apply:(branch:Branch,turn:Turn,append:boolean)=>void; close:()=>void
 }
 
-export function Assistant({converge,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
+export function Assistant({converge,reviewing,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
   const job=tasks.job(branch?.id)
   const [input,setInput]=useState(job?.input ?? '')
   const [quote,setQuote]=useState(job?.quote ?? '')
@@ -152,8 +153,8 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
         </>}
-        <button disabled={pending || edit!==undefined} aria-label="局部收束" title="整理选区与本轮之前的问答"
-          onClick={()=>converge(turn?current:undefined)}><Icon name="converge" size={15}/>收束</button>
+        <button disabled={pending || edit!==undefined || reviewing} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
+          onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
         <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
       </div>
       {branch && turn && <>
@@ -188,7 +189,7 @@ export function Assistant({converge,fork,editor,title,directions,scope,branch,ta
         <button aria-label="取消引用" disabled={pending} onClick={()=>setQuote('')}><Icon name="close" size={14}/></button>
       </div>}
       <textarea aria-label="指令" ref={field} rows={1} value={input}
-        placeholder={quote ? '继续在弹窗中追问…' : turn ? '继续这个分支…' : '按 Tab 输入问题或修改要求…'}
+        placeholder={quote ? '继续在弹窗中追问…' : turn ? '继续追问，或输入要求后点收束…' : '按 Tab 提问，或输入要求后点收束…'}
         onKeyDown={e=>{
           if (e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229) {
             e.preventDefault()

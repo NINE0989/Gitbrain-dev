@@ -20,8 +20,7 @@ import { Branches, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, exportName, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
-import {openBranches,type Anchor} from '@gitbrain/runtime'
-import { Converge } from './features/convergence/Converge.tsx'
+import {openBranches} from '@gitbrain/runtime'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
 import { DisplaySettings } from './DisplaySettings.tsx'
@@ -42,12 +41,14 @@ document.addEventListener('click',event=>{
   if (['https:','http:'].includes(link.protocol)) window.open(link.href,'_blank','noopener,noreferrer')
 },true)
 
-type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' } | {mode:'converge';anchor?:Anchor}
+type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
 const extensions = [StarterKit.configure({
   heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, underline: false
 }), Markdown, LiveMarkdown, BranchMarks, Outline]
 
-function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+  const locked=synthesis.locked.has(id)
+  const picking=!!synthesis.choices
   const suffix = id === 'demo' ? '' : ':' + id
   const [versions, setVersions] = useState(initial)
   const head = versions[0]!
@@ -67,7 +68,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
 
   const editor = useEditor({
     extensions, content: draft.body, immediatelyRender: true,
-    editorProps: { attributes: { 'aria-label': '文稿正文', role: 'textbox', 'aria-multiline': 'true',
+    editorProps: { attributes: { 'aria-label': '文稿正文', role: 'textbox', 'aria-multiline': 'true', 'aria-readonly':String(locked),
       spellcheck: 'false', class: 'prose' } },
     onTransaction: () => setClock(n => n + 1),
     onUpdate({ editor }) {
@@ -97,10 +98,14 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       node.removeEventListener('keyup',revealCaret)
     }
   },[current,editor,focus])
+  useLayoutEffect(()=>{
+    if (editor.isEditable===locked) editor.setEditable(!locked,false)
+    if (locked || picking) setView(undefined)
+  },[editor,locked,picking])
   const branches = useBranches(editor,id)
   const currentFork=useRef(fork)
   currentFork.current=fork
-  const writer = useWriter(editor,draft,setDraft,prompt)
+  const writer = useWriter(editor,draft,setDraft,prompt,locked)
   useEffect(()=>{if (!child) remember(id,draft.title)},[id,draft.title,child])
   useEffect(()=>{if (!current || collapsed) setView(undefined)},[current,collapsed])
   useEffect(()=>{if (collapsed) setSource(null)},[collapsed])
@@ -109,6 +114,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     if (source===null) editor.view.dom.closest('main')?.scrollTo(0,readTop.current)
   },[source===null,editor])
   function toggleSource() {
+    if (locked) return
     expand()
     if (source===null) readTop.current=editor.view.dom.closest('main')?.scrollTop ?? 0
     writer.interrupt()
@@ -119,7 +125,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     b.from===view.scope.from && b.to===view.scope.to) : undefined
   function openBranch(row:Branch,reveal=false) {
     const snapshot=editor.state.doc
-    if (!isActive(snapshot,row)) return
+    if (locked || !isActive(snapshot,row)) return
     writer.interrupt()
     const {from,to,text}=row
     setView({mode:'assist',scope:{from,to,text,head:to,snapshot,reopen:true}})
@@ -136,7 +142,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       main.scrollBy(0,(rect.top-bounds.top-bounds.height*.3)*main.offsetHeight/bounds.height)
     })
   }
-  useSelection(editor, source===null && (!view || assisting), (scope,branchId)=>{
+  useSelection(editor, !locked && !picking && source===null && (!view || assisting), (scope,branchId)=>{
     const existing=branches.rows.find(b=>b.id===branchId)
     if (scope) {
       writer.interrupt()
@@ -157,7 +163,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       if (!current || e.isComposing) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (!view) void save()
+        if (!view && !locked && !document.querySelector('dialog[open]')) void save()
       }
       if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
       if (assisting) {
@@ -182,7 +188,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   async function save() {
-    if (active.current || !changed || stale || view || editor.view.composing) return
+    if (locked || active.current || !changed || stale || view || editor.view.composing) return
     writer.interrupt()
     active.current = true
     setBusy(true)
@@ -219,7 +225,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     setMessage('已删除分支')
   }
   function apply(row:Branch,turn:Turn,append:boolean) {
-    if (!assisting || !turn.answer.trim()) return
+    if (locked || !assisting || !turn.answer.trim()) return
     const {scope}=view
     if (scope.snapshot!==editor.state.doc || stale || !isActive(editor.state.doc,row) ||
       row.from!==scope.from || row.to!==scope.to) {
@@ -277,7 +283,8 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       })
     },
     read:()=>({id,parent,origin,title:draft.title,markdown:draft.source??markdownOf(editor),
-      revision:head.number,branches:branches.rows,locked:busy || stale || writer.running || editor.isDestroyed}),
+      revision:head.number,branches:branches.rows,
+      locked:busy || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
     write(mode,value,refs,anchor) {
       const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor)
@@ -285,6 +292,11 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       setSource(null)
       setDraft(d=>({...d,evidence:[...d.evidence,...evidence(refs,value)]}))
       expand()
+    },
+    create(title,markdown,refs) {
+      const body=parseMarkdown(editor,markdown,true)
+      currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
+        quote:title,branch:'',turn:0},false)
     },
     reveal
   })
@@ -297,25 +309,27 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
-        <button aria-pressed={view?.mode!=='branches' && view?.mode!=='converge'} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
-        <button aria-pressed={view?.mode==='branches'} onClick={()=>{
+        <button aria-pressed={view?.mode!=='branches' && !synthesis.choices && !synthesis.task} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
+        <button disabled={locked} aria-pressed={view?.mode==='branches'} onClick={()=>{
           writer.interrupt()
           setSource(null)
           setView({mode:'branches'})
         }}><Icon name="branch"/>分支{branches.rows.length>0 && <small>{branches.rows.length}</small>}</button>
-        <button className="converge-trigger" aria-pressed={view?.mode==='converge'} disabled={busy || stale}
-          onClick={()=>{writer.interrupt();setView({mode:'converge'})}}><Icon name="converge"/>收束</button>
+        <button className="converge-trigger" aria-pressed={!!synthesis.choices || !!synthesis.task}
+          disabled={!!synthesis.task && !synthesis.task.review}
+          title="整理当前节点，或点选多个节点合成新稿" onClick={()=>{close();synthesis.picker(id)}}>
+          <Icon name="converge"/>{synthesis.task?.review?'预览':'收束'}</button>
       </nav>
       <div className="actions">
           <DisplaySettings/>
-          <button title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
+          <button disabled={locked} title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
             onClick={toggleSource}>&lt;/&gt;</button>
-          <button title="专注写作" aria-label="专注写作" onClick={()=>{ expand(); writer.interrupt(); setFocus(true) }}><Icon name="focus"/></button>
-          <button title="版本历史" aria-label="版本历史" onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>
+          <button disabled={!!synthesis.choices} title="专注写作" aria-label="专注写作" onClick={()=>{ expand(); writer.interrupt(); setFocus(true) }}><Icon name="focus"/></button>
+          <button disabled={locked} title="版本历史" aria-label="版本历史" onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>
             <Icon name="history" size={19}/><span>v{head.number}</span></button>
           <button title="导出当前文稿为 Markdown" aria-label="导出 Markdown" onClick={download}>
             <Icon name="export" size={18}/><span>导出</span></button>
-          <button className="primary save" aria-label={busy?'保存中':'保存'} disabled={!changed || busy || stale} title="保存 (Ctrl / ⌘ + S)"
+          <button className="primary save" aria-label={busy?'保存中':'保存'} disabled={locked || !changed || busy || stale} title="保存 (Ctrl / ⌘ + S)"
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
@@ -326,10 +340,10 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
       {stale && <div className="notice" role="alert">原稿已变化，草稿仍保留。请先导出备份，再核对 v{head.number}。
         <button onClick={() => { writer.interrupt(); setView({ mode:'history' }) }}>查看版本</button></div>}
       {previous && <div className="notice">已加载 v{draft.restoredFrom}，保存前不会改动历史。
-        <button onClick={() => {load(previous); setPrevious(undefined)}}>撤销恢复</button></div>}
-      <article onClick={e => { if (source===null && e.target === e.currentTarget) editor.commands.focus('end') }}>
+        <button disabled={locked} onClick={() => {load(previous); setPrevious(undefined)}}>撤销恢复</button></div>}
+      <article onClick={e => { if (!locked && !picking && source===null && e.target === e.currentTarget) editor.commands.focus('end') }}>
         <div className={'title-wrap'+(formulas(draft.title).length?' with-math':'')}>
-        <input className="title" autoFocus={!prompt && !draft.title} aria-label="文稿标题" placeholder="未命名文稿"
+        <input className="title" readOnly={locked} autoFocus={!prompt && !draft.title} aria-label="文稿标题" placeholder="未命名文稿"
           value={draft.title} onChange={e => { writer.interrupt(); setDraft({ ...draft, title: e.target.value }); setPrevious(undefined) }}
           onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
             if (source===null) editor.commands.focus('start')
@@ -341,7 +355,7 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
           <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}/>
           {writer.progress}
         </div>
-        {source!==null && <textarea autoFocus className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
+        {source!==null && <textarea autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
           onChange={e=>{
             const value=e.target.value
             setSource(value)
@@ -361,18 +375,11 @@ function NodeEditor({ id, parent, origin, reveal, present, initial, doc, prompt,
     {view?.mode === 'history' && <Overlay name="版本历史" close={close}>
       <History versions={versions} changed={changed} restore={restore}/>
     </Overlay>}
-    {view?.mode==='converge' && <Converge current={id} anchor={view.anchor} close={close}
-      notify={setMessage}
-      localQuery={anchor=>currentQuery(editor.state.doc,draft.title,draft.directions??[],
-        {...anchor,snapshot:editor.state.doc,head:anchor.to})}
-      create={(title,markdown,refs,anchor)=>{
-        const body=parseMarkdown(editor,markdown,true)
-        currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
-          quote:anchor?.text??title,branch:anchor?.branch??'',turn:anchor?.turn??0},false)
-      }}/>}
-    {assisting && <Assistant converge={turn=>{
-      const {text,from,to}=view.scope
-      setView({mode:'converge',anchor:{text,from,to,branch:branch?.id,turn}})
+    {assisting && !locked && <Assistant reviewing={!!synthesis.task} converge={(instruction,turn,quote)=>{
+      const {text,from,to,snapshot}=view.scope
+      if (editor.state.doc!==snapshot) return
+      void synthesis.start({intent:{kind:'local',id,anchor:{text,from,to,branch:branch?.id,turn},quote},
+        instruction,query:currentQuery(snapshot,draft.title,draft.directions??[],view.scope)})
     }} fork={(request,background)=>{if (!background) close();currentFork.current(request,background)}} directions={draft.directions ?? []} editor={editor} title={draft.title} close={close}
       scope={view.scope} branch={branch} apply={apply} tasks={branches} remove={removeBranch}/>}
     {message && <div className="toast" role="status">{message}</div>}

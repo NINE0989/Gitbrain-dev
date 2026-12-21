@@ -26,7 +26,7 @@ export function WritingProgress({writing}:{writing:boolean}) {
   </div>
 }
 
-export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetStateAction<Draft>>, prompt:string) {
+export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetStateAction<Draft>>, prompt:string, locked:boolean) {
   const [slot] = useState(generationSlot)
   const field = useRef<HTMLTextAreaElement>(null)
   const [running,setRunning] = useState(false)
@@ -56,7 +56,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
   },[slot,editor,interrupt])
 
   async function send(instruction:string, first=false) {
-    if (!instruction.trim() || editor.isDestroyed || editor.view.composing) return
+    if (locked || !instruction.trim() || editor.isDestroyed || editor.view.composing) return
     const ticket = slot.begin()
     let expected = editor.state.doc
     const start = editor.isEmpty ? 0 : expected.content.size
@@ -113,7 +113,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
     if (prompt && !opened.current) { opened.current=true; void send(prompt,true) }
   },[prompt])
   const progress = running && <WritingProgress writing={status==='正在写入…'}/>
-  const dock = <div className="dock" onKeyDown={e=>{
+  const dock = <div className="dock" inert={locked} onKeyDown={e=>{
     if (e.key==='Escape' && !e.nativeEvent.isComposing) interrupt()
   }}>
     {error && <div className="request-error" role="alert">
