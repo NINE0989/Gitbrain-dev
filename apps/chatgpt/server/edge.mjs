@@ -1,0 +1,110 @@
+import { chromium } from '@playwright/test'
+import { listen } from './index.mjs'
+import { once } from 'node:events'
+import assert from 'node:assert/strict'
+
+const server = listen(0, ':memory:')
+await once(server, 'listening')
+const browser = await chromium.launch({ channel:'msedge' })
+try {
+  console.log('Edge', browser.version())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(10000)
+  const messages = []
+  await page.exposeFunction('captureMessage', (method, params) => messages.push({method,params}))
+  await page.addInitScript(() => {
+    if (window === window.top) window.addEventListener('message', event => {
+      const {data} = event
+      if (window.rejectContext && data.method === 'ui/update-model-context') {
+        event.stopImmediatePropagation()
+        event.source.postMessage({jsonrpc:'2.0',id:data.id,error:{code:-32601,message:'unsupported'}},'*')
+        return
+      }
+      if (['ui/update-model-context','ui/message'].includes(data.method)) window.captureMessage(data.method,data.params)
+    })
+  })
+  page.on('pageerror', e => console.error(e.message))
+  page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text().slice(0,300)) })
+  await page.goto('http://127.0.0.1:' + server.address().port)
+  const ui = page.frameLocator('iframe')
+  const field = ui.locator('#question')
+  const sendQuestion = async () => {
+    await field.focus()
+    await field.press('Control+End')
+    for (let i=0;i<5;i++) await field.press('Shift+ArrowLeft')
+    await ui.locator('#quote').getByText('x > 0',{exact:true}).waitFor()
+    await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
+    await ui.locator('#ask').click()
+    await ui.getByText('等待 ChatGPT 回复，提案将自动显示').waitFor()
+    assert.equal(await page.locator('output').innerText(),'关于「x > 0」，改成 x ≥ 0 呢')
+    const [context,message] = messages.slice(-2)
+    assert.equal(context.method,'ui/update-model-context')
+    const routing = JSON.parse(context.params.content[0].text.split('\n').at(-1))
+    assert.deepEqual(Object.keys(routing).sort(),['node','prompt','question','quote','request','revision','workspace'])
+    assert.equal(message.method,'ui/message')
+    assert.deepEqual(message.params.content,[{type:'text',text:'关于「x > 0」，改成 x ≥ 0 呢'}])
+  }
+  const ask = async () => {
+    await sendQuestion()
+    await ui.getByText(/解为 0 和 1/).first().waitFor()
+    await ui.locator('#review').waitFor()
+  }
+  try {
+    await page.click('#open')
+    await ui.getByText('已同步').waitFor()
+    const original = await field.inputValue()
+    await ui.locator('#full').click()
+    await page.locator('iframe.full').waitFor()
+    let simulateFailure = true
+    await page.route('**/mcp', async route => {
+      if (simulateFailure && route.request().postDataJSON().params?.name === 'get_workspace') {
+        simulateFailure = false
+        return route.fulfill({json:{jsonrpc:'2.0',error:{code:-32603,message:'临时网络错误'}}})
+      }
+      return route.continue()
+    })
+    await ask()
+    assert.equal(simulateFailure,false)
+    await ui.locator('#reject').click()
+    await ui.getByText(/^已拒绝/).waitFor()
+    assert.equal(await field.inputValue(),original)
+    await ask()
+    await ui.locator('#accept').click()
+    await ui.getByText(/^已采纳/).waitFor()
+    assert.equal(await field.inputValue(),original.replace('>','≥'))
+    await ui.locator('#answer').fill('解为 0 和 1。')
+    await ui.locator('#save').click()
+    await ui.getByText('v2',{exact:true}).waitFor()
+    await ui.locator('#full').click()
+    await page.locator('iframe:not(.full)').waitFor()
+    await page.reload()
+    await page.click('#reopen')
+    await ui.getByText('v2',{exact:true}).waitFor()
+    assert.equal(await ui.locator('#answer').inputValue(),'解为 0 和 1。')
+    assert.match(await field.inputValue(),/≥/)
+    await page.click('#open')
+    await ui.getByText('v0',{exact:true}).waitFor()
+    assert.equal(await field.inputValue(),original)
+    await sendQuestion()
+    await ui.locator('#answer').fill('未保存的编辑')
+    await page.waitForTimeout(2100)
+    assert.equal(await ui.locator('#answer').inputValue(),'未保存的编辑')
+    assert.ok(await ui.locator('#review').isHidden())
+    await ui.locator('#discard').click()
+    await ui.locator('#review').waitFor()
+    await ui.locator('#reject').click()
+    await ui.locator('#state').getByText(/^已拒绝/).waitFor()
+    const sent = messages.filter(m=>m.method==='ui/message').length
+    await page.evaluate(() => { window.rejectContext = true })
+    await ui.locator('#ask').click()
+    await ui.getByText(/宿主未接收画布上下文/).waitFor()
+    assert.equal(messages.filter(m=>m.method==='ui/message').length,sent)
+    console.log('PASS clean chat / async review / transient failure / reject / retry / accept / save / reopen / new workspace / protect draft / unsupported context')
+  } catch (e) {
+    console.log(await ui.locator('body').innerText())
+    throw e
+  }
+} finally {
+  await browser.close()
+  server.close()
+}
