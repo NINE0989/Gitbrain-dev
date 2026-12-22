@@ -58,23 +58,18 @@
   display:grid;grid-template-columns:max-content;justify-content:center;align-items:center;
   font-family:var(--sans);font-weight:450;letter-spacing:normal;color:light-dark(#808080,#999);
 }
-/* The full line holds its place while the text and caret advance together. */
-.prompt-hint > span,.prompt-hint::after {grid-area:1/1}
-.prompt-hint::after {
+/* Only the backdrop is clipped. The caret stays before the first glyph. */
+.prompt-hint > span,.prompt-hint::before {grid-area:1/1}
+.prompt-hint::before {
   content:"";justify-self:start;width:2px;height:1.05em;border-radius:2px;
-  margin-left:100%;transform:translateX(.1em);background:currentColor;visibility:hidden
+  margin-left:calc(-.2em - 2px);background:var(--gb-ink);visibility:hidden
 }
-.prompt-entry:focus-within .prompt-hint::after {visibility:visible}
+.prompt-entry:focus-within .prompt-hint::before {visibility:visible}
 @media(prefers-reduced-motion:no-preference){
-  .prompt-hint[data-paused=false]::after {animation:blink 1.15s steps(2,end) infinite}
-  .prompt-hint[data-intro=true] {--typing:1.17s steps(9,end) .1s backwards}
-  .prompt-hint[data-intro=true] > span {animation:gb-reveal var(--typing)}
-  .prompt-hint[data-intro=true]::after {
-    animation:gb-type var(--typing),blink 1.15s steps(2,end) 1.27s infinite
-  }
+  .prompt-hint[data-paused=false]::before {animation:blink 1.15s steps(2,end) infinite}
+  .prompt-hint[data-intro=true] > span {animation:gb-reveal 1.17s steps(9,end) .1s backwards}
 }
 @keyframes gb-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@keyframes gb-type {from{margin-left:0}to{margin-left:100%}}
 .home.gb-home .prompt-entry::after {
   width:min(100%,480px);height:1px;bottom:-14px;
   background:linear-gradient(90deg,transparent,var(--gb-ink-muted) 42%,var(--gb-ink-muted) 58%,transparent);

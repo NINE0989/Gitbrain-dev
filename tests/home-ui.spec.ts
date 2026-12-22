@@ -18,8 +18,16 @@ test('the hint types once, never enters the draft and respects motion preference
   await expect(hint).toHaveCSS('font-weight', '450')
   await expect(hint).toHaveCSS('animation-name', 'gb-reveal')
   await expect(hint).toHaveCSS('animation-timing-function', 'steps(' + HINT.length + ')')
-  await field.fill('直接打字')
-  await expect(hint).toHaveCount(0)
+  const caret = await page.locator('.prompt-hint').evaluate(el => {
+    const style = getComputedStyle(el, '::before')
+    return { animation: style.animationName, rightEdge: parseFloat(style.marginLeft) + parseFloat(style.width) }
+  })
+  expect(caret.animation).toBe('blink')
+  expect(caret.rightEdge).toBeLessThan(0)
+  await field.press('a')
+  await expect(field).toHaveValue('a')
+  await expect(page.locator('.prompt-hint')).toHaveCount(0)
+  await expect(field).not.toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)')
   await field.clear()
   await expect(hint).toHaveCSS('animation-name', 'none')
   await expect(hint).toHaveText(HINT)
