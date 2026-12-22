@@ -141,11 +141,9 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
     </header>
     <main>
       <Filament quiet={hasInput || media.busy} paused={paused}/>
-      <h1>从一句话，展开思路</h1>
-      <p className="gb-promise" id="gb-promise" data-writing={hasInput}>先写初稿，再划选原句追问，把不同分支合进一份文稿。</p>
       <div className="gb-composer">
         <div className="prompt-entry">
-          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="gb-promise"
+          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="input-help"
             onPaste={inDsh ? undefined : media.paste} enterKeyHint="send" value={value} onChange={event => setValue(event.target.value)}
             onCompositionStart={() => { composing.current = true }}
             onCompositionEnd={() => { composing.current = false }}
@@ -156,29 +154,29 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
               }
             }} />
           {!value && <span className="prompt-hint" aria-hidden="true">
-            写下你想讨论的问题或写作要求…
+            从一句话，展开思路
           </span>}
         </div>
         {!inDsh && media.shelf}
-        <div className="gb-controls">
-          {!inDsh && media.buttons}
-          <span className="gb-model" title={model}><i/>{model || (inDsh?'dsh 默认模型':'模型起稿')}</span>
-          <p className="gb-notice" role="status" aria-live="polite">{refuse ? EMPTY_NOTICE : ''}</p>
-          <button type="button" className="gb-button gb-button-secondary" onPointerDown={event=>event.preventDefault()} onClick={insertNewline}>
-            换行<kbd aria-hidden="true">Shift + Enter</kbd>
+        <div className="gb-controls input-help" id="input-help">
+          {inDsh ? <span className="gb-model" title={model}><i/>{model || 'dsh 默认模型'}</span> : media.buttons}
+          <span className="gb-key-send"><kbd>Enter ↵</kbd>发送</span>
+          <button type="button" className="gb-button-secondary" aria-label="换行" onPointerDown={event=>event.preventDefault()} onClick={insertNewline}>
+            <span aria-hidden="true"><kbd>Shift</kbd> + <kbd>Enter</kbd></span>换行
           </button>
-          <button type="button" className="gb-button gb-button-primary" aria-label={inDsh?'开始起稿':'开始起稿，发送话题'} aria-disabled={!canSubmit}
+          <button type="button" className="home-send gb-button-primary" aria-label="发送话题" disabled={!canSubmit}
             onPointerDown={event=>event.preventDefault()} onClick={submitCurrent}>
-            开始起稿<kbd aria-hidden="true">↵</kbd>
+            <Icon name="arrow" size={19}/>
           </button>
         </div>
+        <p className="gb-notice" role="status" aria-live="polite">{refuse ? EMPTY_NOTICE : ''}</p>
       </div>
+      {mine[0] && <a className="gb-continue" href={'#'+mine[0].id} title={mine[0].title}><Icon name="history" size={16}/>接着写<span>{mine[0].title}</span>→</a>}
       <footer className="gb-footer">
         <button type="button" onClick={()=>open('')} title="从空白文稿开始，不调用模型"><Icon name="pen" size={17}/>空白写作</button>
         <a className="gb-example-link" href="#demo" aria-label="不知道怎么开始？先看示例文稿"><Icon name="board" size={17}/>看示例画布</a>
         {inDsh && <button type="button" onClick={backToChat} title="回聊天选中文字，再点「在 GitBrain 中打开」"><Icon name="chat" size={17}/>去聊天选文</button>}
       </footer>
-      {mine[0] && <a className="gb-continue" href={'#'+mine[0].id} title={mine[0].title}><Icon name="history" size={16}/>接着写<span>{mine[0].title}</span>→</a>}
     </main>
   </div>
 }

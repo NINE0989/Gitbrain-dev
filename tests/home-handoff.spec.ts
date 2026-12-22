@@ -192,7 +192,7 @@ test('repeated Enter in the same tick and at 50/150/400ms, including key repeat,
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gitbrain:recent:')).length)).toBe(1)
 })
 
-test('rapid native clicks on 开始起稿 (double/triple click) create one topic and one assist call', async ({ page }) => {
+test('rapid native clicks on 发送话题 (double/triple click) create one topic and one assist call', async ({ page }) => {
   const assists: unknown[] = []
   await page.route('**/api/assist', route => {
     assists.push(route.request().postDataJSON())

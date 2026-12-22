@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-const HINT = '写下你想讨论的问题或写作要求…'
-const PROMISE = '先写初稿，再划选原句追问，把不同分支合进一份文稿。'
+const HINT = '从一句话，展开思路'
 const NOTICE = '先写下一句，再开始起稿。'
 
 async function boxOf(page: Page, selector: string) {
@@ -19,16 +18,19 @@ test('empty and whitespace input: hint/caret contract holds, refusal is polite, 
   await page.goto('/')
   const field = page.getByLabel('开启话题')
   await expect(field).toBeFocused()
-  await expect(field).toHaveAttribute('aria-describedby', 'gb-promise')
+  await expect(field).toHaveAttribute('aria-describedby', 'input-help')
   await expect(page.locator('.prompt-hint')).toBeVisible()
   await expect(page.locator('.prompt-hint')).toHaveText(HINT)
   await expect(page.locator('.prompt-hint')).toHaveAttribute('aria-hidden', 'true')
-  await expect(page.locator('#gb-promise')).toHaveText(PROMISE)
+  await expect(page.getByText(HINT, {exact:true})).toHaveCount(1)
+  await expect(page.locator('.home')).not.toContainText('先写初稿')
+  await expect(page.locator('.gb-controls kbd')).toHaveText(['Enter ↵', 'Shift', 'Enter'])
+  await expect(page.locator('.home-send svg')).toBeVisible()
   await expect(field).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)')
   await expect(page.locator('.gb-button-primary')).toBeDisabled()
   await expect(page.getByRole('button', { name: /开启话题|直接写作/ })).toHaveCount(0)
   await expect(page.locator('.gb-notice')).toHaveText('')
-  await expect(page.locator('.home')).not.toContainText('发送')
+  await expect(page.locator('.gb-controls')).not.toContainText(/模型起稿|开始起稿/)
 
   // Empty Enter: no navigation, no request, focus stays, refusal is announced.
   await field.press('Enter')
@@ -71,7 +73,7 @@ test('empty and whitespace input: hint/caret contract holds, refusal is polite, 
   // The first real character clears the refusal and enables drafting.
   await field.fill('自')
   await expect(page.locator('.gb-notice')).toHaveText('')
-  await expect(page.getByRole('button', { name: '开始起稿，发送话题', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '发送话题', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '换行', exact: true })).toBeVisible()
   await expect(page.locator('.gb-button-primary')).toBeEnabled()
 
@@ -100,7 +102,7 @@ test('换行 inserts a newline at the caret, replaces a selection, and restores 
   await expect(page.locator('.prompt-hint')).toHaveCount(0)
   expect(assists).toBe(0)
 
-  const primary = page.getByRole('button', { name: '开始起稿，发送话题', exact: true })
+  const primary = page.getByRole('button', { name: '发送话题', exact: true })
   const newline = page.getByRole('button', { name: '换行', exact: true })
   await expect(primary).toBeVisible()
   await expect(newline).toBeVisible()
@@ -160,14 +162,14 @@ test('a coarse-pointer touch context shows the actual actions and can add a line
     await page.goto((baseURL || 'http://127.0.0.1:4189') + '/')
     await expect(page.locator('.gb-button-primary')).toBeVisible()
     await expect(page.locator('.gb-button-secondary')).toBeVisible()
-    await expect(page.locator('.gb-button-primary kbd')).toBeHidden()
+    await expect(page.locator('.gb-controls kbd:visible')).toHaveCount(0)
     const field = page.getByLabel('开启话题')
     await expect(field).toBeFocused()
     await field.fill('触屏写两行')
     await page.getByRole('button', { name: '换行', exact: true }).tap()
     await expect(field).toHaveValue('触屏写两行\n')
     await expect(field).toBeFocused()
-    await page.getByRole('button', { name: '开始起稿，发送话题', exact: true }).tap()
+    await page.getByRole('button', { name: '发送话题', exact: true }).tap()
     await expect(page.locator('.paper.root input.title')).toHaveValue('触屏写两行')
     expect(assists).toBe(1)
   } finally {
@@ -184,7 +186,7 @@ test('buttons ignore pointer and click while an IME composition is active; the 2
   await page.goto('/')
   const field = page.getByLabel('开启话题')
   await field.fill('组合中')
-  const primary = page.getByRole('button', { name: '开始起稿，发送话题', exact: true })
+  const primary = page.getByRole('button', { name: '发送话题', exact: true })
   const newline = page.getByRole('button', { name: '换行', exact: true })
   await field.dispatchEvent('compositionstart')
   await primary.click()
@@ -323,6 +325,12 @@ for (const viewport of viewports) {
     const header0 = await boxOf(page, '.home header')
     const entry0 = await boxOf(page, '.prompt-entry')
     const hintBox = await boxOf(page, '.prompt-hint')
+    const footer = await boxOf(page, '.gb-footer')
+    expect(viewport.height - footer.y - footer.height).toBeGreaterThanOrEqual(0)
+    expect(viewport.height - footer.y - footer.height).toBeLessThanOrEqual(34)
+    await expect(page.locator('.gb-footer')).toBeInViewport()
+    await expect(page.locator('.gb-footer button')).toHaveText('空白写作')
+    await expect(page.locator('.gb-footer a')).toHaveText('看示例画布')
     expect(hintBox.x).toBeGreaterThanOrEqual(0)
     expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(viewport.width + 0.5)
     // The invitation is centred on the reading axis and not clipped even if it wraps.
@@ -343,7 +351,7 @@ for (const viewport of viewports) {
       body: document.body.scrollWidth,
       clipped: (() => {
         const out: string[] = []
-        for (const selector of ['.wave', '.prompt-entry', '.gb-promise', '.gb-controls', '.gb-footer']) {
+        for (const selector of ['.wave', '.prompt-entry', '.gb-controls', '.gb-footer']) {
           const el = document.querySelector(selector)
           if (!el) { out.push(selector + ':missing'); continue }
           const rect = el.getBoundingClientRect()
@@ -374,7 +382,7 @@ for (const viewport of viewports) {
     expect(entry4.y).toBeCloseTo(entry0.y, 1)
     expect(entry4.height).toBeGreaterThan(entry1.height)
 
-    const primary = page.getByRole('button', { name: '开始起稿，发送话题', exact: true })
+    const primary = page.getByRole('button', { name: '发送话题', exact: true })
     const secondary = page.getByRole('button', { name: '换行', exact: true })
     await expect(primary).toBeVisible()
     await expect(secondary).toBeVisible()
@@ -398,15 +406,13 @@ for (const viewport of viewports) {
     expect(scroll.scrollable).toBe(true)
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
 
-    const promise = await boxOf(page, '.gb-promise')
     const controls = await boxOf(page, '.gb-controls')
-    expect(longEntry.y).toBeGreaterThanOrEqual(promise.y + promise.height + 10)
+    expect(longEntry.y).toBeGreaterThanOrEqual(wave0.y + wave0.height)
     expect(controls.y).toBeGreaterThanOrEqual(longEntry.y + longEntry.height + 10)
-    expect(controls.y).toBeGreaterThanOrEqual(promise.y + promise.height - 0.5)
+    expect((await boxOf(page, '.gb-footer')).y).toBeGreaterThanOrEqual(controls.y + controls.height - 0.5)
     expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height + 0.5)
     await expect(primary).toBeInViewport()
     await expect(secondary).toBeInViewport()
-    await expect(page.locator('#gb-promise')).toBeInViewport()
     expect(await horizontal()).toMatchObject({ doc: viewport.width, body: viewport.width, clipped: [] })
 
     // The footer link is low hierarchy but still reachable and not clipped.
@@ -417,7 +423,7 @@ for (const viewport of viewports) {
   })
 }
 
-test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 390', async ({ page }) => {
+test('UI size 20 grows the prompt, help and buttons on desktop and at 390', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const fonts = async () => page.evaluate(() => {
@@ -426,8 +432,8 @@ test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 3
       return el ? parseFloat(getComputedStyle(el).fontSize) : 0
     }
     return {
-      hint: size('.prompt-hint'), entry: size('.prompt-entry textarea'), promise: size('.gb-promise'),
-      help: size('.gb-model'), footer: size('.gb-footer'), button: size('.gb-button-primary')
+      hint: size('.prompt-hint'), entry: size('.prompt-entry textarea'),
+      help: size('.gb-key-send kbd'), footer: size('.gb-footer'), button: size('.gb-button-secondary')
     }
   })
   await page.getByLabel('开启话题').fill('先做 Web 原型')
@@ -442,7 +448,6 @@ test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 3
   const largeHint = await fonts()
   expect(largeHint.hint).toBeGreaterThan(small.entry + 3)
   expect(largeHint.hint).toBeGreaterThan(small.hint + 3)
-  expect(largeHint.promise).toBeGreaterThan(small.promise + 3)
   expect(largeHint.help).toBeGreaterThan(small.help + 1.5)
   expect(largeHint.footer).toBeGreaterThan(small.footer + 1.5)
 
@@ -455,20 +460,19 @@ test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 3
   // The setting persists like any other application display setting.
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('gitbrain:display:1')!)).ui).toBe(20)
 
-  // Same stored UI setting at 390: the prompt and promise still grow.
+  // Same stored UI setting at 390: the prompt still grows.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   await expect(page.locator('.prompt-hint')).toBeVisible()
   const narrow = await fonts()
   expect(narrow.hint).toBeGreaterThan(17 + 3)
-  expect(narrow.promise).toBeGreaterThan(15 + 3)
   const fit = await page.locator('.prompt-hint').evaluate(el => ({
     sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight
   }))
   expect(fit.sw).toBeLessThanOrEqual(fit.cw + 1)
   expect(fit.sh).toBeLessThanOrEqual(fit.ch + 1)
   await page.getByLabel('开启话题').fill('先做 Web 原型')
-  await expect(page.getByRole('button', { name: '开始起稿，发送话题', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '发送话题', exact: true })).toBeVisible()
   const wideButtons = await page.evaluate(() => [...document.querySelectorAll('.home main button')].map(el => {
     const rect = el.getBoundingClientRect()
     return { left: rect.left, right: rect.right, top: rect.top, height: rect.height }
@@ -481,7 +485,7 @@ test('UI size 20 grows the prompt, promise, help and buttons on desktop and at 3
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('low-height zoom proxies keep both actions and the promise inside the first viewport', async ({ page }) => {
+test('low-height zoom proxies keep both actions and the input inside the first viewport', async ({ page }) => {
   // These are layout proxies for 1440×900 and 1920×1080 at 200% zoom, not a
   // substitute for real browser zoom/text-only enlargement (still unverified).
   for (const viewport of [{ width: 720, height: 450 }, { width: 960, height: 540 }]) {
@@ -489,10 +493,10 @@ test('low-height zoom proxies keep both actions and the promise inside the first
     await page.goto('/')
     const field = page.getByLabel('开启话题')
     await field.fill('先做 Web 原型\n再验证真实摘录')
-    const promise = await boxOf(page, '#gb-promise')
+    const entry = await boxOf(page, '.prompt-entry')
     const primary = await boxOf(page, '.gb-button-primary')
     const secondary = await boxOf(page, '.gb-button-secondary')
-    for (const box of [promise, primary, secondary]) {
+    for (const box of [entry, primary, secondary]) {
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5)
       expect(box.y).toBeGreaterThanOrEqual(0)
@@ -500,7 +504,7 @@ test('low-height zoom proxies keep both actions and the promise inside the first
     }
     expect(primary.height).toBeGreaterThanOrEqual(44)
     expect(secondary.height).toBeGreaterThanOrEqual(44)
-    expect(promise.y + promise.height).toBeLessThanOrEqual(primary.y + 0.5)
+    expect(entry.y + entry.height).toBeLessThanOrEqual(primary.y + 0.5)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
   }
 
@@ -535,7 +539,7 @@ test('the text-only host shows its model and keeps a draft without intercepting 
     return node.dispatchEvent(new ClipboardEvent('paste', {bubbles:true, cancelable:true, clipboardData:data}))
   })).toBe(true)
   await field.fill('尚未提交的想法')
-  await expect(page.locator('#gb-promise')).toHaveCSS('opacity', '0')
+  await expect(page.locator('.prompt-hint')).toHaveCount(0)
   await page.reload()
   await expect(field).toHaveValue('尚未提交的想法')
   await expect(page.getByRole('button',{name:'去聊天选文'})).toBeVisible()

@@ -155,7 +155,6 @@ a.brand { text-decoration:none; color:var(--ink) }
 .input-help,.input-help span { display:flex; align-items:center; justify-content:center; gap:7px }
 .input-help { margin-top:36px; font-size:var(--label-size); gap:24px; color:#727272 }
 .input-help kbd { font:var(--small-size)/1.6 var(--sans); color:#555; padding:1px 6px; border-radius:5px; background:#fafafa; border:1px solid #eee; box-shadow:0 1px 0 #eee }
-.prompt-entry:focus-within+.input-help span:first-child kbd { background:#eee; color:#333; border-color:#ddd }
 .wave path { transform-origin:center; animation:wave-motion 5s ease-in-out infinite alternate }
 .wave path:nth-of-type(3n) { animation-delay:-1.7s }
 .wave path:nth-of-type(3n+1) { animation-delay:-3.4s }
