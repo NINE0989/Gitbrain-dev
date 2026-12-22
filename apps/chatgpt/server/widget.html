@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#fafaf8;color:#292927;font:15px/1.55 system-ui}
+main{max-width:980px;margin:auto}header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+strong{margin-right:auto}small,label,output{color:#5e5f59;font-size:13px}section{padding:14px;margin:10px 0;background:white;border:1px solid #e4e4df;border-radius:14px}
+button,input,textarea{font:inherit;color:inherit;border-radius:8px;padding:7px 10px;border:1px solid #deded9;background:white}
+button{cursor:pointer;font-size:13px}button:hover{background:#efefe9}button.primary{background:#32342e;color:white}button.primary:hover{background:#50524c}
+:focus-visible{outline:2px solid #947013;outline-offset:2px}button:disabled{opacity:.55}input,textarea{width:100%;margin:5px 0;resize:vertical}
+textarea{border-color:transparent;background:#fafaf8}::selection,mark{background:#ffefab;color:#272720}
+p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{background:#e3f5df;text-decoration:none}del{background:#ffebe3}
+@media(min-width:740px){article{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+</style>
+<main>
+<header><strong id="title">GitBrain</strong><small id="version"></small><button id="refresh">刷新</button><button id="full">展开全屏</button></header>
+<output id="status" role="status">正在连接画布…</output>
+<article><section>
+<label for="question">原题</label><textarea id="question" rows="2"></textarea>
+<label for="answer">解答</label><textarea id="answer" rows="4"></textarea>
+<footer><button id="save">保存编辑</button><button id="discard" hidden>放弃本地编辑并刷新</button><small>保存后可划选任一段文字</small></footer>
+</section><section>
+<strong>划词追问</strong><p><mark id="quote">请先划选条件</mark></p>
+<label for="prompt">将原题、选区和追问发送给 ChatGPT</label>
+<input id="prompt" placeholder="改成 x ≥ 0 呢">
+<button class="primary" id="ask">发送追问</button>
+<div id="branch" hidden><p id="state"></p><p id="reply"></p>
+<div id="review" hidden><p><del id="before"></del> → <ins id="after"></ins></p>
+<footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
+<div id="history"></div>
+</section></article></main>
+<script>/*bundle*/</script></html>

@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitBrain · 本地测试宿主</title><link rel="icon" href="data:,">
+<style>body{margin:4vh auto;padding:0 12px;max-width:720px;font:16px/1.6 system-ui;color:#32342e}iframe{border:0;width:100%;height:76vh}iframe.full{position:fixed;inset:0;height:100vh}button{padding:8px 14px;margin:0 6px 12px 0}</style>
+<h2>GitBrain · 本地测试宿主</h2>
+<p>模拟 ChatGPT，仅演示 x² = x。划选 x &gt; 0 后，输入「改成 x ≥ 0 呢」。只替换条件，解答可单独编辑。</p>
+<button id="open">@GitBrain 打开例题</button><button id="reopen" disabled>重开原画布</button>
+<output></output><iframe title="GitBrain" sandbox="allow-scripts"></iframe>
+<script>
+const frame = document.querySelector('iframe')
+const reopen = document.querySelector('#reopen')
+let initial, context, seq = 0
+async function rpc(method,params) {
+  const response = await fetch('/mcp',{ method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},
+    body:JSON.stringify({jsonrpc:'2.0',id:++seq,method,params}) })
+  const {result,error} = await response.json()
+  if (error) throw Error(error.message)
+  return result
+}
+const tool = (name,args) => rpc('tools/call',{ name, arguments:args })
+async function mount() {
+  context = undefined
+  const { tools } = await rpc('tools/list',{})
+  const uri = tools.find(t => t.name === 'open_workspace')._meta.ui.resourceUri
+  frame.srcdoc = (await rpc('resources/read',{uri})).contents[0].text
+}
+document.querySelector('#open').onclick = async () => {
+  initial = await tool('open_workspace',{title:'一元二次方程',question:'解 x² = x，条件 x > 0',answer:'x(x − 1) = 0，由正数条件得 x = 1。'})
+  const {workspace,key} = initial._meta.board
+  sessionStorage.setItem('gitbrain-demo', JSON.stringify({workspace,key}))
+  reopen.disabled = false
+  await mount()
+}
+reopen.disabled = !sessionStorage.getItem('gitbrain-demo')
+reopen.onclick = async () => {
+  initial = await tool('get_workspace', JSON.parse(sessionStorage.getItem('gitbrain-demo')))
+  if (initial.isError) {
+    document.querySelector('output').textContent = '工作区不可用，请重新打开例题'
+    return
+  }
+  await mount()
+}
+const send = data => frame.contentWindow.postMessage({jsonrpc:'2.0',...data},'*')
+window.addEventListener('message',async event => {
+  if (event.source !== frame.contentWindow || event.data?.jsonrpc !== '2.0') return
+  const {method,params,id} = event.data
+  if (method === 'ui/notifications/initialized') return send({method:'ui/notifications/tool-result',params:initial})
+  if (id === undefined) return
+  try {
+    let result
+    if (method === 'ui/initialize') result = { protocolVersion:params.protocolVersion, hostInfo:{name:'test',version:'1'}, hostCapabilities:{serverTools:{},message:{text:{}},updateModelContext:{text:{}}}, hostContext:{displayMode:'inline',availableDisplayModes:['inline','fullscreen']} }
+    else if (method === 'tools/call') result = await rpc(method,params)
+    else if (method === 'ui/request-display-mode') {
+      frame.classList.toggle('full',params.mode === 'fullscreen')
+      result = {mode:params.mode}
+    } else if (method === 'ui/update-model-context') {
+      context = JSON.parse(params.content[0].text.split('\n').at(-1))
+      result = {}
+    } else if (method === 'ui/message') {
+      const {workspace,node,revision,request,quote,prompt} = context
+      context = undefined
+      if (quote !== 'x > 0' || !prompt.includes('x ≥ 0')) throw Error('测试宿主仅支持示例追问')
+      document.querySelector('output').textContent = params.content[0].text
+      result = {}
+      setTimeout(async () => {
+        try {
+          const staged = await tool('stage_proposal',{workspace,node,revision,request,reply:'x(x − 1) = 0，两解均非负，解为 0 和 1。',replacement:'x ≥ 0'})
+          if (staged.isError) throw Error(staged.content[0].text)
+        } catch (e) {
+          document.querySelector('output').textContent = e.message
+        }
+      }, 650)
+    } else throw Error('测试宿主暂不支持该操作')
+    send({id,result})
+  } catch (e) { send({id,error:{code:-32603,message:e.message}}) }
+})
+</script></html>

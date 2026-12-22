@@ -1,0 +1,107 @@
+import { createServer } from 'node:http'
+import { readFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { buildSync } from 'esbuild'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
+import { createStore, schemas } from './workspace.mjs'
+
+const uri = 'ui://gitbrain/workspace-v2.html'
+const descriptions = {
+  open_workspace: '在 GitBrain 打开新画布。传入标题、用户原题和你的完整首答，保留条件。后续追问请调用 stage_proposal。',
+  stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只填替换划选片段的文字。等待用户在原画布确认。',
+  get_workspace: '读取原画布',
+  save_document: '保存指定文稿',
+  begin_branch: '创建划词分支',
+  decide_proposal: '在原画布确认或拒绝'
+}
+function createMcp(store, html) {
+  const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
+  registerAppResource(server, 'workspace', uri, {}, async () => ({
+    contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
+      _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
+  }))
+  for (const [name, inputSchema] of Object.entries(schemas)) {
+    const open = name === 'open_workspace'
+    const stage = name === 'stage_proposal'
+    const ui = open ? { resourceUri: uri } : { visibility: [stage ? 'model' : 'app'] }
+    registerAppTool(server, name, {
+      description: descriptions[name], inputSchema,
+      annotations: { readOnlyHint: name === 'get_workspace', destructiveHint: ['save_document','decide_proposal'].includes(name), openWorldHint: false },
+      _meta: { ui, ...(open ? { 'openai/outputTemplate': uri } : {}) }
+    }, async args => {
+      try {
+        const data = store.run(name, args)
+        const text = open ? '画布已打开' : stage ? '已提交提案，请在原画布审阅' : '完成'
+        return { content: [{ type: 'text', text }], ...(stage ? {} : { _meta: { board: data } }) }
+      } catch (error) {
+        return { isError: true, content: [{ type: 'text', text: error.message }] }
+      }
+    })
+  }
+  return server
+}
+
+export function listen(port = 8787, file, trialPath) {
+  if (trialPath !== undefined && (file !== ':memory:' || !/^\/[a-f0-9]{48}\/mcp$/.test(trialPath))) {
+    throw Error('临时联调必须使用独立内存库和随机路径')
+  }
+  const dir = import.meta.dirname
+  if (!file) {
+    mkdirSync(join(dir, 'data'), { recursive: true })
+    file = join(dir, 'data/local.sqlite')
+  }
+  const store = createStore(file, process.env.GITBRAIN_USER || 'local', process.env.GITBRAIN_PROJECT || 'demo')
+  const script = buildSync({ entryPoints: [join(dir,'widget.js')], bundle: true, write: false, minify: true }).outputFiles[0].text
+  const load = name => readFileSync(join(dir,name), 'utf8')
+  const html = load('widget.html').replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
+  async function mcp(req,res) {
+    res.setHeader('Cache-Control','no-store')
+    if (req.method !== 'POST') return res.writeHead(405, { Allow:'POST' }).end()
+    const server = createMcp(store,html)
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    res.on('close', () => server.close())
+    try {
+      await server.connect(transport)
+      await transport.handleRequest(req,res)
+    } catch {
+      if (!res.headersSent) res.writeHead(500)
+      res.end()
+    }
+  }
+  if (trialPath) {
+    let remaining = 150
+    const trial = createServer({requestTimeout:15000}, (req,res) => {
+      if (process.env.GITBRAIN_TRIAL_TRACE === '1') {
+        const route = req.url === trialPath ? 'mcp' : 'other'
+        res.once('finish', () => console.error(new Date().toISOString(), route, req.method, res.statusCode))
+      }
+      if (req.url !== trialPath) return res.writeHead(404).end()
+      if (req.headers.origin && req.headers.origin !== 'https://chatgpt.com') return res.writeHead(403).end()
+      if (--remaining < 0) return res.writeHead(429).end()
+      if (Number(req.headers['content-length']) > 131072) return res.writeHead(413).end()
+      return mcp(req,res)
+    })
+    trial.on('close', store.close)
+    return trial.listen(port,'127.0.0.1')
+  }
+  const demo = load('demo.html')
+  const http = createServer((req,res) => {
+    const host = '127.0.0.1:' + http.address().port
+    if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host)) {
+      return res.writeHead(403).end()
+    }
+    if (req.url === '/' && req.method === 'GET') {
+      return res.writeHead(200, { 'Cache-Control':'no-store', 'Content-Type':'text/html; charset=utf-8', 'X-Frame-Options':'DENY' }).end(demo)
+    }
+    if (req.url !== '/mcp') return res.writeHead(404).end()
+    return mcp(req,res)
+  })
+  http.on('close', store.close)
+  return http.listen(port, '127.0.0.1')
+}
+if (import.meta.main) {
+  const http = listen(Number(process.env.PORT || 8787))
+  http.on('listening', () => console.log('http://127.0.0.1:' + http.address().port))
+}
