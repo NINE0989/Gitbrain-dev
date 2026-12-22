@@ -16,6 +16,7 @@ function backToChat() {
 }
 
 const DEMO_TITLE = 'GitBrain 产品方案'
+const PROMPT_HINT = '从一句话，展开思路'
 const EMPTY_NOTICE = '先写下一句，再开始起稿。'
 
 export function Brand(){
@@ -29,6 +30,11 @@ function draftPrompt(){
 export function HomeView({ open, recents }: { open: (prompt: string, files?: Attachment[]) => void; recents: RecentTopic[] }) {
   const [value,setValue]=useState(draftPrompt)
   const [paused,setPaused]=useState(motionPaused)
+  const [intro, setIntro] = useState(!paused && !value)
+  // Clearing a draft should restore the full hint immediately.
+  useEffect(() => {
+    if (value || paused) setIntro(false)
+  }, [value, paused])
   const [model,setModel]=useState('')
   useEffect(()=>{
     if(!inDsh)return
@@ -143,7 +149,7 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
       <Filament quiet={hasInput || media.busy} paused={paused}/>
       <div className="gb-composer">
         <div className="prompt-entry">
-          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="input-help"
+          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-placeholder={PROMPT_HINT} aria-describedby="input-help"
             onPaste={inDsh ? undefined : media.paste} enterKeyHint="send" value={value} onChange={event => setValue(event.target.value)}
             onCompositionStart={() => { composing.current = true }}
             onCompositionEnd={() => { composing.current = false }}
@@ -153,8 +159,8 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
                 submitCurrent()
               }
             }} />
-          {!value && <span className="prompt-hint" aria-hidden="true">
-            从一句话，展开思路
+          {!value && <span className="prompt-hint" aria-hidden="true" data-intro={intro && !paused} data-paused={paused}>
+            <span>{PROMPT_HINT}</span>
           </span>}
         </div>
         {!inDsh && media.shelf}

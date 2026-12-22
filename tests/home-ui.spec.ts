@@ -9,6 +9,30 @@ async function boxOf(page: Page, selector: string) {
   return box
 }
 
+test('the hint types once, never enters the draft and respects motion preferences', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const field = page.getByLabel('开启话题')
+  const hint = page.locator('.prompt-hint > span')
+  await expect(field).toHaveValue('')
+  await expect(hint).toHaveCSS('font-weight', '450')
+  await expect(hint).toHaveCSS('animation-name', 'gb-reveal')
+  await expect(hint).toHaveCSS('animation-timing-function', 'steps(' + HINT.length + ')')
+  await field.fill('直接打字')
+  await expect(hint).toHaveCount(0)
+  await field.clear()
+  await expect(hint).toHaveCSS('animation-name', 'none')
+  await expect(hint).toHaveText(HINT)
+  await page.getByRole('button', {name:'暂停动效'}).click()
+  await page.reload()
+  await expect(hint).toHaveCSS('animation-name', 'none')
+  await page.getByRole('button', {name:'播放动效'}).click()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.reload()
+  await expect(hint).toHaveCSS('animation-name', 'none')
+  await expect(hint).toHaveText(HINT)
+})
+
 test('empty and whitespace input: hint/caret contract holds, refusal is polite, and nothing submits', async ({ page }) => {
   const assists: string[] = []
   await page.route('**/api/assist', route => {

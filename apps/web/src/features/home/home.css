@@ -4,7 +4,7 @@
   --gb-rule:light-dark(#dedede,#383838); --gb-wash:light-dark(#eee,#343434);
   --gb-ink-muted:light-dark(#636363,#aaa); --gb-paper-raised:light-dark(#fff,#232323);
   --gb-focus:light-dark(#333,#eee); --gb-art:clamp(172px,36dvh,480px);
-  --gb-top:clamp(0px,calc(8dvh - 46px),72px);
+  --gb-top:clamp(0px,calc(14dvh - 46px),150px);
   --gb-small-size:calc(14px + (var(--ui-size,16px) - 16px)*.65);
   --gb-prompt-size:calc(28px + (var(--ui-size,16px) - 16px)*1.1);
   --gb-bar:72px;
@@ -54,10 +54,27 @@
   min-height:1.6em;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;
 }
 .home.gb-home .prompt-entry:has(.prompt-hint)>textarea {caret-color:transparent}
-.home.gb-home .prompt-hint {color:light-dark(#555,#bbb);font-weight:500;letter-spacing:.04em}
-.home.gb-home .prompt-hint::before {
-  display:inline-block;vertical-align:-.15em;background:var(--gb-ink);margin:0 .2em 0 0;
+.home.gb-home .prompt-hint {
+  display:grid;grid-template-columns:max-content;justify-content:center;align-items:center;
+  font-family:var(--sans);font-weight:450;letter-spacing:normal;color:light-dark(#808080,#999);
 }
+/* The full line holds its place while the text and caret advance together. */
+.prompt-hint > span,.prompt-hint::after {grid-area:1/1}
+.prompt-hint::after {
+  content:"";justify-self:start;width:2px;height:1.05em;border-radius:2px;
+  margin-left:100%;transform:translateX(.1em);background:currentColor;visibility:hidden
+}
+.prompt-entry:focus-within .prompt-hint::after {visibility:visible}
+@media(prefers-reduced-motion:no-preference){
+  .prompt-hint[data-paused=false]::after {animation:blink 1.15s steps(2,end) infinite}
+  .prompt-hint[data-intro=true] {--typing:1.17s steps(9,end) .1s backwards}
+  .prompt-hint[data-intro=true] > span {animation:gb-reveal var(--typing)}
+  .prompt-hint[data-intro=true]::after {
+    animation:gb-type var(--typing),blink 1.15s steps(2,end) 1.27s infinite
+  }
+}
+@keyframes gb-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes gb-type {from{margin-left:0}to{margin-left:100%}}
 .home.gb-home .prompt-entry::after {
   width:min(100%,480px);height:1px;bottom:-14px;
   background:linear-gradient(90deg,transparent,var(--gb-ink-muted) 42%,var(--gb-ink-muted) 58%,transparent);
@@ -231,19 +248,18 @@
   .home.gb-home .gb-footer :is(a,button){font-size:13px;padding:0 3px;gap:4px}
 }
 @media(max-height:740px){
-  .home.gb-home,.gb-handoff{--gb-art:28dvh;--gb-top:0px}
+  .home.gb-home,.gb-handoff{--gb-art:28dvh;--gb-top:8dvh}
   .home.gb-home .gb-controls{margin-top:24px}
   .home.gb-home .prompt-entry>textarea{max-height:21dvh}
 }
 @media(max-height:560px){
-  .home.gb-home,.gb-handoff{--gb-art:21dvh;--gb-bar:50px}
+  .home.gb-home,.gb-handoff{--gb-art:21dvh;--gb-bar:50px;--gb-top:3dvh}
   .home.gb-home .prompt-entry>textarea{max-height:15dvh}
   .home.gb-home .gb-composer{padding:0}
   .home.gb-home .prompt-entry::after{bottom:-10px}
 }
 @media(prefers-reduced-motion:reduce){
   .gb-handoff,.home.gb-home .home-send,.home.gb-home .prompt-entry::after{transition:none}
-  .home.gb-home .prompt-hint::before{animation:none}
   .home.gb-home .motion-toggle{display:none}
 }
 
