@@ -1,0 +1,44 @@
+# GitBrain 在 ChatGPT 内的画布原型
+
+对照 [03 任务书](../../docs/team/chatgpt.md) 和 [插件指南](../../docs/team/plugins.md)。已在 Edge 的 ChatGPT Plus 网页端跑通一次真实划词追问和审阅流程，详见[测试报告](REPORT.md)。临时隧道已关闭。请勿将日常开发服务直接暴露到公网。
+
+## 在仓库根目录运行
+
+需要 Node 24、npm。Edge 用例另需仓库根依赖与本机 Edge。
+
+~~~powershell
+npm.cmd ci --prefix apps/chatgpt/server --workspaces=false
+node --test apps/chatgpt/server/*.test.mjs
+node apps/chatgpt/server/edge.mjs
+$env:PORT='8791'
+node apps/chatgpt/server/index.mjs
+~~~
+
+打开 [本机演示](http://127.0.0.1:8791/)，未指定 PORT 时端口为 8787。另开终端可查工具。
+
+~~~powershell
+npx.cmd --yes @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8791/mcp --transport http --method tools/list
+~~~
+
+1. 点击「@GitBrain 打开例题」并展开全屏。在原题尾部准确选中「x > 0」，输入「改成 x ≥ 0 呢」，发送追问。测试宿主只为该例题提供固定回复。
+2. 检查分支得到 0 和 1，拒绝后原条件不变。再发一次并选择「仅替换选区」。原题变为 x ≥ 0，原解答仍为 1，需自行编辑解答并保存。已确认写入可通过手动改回并保存纠正，尚无版本回滚按钮。
+3. 返回内联，刷新浏览器，在同一标签页点「重开原画布」。再次打开例题会建立独立工作区。演示宿主在 sessionStorage 中只保留最后一个工作区的访问凭证，关闭标签页后不会自动找回。
+
+## 数据与宿主边界
+
+- [MCP 服务](server/index.mjs) 用官方 SDK 注册内联资源和六个工具。open_workspace 接收题目、标题和首答，返回组件专用 _meta。get_workspace、save_document、begin_branch、decide_proposal 限组件使用。stage_proposal 只返回提交状态，不能直接写正文。
+- [组件](server/widget.js) 通过 App 调用工具和请求展示模式。追问通过 ui/update-model-context 将原题、选区、追问、工作区编号、节点、版本和请求编号交给模型，不含确认凭证。ui/message 只显示「关于『x > 0』，改成 x ≥ 0 呢」这样的自然语言。上下文传送失败时停止发送并显示错误。没有访问聊天页 DOM、任意历史、订阅推理或额外付费模型。
+- 发送后约 1.5 秒开始读取提案，间隔逐步增至 5 秒，约 90 秒后停止。收到提案只显示预览，仍需手动确认。编辑正文时暂停，撤销至原文后恢复。超时或其他窗口更新后可点「刷新」。测试宿主模拟延迟回送。
+- [存储](server/workspace.mjs) 用 SQLite 保存原题、首答、版本号及分支历史，文件在 server/data/。GITBRAIN_USER 和 GITBRAIN_PROJECT 由进程配置，只隔离本地数据，未实现远程用户鉴权。服务限制 IPv4 回环地址及来源，使用本机可信环境。一次只审阅一项，新追问或保存使旧提案失效。按 UTF-16 偏移复核选区。
+- 接入共享编辑器时，用可挂载节点替换 widget.html 的文本框，保留 call、选区定位、版本复核和宿主消息通道。当前只支持纯文本及 Unicode 公式，不含完整 Markdown、KaTeX、图布局或分支合并。Web、dsh 和浏览器扩展未依赖此目录。
+- 真实联调需先核实[工作区授权](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)，再按[联调指南](https://developers.openai.com/plugins/deploy/connect-chatgpt)准备受控 HTTPS 或 Secure MCP Tunnel。部署前移除测试宿主、落实用户身份和项目授权、配置可信来源及组件域名。参见[官方组件协议](https://developers.openai.com/plugins/build/chatgpt-ui)。
+
+## 单次联调
+
+在仓库根目录运行 `node --test apps/chatgpt/server/*.test.mjs` 检查隔离。运行 `node apps/chatgpt/server/trial.mjs` 可启动仅监听本机的内存实例，15 分钟后自动关闭。每次启动生成新的端口及随机路径。该命令不会启动隧道。仅转发专用临时端口，保留完整路径，禁止转发日常开发端口。URL 持有者均可调用测试工具，勿记录或分享地址，限无敏感信息的例题。测试后关闭转发，临时文稿随进程退出清除。
+
+在 [ChatGPT 插件目录](https://chatgpt.com/plugins) 点「＋ → 添加自定义 MCP 服务器」。可见表单只证明能进入创建流程，需成功调用工具才能确认实际权限。官方隧道需提前完成[组织授权、工作区关联与客户端配置](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)。
+
+在已有受控 HTTPS 联调环境中，将完整的临时地址放入当前进程环境变量 `GITBRAIN_TRIAL_URL`。从仓库根目录运行 `node apps/chatgpt/server/check-trial.mjs` 验证组件资源、读写与提案流程。脚本会创建独立例题并模拟提案，预期最后一行是 `PASS remote MCP fixture`。测试后关闭转发和临时实例，清除环境变量。此项只检查远端协议，ChatGPT 生成、宿主授权及组件交互仍要在网页另测。
+
+更多结果见[个人测试报告](REPORT.md)。
