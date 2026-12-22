@@ -28,7 +28,64 @@ export function selectedPageText() {
     if (!answer && !editor.matches('[role="textbox"][aria-label="编辑代码"],[role="textbox"][aria-label="Edit code" i]')) return null
     return capture(selected.toString().trim())
   }
-  const text=selected.toString().trim()
+  let text=selected.toString().trim()
+  if (!text || text.length>32000) return null
+
+  // Keep this code self-contained: executeScript serializes only selectedPageText.
+  // A drag can start and end inside the visual layer, below the KaTeX wrapper.
+  const common=range.commonAncestorContainer
+  const parent=common instanceof Element ? common : common.parentElement
+  const root=parent?.closest('.katex') ?? common
+  let found=false
+  const parts:string[]=[]
+  function newline() {
+    if (parts.length && !parts.at(-1)?.endsWith('\n')) parts.push('\n')
+  }
+  function visit(node:Node) {
+    if (!range.intersectsNode(node)) return
+    if (node instanceof Text) {
+      const start=node===range.startContainer ? range.startOffset : 0
+      const end=node===range.endContainer ? range.endOffset : node.length
+      parts.push(node.data.slice(start,end))
+      return
+    }
+    if (!(node instanceof Element) || node.matches('script,style,template,input,textarea,[contenteditable=true],[hidden]')) return
+    const style=getComputedStyle(node)
+    if (style.display==='none' || style.visibility==='hidden' || style.userSelect==='none') return
+    if (node.matches('.katex')) {
+      const visual=node.querySelector('.katex-html')
+      const tex=node.querySelector('.katex-mathml annotation[encoding="application/x-tex"]')?.textContent?.trim()
+        || node.getAttribute('data-math')?.trim()
+      if (visual && tex) {
+        found=true
+        if (!range.intersectsNode(visual)) return
+        // Do not expand a partial selection into the entire equation.
+        const walker=document.createTreeWalker(visual,NodeFilter.SHOW_TEXT)
+        let first:Text|undefined,last:Text|undefined
+        for (let part=walker.nextNode();part;part=walker.nextNode()) {
+          if (!part.textContent?.replace(/[\s\u200b]/g,'')) continue
+          first??=part as Text
+          last=part as Text
+        }
+        if (!first || !last || range.comparePoint(first,0)!==0 || range.comparePoint(last,last.length)!==0) {
+          visit(visual)
+          return
+        }
+        const display=!!node.closest('.katex-display')
+        if (display) newline()
+        const source=tex.replace(/\r\n?|\n/g,' ')
+        parts.push(display ? '\\['+source+'\\]' : '\\('+source+'\\)')
+        if (display) newline()
+        return
+      }
+    }
+    const block=node.matches('p,div,li,blockquote,pre,h1,h2,h3,h4,h5,h6,br')
+    if (block) newline()
+    for (const child of node.childNodes) visit(child)
+    if (block) newline()
+  }
+  visit(root)
+  if (found) text=parts.join('').trim()
   return capture(text)
 }
 
