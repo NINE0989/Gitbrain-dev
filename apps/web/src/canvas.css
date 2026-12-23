@@ -111,7 +111,8 @@ body:has(.board) .grip .delete-node:hover { color:#a93d35; background:#f9edeb }
 
 /* Title, prose and the small answer editor share a neutral reading palette. */
 body:has(.board) header { border:none; background:#fff; color:#292929 }
-body:has(.board) .brand span { background:#303030 }
+body:has(.board) a.brand span { background:transparent; color:#5e5e5e }
+body:has(.board) a.brand:hover span { color:#222 }
 body:has(.board) .save-state { border:0; padding-left:5px }
 body:has(.board) :is(.switch button,.actions) { color:#5e5e5e }
 body:has(.board) .switch button[aria-pressed=true] { color:#212121; background:#efefef }
