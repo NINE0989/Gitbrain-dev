@@ -77,7 +77,7 @@
 .review-target span {overflow:hidden;text-overflow:ellipsis;color:#717171}
 .review-key {flex-wrap:wrap;gap:7px;color:#717171;margin-top:8px}
 .review-key:empty {display:none}
-.review-key .recycle-note {margin-left:auto}
+.review-key .source-note {margin-left:auto}
 .review-key .diff-help {display:inline-flex;align-items:center;gap:5px}
 .change-nav {display:flex;align-items:center;gap:4px}
 .change-nav button {padding:4px}
@@ -118,7 +118,7 @@
   .review {gap:8px}
   .review-caption .line {order:1;width:100%;gap:5px;justify-content:flex-end}
   .review-caption .reject {margin-left:auto}
-  .review-key .recycle-note {margin-left:0}
+  .review-key .source-note {margin-left:0}
   .review-key {gap:4px}
   .change-nav {margin-left:auto}
   .review-target span {display:none}

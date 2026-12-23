@@ -12,7 +12,7 @@ import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
-import {useConvergence,type ReviewData} from './features/convergence/Converge.tsx'
+import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
@@ -76,7 +76,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   const registry=useContext(Surfaces)
   const prefix='gitbrain:canvas:'+root.id+':'
   const [layout,setCards]=useState(()=>readCards(prefix,root.id))
-  const synthesis=useConvergence(layout,commit)
+  const synthesis=useConvergence(layout)
   const {task,locked,choices}=synthesis
   const cards=layout.filter(c=>!c.deleted)
   const trash=layout.filter(c=>c.deleted)
@@ -124,43 +124,6 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   function store(card:Card) {
     try {localStorage.setItem(prefix+card.id,JSON.stringify(card)); return true}
     catch {setFailed(true); return false}
-  }
-  // Stage the layout in the same synchronous turn as the confirmed write.
-  // A quota error or failed document transaction must leave sources visible.
-  function commit({plan,remove,nodes}:ReviewData,write:()=>void) {
-    if (!remove.length) {write();return}
-    const removed=new Set(remove)
-    const changes=new Map<string,Card>()
-    for (const card of layout) {
-      if (removed.has(card.id)) {
-        const deletedTitle=nodes.find(n=>n.id===card.id)?.title||'未命名文稿'
-        changes.set(card.id,{...card,deleted:true,deletedTitle})
-      } else if (card.parent && removed.has(card.parent) && !card.deleted) {
-        // Merging an intermediate node leaves its own children on the canvas.
-        // Their old quote coordinates have no meaning in the new parent.
-        changes.set(card.id,{...card,parent:plan.current,branch:undefined,quote:undefined,turn:undefined})
-      }
-    }
-    const prior=new Map<string,string>()
-    try {
-      for (const [id,next] of changes) {
-        const key=prefix+id
-        const raw=localStorage.getItem(key)
-        if (!raw || JSON.parse(raw).deleted) throw Error('节点已变化，请重新核对。')
-        localStorage.setItem(key,JSON.stringify(next))
-        prior.set(key,raw)
-      }
-      write()
-    } catch(error) {
-      for (const [key,raw] of prior) localStorage.setItem(key,raw)
-      if (error instanceof DOMException) throw Error('本地存储空间不足，未删除节点。')
-      throw error
-    }
-    for (const id of removed) {
-      unsaved.delete(draftKey+':'+id)
-      requests.current.delete(id)
-    }
-    setCards(list=>list.map(card=>changes.get(card.id)??card))
   }
   function remove(card:Card) {
     const el=stage.current?.querySelector<HTMLElement>('[data-id="'+card.id+'"]')
@@ -448,9 +411,9 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
             {choices && <button className="pick-node" aria-label="选择节点" aria-pressed={!!picked}
               onClick={()=>synthesis.toggle(card.id)}>{picked && <Icon name="check" size={15}/>}</button>}
             <span className="handle" aria-hidden="true"/>
-            {!choices && !task && hasChildren && <button className="synth-action" title="整合全部下级节点，接受后移除这些节点"
+            {!choices && !task && hasChildren && <button className="synth-action" title="将全部下级节点整合到本节点，保留下级节点"
               onClick={()=>void synthesis.start({intent:{kind:'absorb',id:card.id}})}><Icon name="converge" size={15}/>吸纳</button>}
-            {!choices && !task && hasParent && <button className="synth-action" title="整合到上一级，接受后移除本节点"
+            {!choices && !task && hasParent && <button className="synth-action" title="将本节点整合到上一级，保留本节点"
               onClick={()=>void synthesis.start({intent:{kind:'merge',id:card.id}})}><Icon name="undo" size={15}/>归并</button>}
             {participating && <span className="synth-label">{task?.review?'待审阅':'整理中'}</span>}
             {!card.collapsed && hasParent && <button title="定位父节点" onClick={()=>{

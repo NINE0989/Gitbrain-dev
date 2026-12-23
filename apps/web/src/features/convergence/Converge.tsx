@@ -13,7 +13,7 @@ import {Review} from './Review.tsx'
 export type ReviewData={
   plan:Plan; nodes:SnapshotNode[]; refs:SourceRef[]; log:RecordEntry[]
   base?:JSONContent;body?:JSONContent
-  label:string; original:string; result:string; decisions:boolean; remove:string[]
+  label:string; original:string; result:string; decisions:boolean
 }
 type Task={plan:Plan; label:string; review?:ReviewData}
 type Request={intent:ConvergenceIntent;instruction?:string;query?:DraftQuery;manual?:boolean;decisions?:boolean;expected?:SnapshotNode}
@@ -21,7 +21,7 @@ const describe=(e:unknown)=>e instanceof Error && !(e instanceof TypeError)?e.me
 
 // The canvas owns each request. Switching the active editor, folding or dismissing
 // a popover must not cancel it or redirect the result to a different document.
-export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,write:()=>void)=>void) {
+export function useConvergence(layout:ConvergenceLink[]) {
   const topic=useContext(TopicContext)
   const registry=useContext(Surfaces)
   const assist=useAssist()
@@ -107,16 +107,16 @@ export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,
       const label=intent.kind==='absorb'?'吸纳':intent.kind==='merge'?'归并':plan.range==='local'?'局部收束':
         plan.range==='global'?'合成新节点':'整理本节点'
       const original=plan.range==='global'?'':plan.anchor?.text??nodes[0]!.markdown
-      const remove=intent.kind==='merge'||intent.kind==='absorb'?plan.ids.slice(1):[]
       const base=plan.range!=='global'?registry.get(plan.current)!.body(plan.anchor):undefined
-      const review:ReviewData={plan,base,nodes,log,refs,label,original,result:original,decisions:!!decisions,remove}
+      const review:ReviewData={plan,base,nodes,log,refs,label,original,result:original,decisions:!!decisions}
       const pending={plan,label}
       setTask({...pending,review:manual?review:undefined})
       setSelection(undefined)
       setMinimized(false)
       if (manual) return
       retry=intent.kind==='local'?{...request,expected:nodes[0]}:request
-      const integration=remove.length?registry.get(plan.current)!.integration(nodes):undefined
+      const integration=intent.kind==='merge'||intent.kind==='absorb'
+        ?registry.get(plan.current)!.integration(nodes):undefined
       const input=convergenceInput(plan,refs,request.instruction??'',integration?.blocks)
       if (query) input.query=query
       input.context.push(...decisionContext(log,plan.ids,plan.anchor?.text??''))
@@ -145,11 +145,11 @@ export function useConvergence(layout:ConvergenceLink[],commit:(data:ReviewData,
     const target=registry.get(plan.current)!
     if (plan.range==='global') target.create(title,value,refs,body)
     else {
-      commit(data,()=>target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor,body))
+      target.write(plan.anchor?'replace':'rewrite',value,refs,plan.anchor,body)
       if (!plan.anchor) target.reveal()
     }
-    finish(data.remove.length?'已写入草稿，'+data.remove.length+' 个来源节点可从「已删除节点」恢复':
-      plan.range==='global'?'已创建新节点，原文保留':'已写入草稿，可用 Ctrl + Z 撤销')
+    finish(plan.range==='global'?'已创建新节点，原文保留':
+      plan.ids.length>1?'已更新草稿，保留了全部来源节点':'已写入草稿，可用 Ctrl + Z 撤销')
   }
   function finish(message:string) {
     cancel()
