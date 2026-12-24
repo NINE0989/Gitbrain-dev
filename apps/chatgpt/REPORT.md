@@ -1,5 +1,13 @@
 # 成员 03 测试报告
 
+## v11 提交验收
+
+成员 03 在 `feat/chatgpt-plugin` 上基于集成版 `a93666c` 验证至 `fc12493`。本轮插件提交依次为 `a3ef87d`（首页与起稿过渡）、`591f92e`（输入引导与自动跳转）、`fc12493`（连续起稿、超时和重试）。安装与启动见 [运行说明](README.md)。
+
+- Windows、Node 24、Edge 159.0.4402.78。提交前运行 `npm run check`，类型检查、44 项测试及构建通过。`npm run test:e2e -- --workers=2` 通过 76/76。
+- 从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`、`node --test apps/chatgpt/server/*.test.mjs`，构建成功，插件 16 项通过。依次用 Node 运行同目录的 home-edge.mjs、edge.mjs、local-edge.mjs 和 canvas-edge.mjs，四组全部通过。
+- Codex 内联首页实机连续起稿 3/3 通过。失败和超时用受控用例验证。详见文末 v9 至 v11 各阶段记录。未复测新版 ChatGPT 网页端。
+
 ## v8 提交验收
 
 成员 03 在 `feat/chatgpt-plugin` 上基于集成版 `a93666c` 验证至 `658c9ce`。Windows、Node 24、Edge 159.0.4402.78、Codex 桌面内联画布。安装与复现见 [README](README.md)。

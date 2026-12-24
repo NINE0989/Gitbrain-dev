@@ -59,7 +59,7 @@ v4 画布支持分步审阅。若模型未附带建议、已保留原解答或�
 
 ## 数据与宿主边界
 
-- [MCP 服务](server/index.mjs) 用官方 SDK 注册内联资源和九个工具。open_workspace 接收题目、标题和首答，返回组件专用 _meta。get_workspace、save_document、begin_branch、decide_proposal、fork_node、layout_node、archive_branch 限组件使用。stage_proposal 只返回提交状态，不能直接写正文。
+- [MCP 服务](server/index.mjs) 用官方 SDK 注册内联资源和 14 个工具。其中 5 个用于首页。open_home 打开新卡片，get_home 和 home_action 供组件读取与导航，submit_draft 和 fail_draft 供模型回传本轮结果。open_workspace 接收题目、标题和首答，返回组件专用 _meta。get_workspace、save_document、begin_branch、decide_proposal、fork_node、layout_node、archive_branch 限组件使用。stage_proposal 只返回提交状态，不能直接写正文。
 - [组件](server/widget.js) 通过 App 调用工具和请求展示模式。追问通过 ui/update-model-context 将原题、选区、追问、工作区编号、节点、版本和请求编号交给模型，不含确认凭证。ui/message 只显示「关于『x > 0』，改成 x ≥ 0 呢」这样的自然语言。上下文传送失败时停止发送并显示错误。没有访问聊天页 DOM、任意历史、订阅推理或额外付费模型。
 - 发送后约 1.5 秒开始读取提案，间隔逐步增至 5 秒，约 90 秒后停止。收到提案只显示预览，仍需手动确认。编辑正文时暂停，撤销至原文后恢复。超时或其他窗口更新后可点「刷新」。测试宿主模拟延迟回送。
 - [存储](server/workspace.mjs) 用 SQLite 保存原题、首答、版本号及分支历史，文件在 server/data/。GITBRAIN_USER 和 GITBRAIN_PROJECT 由进程配置，只隔离本地数据，未实现远程用户鉴权。服务限制 IPv4 回环地址及来源，使用本机可信环境。一次只审阅一项，新追问或保存使旧提案失效。按 UTF-16 偏移复核选区。
