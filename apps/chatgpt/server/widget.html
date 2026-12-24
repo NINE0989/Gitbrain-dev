@@ -41,6 +41,15 @@ main{max-width:1500px}#viewport{height:clamp(330px,54vh,760px);overflow:auto;bac
 #actions{margin:9px 0}#actions p{margin:0}#count{font-variant-numeric:tabular-nums}
 #follow{display:flex;gap:8px;align-items:center}#follow button{white-space:nowrap}
 #history details button{margin-left:10px}#status{display:block;min-height:20px}
+.paper.branch{border-color:#c4cebd}.branch header{background:#edf2e9;border-radius:14px 14px 0 0}
+.branch-tools{border-top:1px solid #eceee8;padding:10px 12px}
+.branch-tools button{padding:6px 9px}.branch-tools footer{gap:6px}
+.branch-tools .delete{color:#994635;margin-left:auto}
+.branch-tools #review{padding:4px 0 10px;overflow-wrap:anywhere}
+.branch-tools #review p{max-height:180px;overflow:auto}
+.branch-tools form{margin-top:8px}.branch-tools input{font-size:14px}
+.branch-tools output{display:block;white-space:normal}
+#trash{margin:8px 0}#trash button{margin:4px;max-width:100%;overflow-wrap:anywhere}
 @media(min-height:850px){#viewport{height:61vh}}
 </style>
 <main>
@@ -58,6 +67,6 @@ main{max-width:1500px}#viewport{height:clamp(330px,54vh,760px);overflow:auto;bac
 <div id="branch" hidden><p id="state"></p><p id="reply"></p>
 <div id="review" hidden><small id="hint"></small><p><del id="before"></del><span id="diff"> → </span><ins id="after"></ins></p>
 <footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
-<div id="history"></div>
+<div id="history"></div><div id="trash" hidden></div>
 </section></main>
 <script>/*bundle*/</script></html>

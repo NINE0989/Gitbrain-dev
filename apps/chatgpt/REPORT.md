@@ -89,3 +89,9 @@ Assistant 与 Writer 的后续验收包括划词不抢正文焦点、等待与�
 - 从 origin/feat/node-layout（3a6701c）原样引入 apps/web/src/nodeLayout.ts，Git 文件对象为 789293c439d2ebf89e40fac5121b7a5e101394b9。插件中使用 arrange 与 measurePaper，独立适配 MCP 读写和连线，没有替换 Web Board.tsx。
 - Codex 实测新对话「GitBrain v6 · 多节点画布实测」打开函数例题。组件读取 workspace-v6，初始化回报 canvas、edges、tiptap、katex、heading，确认原题与首答挂载、连线生成。未代替用户在真实内联窗口操作拖放或发送第二轮追问。已关闭诊断。
 - Node 12 项通过。Edge 159 下 edge.mjs 在模拟宿主验证展开分支和采纳后保留高亮，local-edge.mjs 验证源码、公式和文稿保存，canvas-edge.mjs 验证五个节点四条连线，包括逆序展开、父子锚点、同列避让、拖动、调宽、收折、重开及恢复自动布局。布局操作不增加正文版本。
+
+### v7 自动分支与节点操作（2026-12-24）
+
+- stage_proposal 在一次事务中写入回复与独立分支，按请求编号去重。节点内支持采纳、拒绝、单独确认关联解答、继续追问和删除。删除保留正文和历史，可按子树恢复，相关待审阅提案不会复活。
+- 实机新对话「GitBrain v7 · 自动分支实测」打开求和文稿。通过本地 MCP 客户端模拟选择上限 10 并发起 begin_branch，重新显示画布使其开始等待。向该对话发送上限改成 100 的真实追问，AI 调用 stage_proposal 后，原组件自动读取并回报 rendered branch controls。此期间没有调用 fork_node。重读 SQLite 确认新增一个分支，包含 5050 和独立关联解答，原文版本仍为 0，未代替用户采纳。
+- 本轮在真实 Codex 验证了 AI 回传和自动渲染。鼠标选区、节点采纳和拒绝、嵌套追问、删除恢复与重开由 Edge 自动化验证。Node 13 项通过，edge.mjs、local-edge.mjs 和 canvas-edge.mjs 均通过。已关闭临时诊断。

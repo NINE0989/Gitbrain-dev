@@ -46,6 +46,59 @@ function forkButton(b) {
   return button
 }
 
+function archive(request,restore) {
+  return perform(async()=>{
+    render(await call('archive_branch',{request,restore,revision:board.revision}))
+    if (restore) graph.focus(request)
+    status(restore?'已恢复分支':'已移入回收区，原文未改动')
+  })
+}
+
+function branchTools(id) {
+  const paper=$(id).closest('.paper')
+  paper.classList.add('branch')
+  const panel=document.createElement('div')
+  panel.className='branch-tools'
+  panel.innerHTML='<div class="proposal"></div><footer><button class="continue">继续追问</button><button class="delete">删除分支</button></footer><form hidden><input required maxlength="32000" aria-label="分支追问" placeholder="针对这条回复继续追问"><button class="primary" type="submit"></button></form><output aria-live="polite"></output>'
+  paper.querySelector('.body').append(panel)
+  const form=panel.querySelector('form'), input=form.querySelector('input')
+  const submit=form.querySelector('button'), note=panel.querySelector('output')
+  const del=panel.querySelector('.delete')
+  submit.textContent=askLabel
+  panel.querySelector('.continue').onclick=()=>{
+    form.hidden=!form.hidden
+    note.textContent=''
+    del.textContent='删除分支'
+    if (!form.hidden) input.focus()
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const prompt=input.value.trim()
+    if (!prompt || busy) return
+    if (dirty().length) {note.textContent='请先保存编辑';return}
+    const pending=last()
+    if (['waiting','review'].includes(pending?.status) && submit.dataset.confirm!==pending.request) {
+      submit.dataset.confirm=pending.request
+      note.textContent='发送将使当前未处理提案过期，再点一次确认。'
+      return
+    }
+    await perform(async()=>{
+      await sendFollowup(prompt,{...address(id),revision:board.revision,start:0,quote:content(id)})
+      input.value=''
+      form.hidden=true
+      note.textContent=local?'请复制下方的追问文本':'等待 AI 回复…'
+    })
+  }
+  del.onclick=()=>{
+    if (del.textContent!=='确认删除') {
+      del.textContent='确认删除'
+      note.textContent='分支及子节点将移入回收区，未处理的相关提案会过期。'
+      return
+    }
+    archive(id,false)
+  }
+}
+
 async function call(name, args = {}, options) {
   if (local) return localCall(name,args,options)
   const { workspace, key } = board
@@ -89,7 +142,7 @@ function watchReply() {
       if (incoming.status !== 'waiting') {
         stopWatching()
         render(next)
-        if (incoming.status === 'review') status('提案已返回，请审阅')
+        if (incoming.status === 'review') status('回复已生成分支，请在节点里审阅')
         return
       }
       status(waiting)
@@ -108,23 +161,38 @@ window.addEventListener('pageshow', event => {
 })
 
 function render(next) {
+  const previous=board
   board = next
+  $('branch').append($('review'))
+  for (const id of [...nodes]) {
+    if (root(id) || board.cards?.[id]) continue
+    if (selection?.card===id) selection=undefined
+    fields[id].destroy()
+    delete fields[id]
+    nodes.splice(nodes.indexOf(id),1)
+    graph.remove(id)
+  }
   $('discard').hidden = true
   $('title').textContent = board.title
   $('version').textContent = 'v' + board.revision
   for (const [id,card] of Object.entries(board.cards || {})) {
-    if (!fields[id]) addField(id,card.parent,card.title)
+    if (!fields[id]) {
+      addField(id,card.parent,card.title)
+      branchTools(id)
+    }
+    const panel=$(id).closest('.body').querySelector('.branch-tools')
+    panel.querySelector('output').textContent=''
+    panel.querySelector('.delete').textContent='删除分支'
   }
   for (const n of nodes) {
     fields[n].load(content(n))
     fields[n].anchor(board.branches.filter(b=>board.cards?.[b.request] && (b.card || b.node)===n))
   }
-  graph.render(board.layout)
   const b = last()
   const linked = !!b?.linkedTo || (b?.node === 'answer' && b.prompt === solvePrompt && b.start === 0 && b.quote === board.answer)
   $('regenerate').hidden = ['waiting','review'].includes(b?.status)
   $('review').classList.toggle('linked',linked)
-  $('accept').textContent = linked ? '采用新解答' : '仅替换选区'
+  $('accept').textContent = linked ? '采用新解答' : '采纳修改'
   $('reject').textContent = linked ? '保留原解答' : '拒绝'
   $('hint').textContent = linked ? '只更新解答，题目保持不变。' : b?.linkedAnswer ? '替换题目选区后，可单独审阅新解答。' : ''
   $('ask').textContent = askLabel
@@ -140,21 +208,42 @@ function render(next) {
     const summary = document.createElement('summary')
     summary.textContent = states[old.status] + ' · ' + old.prompt
     item.append(summary, old.quote + ' → ' + (old.reply || old.replacement || '无回复'))
-    if (old.reply) item.append(forkButton(old))
+    if (old.reply && !board.trash?.[old.request] && !board.trash?.[old.card]) item.append(forkButton(old))
     $('history').append(item)
   }
+  $('trash').replaceChildren()
+  for (const [id,c] of Object.entries(board.trash || {})) {
+    if (c.group!==id || board.trash[c.parent]) continue
+    const button=document.createElement('button')
+    button.textContent='恢复分支 · '+c.title
+    button.onclick=()=>archive(id,true)
+    $('trash').append(button)
+  }
+  $('trash').hidden=!$('trash').childElementCount
   if (b) {
     $('state').textContent = linked && b.status === 'review' ? '关联解答 · 待审阅'
       : linked && b.status === 'rejected' ? '已保留原解答'
       : states[b.status] + ' · ' + (b.card?'分支':b.node === 'question' ? '原题' : '解答') + ' · ' + b.prompt
-    $('reply').textContent = b.reply || ''
-    if (b.reply) $('reply').append(document.createElement('br'),forkButton(b))
+    const owner=b.linkedTo || b.request
+    $('reply').textContent = board.cards?.[owner]?'':b.reply || ''
+    if (board.cards?.[owner]) {
+      const slot=$(owner).closest('.body').querySelector('.proposal')
+      slot.append($('review'))
+      $('reply').append(forkButton({request:owner}))
+    } else if (b.reply && !board.trash?.[owner] && !board.trash?.[b.card]) $('reply').append(forkButton(b))
     $('review').hidden = b.status !== 'review'
     $('before').textContent = b.quote
     $('after').textContent = b.replacement || ''
   }
   if (selection?.revision !== board.revision) selection = undefined
-  if (!selection && b && !linked && b.revision === board.revision) {
+  graph.render(board.layout)
+  if (b && board.cards?.[b.request] && !previous?.cards?.[b.request]) {
+    graph.focus(b.request)
+    if (!local && document.querySelector('.branch-tools .continue') && document.querySelector('#lines [data-child="'+b.request+'"]')) {
+      call('get_workspace',{rendered:['branch','controls']}).catch(()=>{})
+    }
+  }
+  if (!selection && b && !linked && b.revision === board.revision && !board.trash?.[b.card]) {
     selection = { ...address(b.card || b.node), revision:b.revision, start:b.start, quote:b.quote }
   }
   $('quote').textContent = selection?.quote || '请先划选条件'
@@ -217,6 +306,10 @@ async function perform(action, editing = false) {
   }
 }
 const refresh = () => perform(async () => render(await call('get_workspace')))
+// Catch updates from another view without interrupting an edit or a running poll.
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden && board && !busy && !watch && !dirty().length) refresh()
+})
 $('refresh').onclick = refresh
 $('discard').onclick = () => perform(async () => render(await call('get_workspace')), true)
 $('save').onclick = () => perform(async () => {
@@ -259,7 +352,7 @@ async function sendFollowup(prompt, range = selection) {
   } catch {
     throw Error('宿主未接收画布上下文，追问未发送')
   }
-  const text = prompt === solvePrompt ? prompt : '关于「' + b.quote + '」，' + prompt
+  const text = prompt === solvePrompt ? prompt : b.card ? '关于这条分支回复，'+prompt : '关于「' + b.quote + '」，' + prompt
   const result = await app.sendMessage({ role:'user', content:[{type:'text', text}] })
   if (result.isError) throw Error('宿主未接受消息')
 }

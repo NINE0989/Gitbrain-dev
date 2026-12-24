@@ -142,5 +142,11 @@ export function canvas(saveLayout) {
       viewport.scrollTo(viewport.scrollLeft*zoom/old,viewport.scrollTop*zoom/old)
     }
   }
-  return {add,focus,schedule,render(prefs){layout={...prefs};draw()}}
+  function remove(id) {
+    const p=papers.get(id)
+    resize.unobserve(p.el)
+    p.el.remove()
+    papers.delete(id)
+  }
+  return {add,remove,focus,schedule,render(prefs){layout={...prefs};draw()}}
 }

@@ -10,10 +10,11 @@ const cardId = z.union([target.node,id])
 const position = z.object({x:z.number().min(0).max(100000),y:z.number().min(0).max(100000)})
 export const schemas = {
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
-  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges'])).max(6).optional() },
+  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls'])).max(8).optional() },
   save_document: { ...access, ...target, card:id.optional(), body: text },
   begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text },
   fork_node: { ...access, request:id },
+  archive_branch: { ...access, request:id, revision:target.revision, restore:z.boolean() },
   layout_node: { ...access, card:cardId, collapsed:z.boolean().optional(), width:z.int().min(280).max(800).optional(), position:position.nullable().optional() },
   stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },
   decide_proposal: { ...access, ...target, request: id, accept: z.boolean() }
@@ -39,10 +40,42 @@ export function createStore(file, user, project) {
     if (name === 'get_workspace') return board
     const branch = board.branches.find(b => b.request === a.request)
     // Layout has no authority over manuscript text or review versions.
-    if (name === 'fork_node') {
+    function materialize() {
       if (!branch?.reply || branch.linkedTo) throw Error('该分支没有可展开的回答')
+      if (branch.card && !board.cards?.[branch.card]) throw Error('请先恢复上级分支')
+      if (board.trash?.[a.request]) throw Error('请从历史恢复分支')
       board.cards ??= {}
       board.cards[a.request] ??= {parent:branch.card || branch.node,body:branch.reply,title:branch.prompt.slice(0,80)}
+    }
+    if (name === 'fork_node') {
+      materialize()
+      write.run(scope,board.workspace,JSON.stringify(board))
+      return board
+    }
+    if (name === 'archive_branch') {
+      if (board.revision !== a.revision) throw Error('版本已变化，请刷新')
+      board.trash ??= {}
+      const from = a.restore ? board.trash : board.cards
+      const to = a.restore ? board.cards : board.trash
+      const item = from?.[a.request]
+      if (!item || !branch) throw Error('分支已变化，请刷新')
+      if (a.restore && (item.group !== a.request || board.trash[item.parent])) throw Error('请先恢复上级分支')
+      const affected = new Set([a.request])
+      // Cards are inserted parent first, including when a subtree is restored.
+      for (const [key,c] of Object.entries(from)) {
+        if (a.restore ? c.group===a.request : affected.has(c.parent)) affected.add(key)
+      }
+      for (const key of affected) {
+        const c=from[key]
+        if (a.restore) delete c.group
+        else c.group=a.request
+        to[key]=c
+        delete from[key]
+      }
+      if (!a.restore) for (const b of board.branches) {
+        if ((affected.has(b.request) || affected.has(b.linkedTo) || affected.has(b.card)) &&
+            ['waiting','review'].includes(b.status)) b.status='stale'
+      }
       write.run(scope,board.workspace,JSON.stringify(board))
       return board
     }
@@ -97,6 +130,7 @@ export function createStore(file, user, project) {
     }
     if (stage) {
       Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: 'review' })
+      materialize()
       if (a.node === 'question' && a.replacement !== branch.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
         branch.linkedAnswer = a.linkedAnswer
       }

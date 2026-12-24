@@ -35,7 +35,7 @@ export function preview(file, project, title, port = 0) {
         if (body.length > 512000) return res.writeHead(413).end()
       }
       const {name,args} = JSON.parse(body)
-      if (!['get_workspace','save_document','begin_branch','decide_proposal','fork_node','layout_node'].includes(name)) return res.writeHead(403).end()
+      if (!['get_workspace','save_document','begin_branch','decide_proposal','fork_node','layout_node','archive_branch'].includes(name)) return res.writeHead(403).end()
       const board = store.run(name,{...args,workspace,key})
       delete board.key
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(board))

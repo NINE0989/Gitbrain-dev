@@ -100,6 +100,7 @@ export function manuscript(id, change, select) {
     original = value
   }
   return {
+    destroy:()=>editor.destroy(),
     anchor(branches) {
       const marks = branches.map(b=>mark(editor,value,b)).filter(Boolean)
       editor.view.dispatch(editor.state.tr.setMeta(anchors,DecorationSet.create(editor.state.doc,marks)).setMeta('addToHistory',false))
