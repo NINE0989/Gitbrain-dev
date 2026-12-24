@@ -59,22 +59,30 @@ function branchTools(id) {
   paper.classList.add('branch')
   const panel=document.createElement('div')
   panel.className='branch-tools'
-  panel.innerHTML='<div class="proposal"></div><footer><button class="continue">继续追问</button><button class="delete">删除分支</button></footer><form hidden><input required maxlength="32000" aria-label="分支追问" placeholder="针对这条回复继续追问"><button class="primary" type="submit"></button></form><output aria-live="polite"></output>'
+  panel.innerHTML='<div class="proposal"></div><footer><button class="continue">继续追问</button><button class="delete">删除分支</button></footer><div class="followup" hidden><input maxlength="32000" aria-label="分支追问" placeholder="针对这条回复继续追问"><button class="primary" type="button"></button></div><output aria-live="polite"></output>'
   paper.querySelector('.body').append(panel)
-  const form=panel.querySelector('form'), input=form.querySelector('input')
-  const submit=form.querySelector('button'), note=panel.querySelector('output')
+  const composer=panel.querySelector('.followup'), input=composer.querySelector('input')
+  const submit=composer.querySelector('button'), note=panel.querySelector('output')
   const del=panel.querySelector('.delete')
   submit.textContent=askLabel
   panel.querySelector('.continue').onclick=()=>{
-    form.hidden=!form.hidden
+    composer.hidden=!composer.hidden
+    delete submit.dataset.confirm
     note.textContent=''
     del.textContent='删除分支'
-    if (!form.hidden) input.focus()
+    if (!composer.hidden) input.focus()
   }
-  form.onsubmit=async e=>{
+  // A sandboxed MCP iframe can block form submission before the submit handler.
+  input.oninput=()=>{delete submit.dataset.confirm;note.textContent=''}
+  input.onkeydown=e=>{
+    if (e.key!=='Enter' || e.isComposing || e.keyCode===229 || e.repeat) return
     e.preventDefault()
+    submit.click()
+  }
+  submit.onclick=async()=>{
+    if (busy || composer.hidden) return
     const prompt=input.value.trim()
-    if (!prompt || busy) return
+    if (!prompt) {note.textContent='请填写追问内容';input.focus();return}
     if (dirty().length) {note.textContent='请先保存编辑';return}
     const pending=last()
     if (['waiting','review'].includes(pending?.status) && submit.dataset.confirm!==pending.request) {
@@ -82,12 +90,16 @@ function branchTools(id) {
       note.textContent='发送将使当前未处理提案过期，再点一次确认。'
       return
     }
-    await perform(async()=>{
-      await sendFollowup(prompt,{...address(id),revision:board.revision,start:0,quote:content(id)})
-      input.value=''
-      form.hidden=true
-      note.textContent=local?'请复制下方的追问文本':'等待 AI 回复…'
-    })
+    input.readOnly=true
+    try {
+      await perform(async()=>{
+        await sendFollowup(prompt,{...address(id),revision:board.revision,start:0,quote:content(id)})
+        input.value=''
+        composer.hidden=true
+        note.textContent=local?'请复制下方的追问文本':'等待 AI 回复…'
+      })
+      if (!composer.hidden) note.textContent=$('status').textContent
+    } finally { input.readOnly=false }
   }
   del.onclick=()=>{
     if (del.textContent!=='确认删除') {
@@ -240,7 +252,9 @@ function render(next) {
   if (b && board.cards?.[b.request] && !previous?.cards?.[b.request]) {
     graph.focus(b.request)
     if (!local && document.querySelector('.branch-tools .continue') && document.querySelector('#lines [data-child="'+b.request+'"]')) {
-      call('get_workspace',{rendered:['branch','controls']}).catch(()=>{})
+      const rendered=['branch','controls']
+      if (b.card && board.cards[b.request].parent===b.card) rendered.push('child')
+      call('get_workspace',{rendered}).catch(()=>{})
     }
   }
   if (!selection && b && !linked && b.revision === board.revision && !board.trash?.[b.card]) {

@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v7.html'
+const uri = 'ui://gitbrain/workspace-v8.html'
 const descriptions = {
   open_workspace: '在 GitBrain 多节点画布打开原题和解答。传入标题、用户原题和完整首答，保留条件。后续追问请调用 stage_proposal，回复自动成为独立节点。',
   archive_branch: '将分支及其子节点移入回收区或恢复',
@@ -23,7 +23,7 @@ const descriptions = {
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v7')
+    trace('resource/read workspace-v8')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -62,7 +62,7 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v7.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v8.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,

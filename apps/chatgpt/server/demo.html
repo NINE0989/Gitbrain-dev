@@ -62,6 +62,8 @@ window.addEventListener('message',async event => {
       let proposal
       if (node === 'question' && quote === 'x > 0' && prompt.includes('x ≥ 0')) {
         proposal = {reply:'两解均非负，解为 0 和 1。',replacement:'x ≥ 0',linkedAnswer:solution}
+      } else if (node==='answer' && quote==='两解均非负，解为 0 和 1。' && prompt==='为什么包含零？') {
+        proposal={reply:'零满足非负条件，代入方程也成立。',replacement:'两个根都满足非负条件。'}
       } else if (node === 'answer' && question === '解 x² = x，条件 x ≥ 0' && prompt.startsWith('按当前题目重新求解')) {
         proposal = {reply:'已按非负条件重新求解。',replacement:solution}
       } else throw Error('测试宿主仅支持示例追问')

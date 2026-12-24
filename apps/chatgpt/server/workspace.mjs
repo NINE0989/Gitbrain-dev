@@ -10,7 +10,7 @@ const cardId = z.union([target.node,id])
 const position = z.object({x:z.number().min(0).max(100000),y:z.number().min(0).max(100000)})
 export const schemas = {
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
-  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls'])).max(8).optional() },
+  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls','child'])).max(9).optional() },
   save_document: { ...access, ...target, card:id.optional(), body: text },
   begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text },
   fork_node: { ...access, request:id },

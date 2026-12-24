@@ -91,7 +91,7 @@ try {
   const parent=page.locator('.branch-tools').last()
   await parent.locator('.continue').click()
   await parent.locator('input').fill('为什么包含零？')
-  await parent.locator('form button').click()
+  await parent.locator('.followup input').press('Enter')
   await page.locator('#draft').waitFor()
   const followup=JSON.parse((await page.inputValue('#draft')).split('\n').at(-1))
   assert.equal(followup.quote,'改为非负')
