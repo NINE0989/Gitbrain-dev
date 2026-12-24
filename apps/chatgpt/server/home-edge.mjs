@@ -54,13 +54,53 @@ try{
   await start.fill('解 x² = x')
   await submit.click()
   await ui.locator('.gb-handoff').waitFor()
-  await ui.getByText('非负方程',{exact:true}).waitFor()
+  await ui.locator('#title').filter({hasText:'非负方程'}).waitFor()
+  await ui.locator('.gb-handoff').waitFor({state:'hidden'})
   assert.equal(await ui.locator('#question .tiptap').innerText(),'解 x² = x')
   assert.equal(await ui.locator('#answer .tiptap').innerText(),'0 和 1')
   assert.deepEqual(sent,['解 x² = x'])
   await ui.locator('#lines [data-child] path').first().waitFor({state:'attached'})
   assert.equal(await ui.locator('.paper').count(),2)
   await page.evaluate(()=>mount())
-  await ui.getByText('非负方程',{exact:true}).waitFor()
+  await ui.locator('#title').filter({hasText:'非负方程'}).waitFor()
+  await ui.locator('.gb-handoff').waitFor({state:'hidden'})
+  await ui.locator('#toHome').click()
+  // Simulate an explicit failure and a missing model callback in the test host.
+  let replies=0
+  await page.route('**/mcp',async route=>{
+    const data=route.request().postDataJSON()
+    if(data.params?.name!=='submit_draft')return route.continue()
+    if(++replies===1){
+      const {request}=data.params.arguments
+      data.params={name:'fail_draft',arguments:{request,reason:'generation_failed'}}
+      return route.continue({postData:JSON.stringify(data)})
+    }
+    return route.fulfill({json:{jsonrpc:'2.0',id:data.id,result:{content:[]}}})
+  })
+  await start.fill('模拟失败')
+  await submit.click()
+  await ui.getByText(/Codex 未能生成/).waitFor()
+  await ui.getByText('返回修改').click()
+  assert.equal(await start.inputValue(),'模拟失败')
+  await start.fill('模拟超时')
+  await page.route('**/mcp',async route=>{
+    const data=route.request().postDataJSON()
+    if(data.params?.name!=='get_home' || data.params.arguments.rendered)return route.fallback()
+    const response=await route.fetch()
+    const json=await response.json()
+    const pending=json.result._meta.home.pending
+    if(pending?.prompt==='模拟超时')pending.reason='timeout'
+    await route.fulfill({response,json})
+  })
+  await submit.click()
+  await ui.getByText(/等待超时/).waitFor()
+  await page.unroute('**/mcp')
+  assert.equal(replies,2)
+  await ui.getByRole('button',{name:'重新起稿'}).click()
+  await ui.locator('#title').filter({hasText:'非负方程'}).waitFor()
+  await ui.locator('.gb-handoff').waitFor({state:'hidden'})
+  assert.equal(await ui.locator('#question .tiptap').innerText(),'模拟超时')
+  assert.deepEqual(sent,['解 x² = x','模拟失败','模拟超时','模拟超时'])
+  console.log('PASS explicit failure / edit / timeout / retry and automatic navigation')
   console.log('PASS home, motion, demo, blank edit and reopen, draft, remount')
 }finally{await browser.close();http.close()}

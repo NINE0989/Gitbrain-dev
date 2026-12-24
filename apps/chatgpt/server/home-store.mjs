@@ -12,14 +12,15 @@ export function homeStore(db,scope,create,read) {
     delete home.pending
   }
   return (name,a)=>{
-    if(name==='submit_draft'){
+    if(name==='submit_draft' || name==='fail_draft'){
       const row=pending.get(scope,a.request)
       if(!row) throw Error('起稿请求已完成或取消')
       const home=JSON.parse(row.data)
-      if(Date.now()>home.pending.expires) throw Error('起稿请求已过期')
-      add(home,{question:home.pending.prompt,title:a.title,answer:a.answer})
+      if(home.pending.reason || Date.now()>=home.pending.expires) throw Error('起稿请求已过期')
+      if(name==='fail_draft')home.pending.reason=a.reason
+      else add(home,{question:home.pending.prompt,title:a.title,answer:a.answer})
       save.run(scope,row.token,JSON.stringify(home))
-      return {saved:true}
+      return {saved:name==='submit_draft'}
     }
     if(name==='open_home'){
       const token=crypto.randomUUID()
@@ -28,7 +29,9 @@ export function homeStore(db,scope,create,read) {
     }
     const home=JSON.parse(find.get(scope,a.token)?.data??'null')
     if(!home) throw Error('首页不可用')
-    if(home.pending && Date.now()>home.pending.expires) delete home.pending
+    // Reads expose expired input for recovery without mutating SQLite.
+    if(home.pending && Date.now()>=home.pending.expires) home.pending.reason ||= 'timeout'
+    if(home.pending && !['read','cancel','start'].includes(a.action)) throw Error('请先处理正在等待的起稿')
     if(a.action==='cancel'){
       if(home.pending?.request!==a.request) throw Error('请求状态已变化，请刷新')
       delete home.pending
@@ -38,8 +41,8 @@ export function homeStore(db,scope,create,read) {
       if(!home.recent.some(r=>r.id===a.id)) throw Error('话题不可用')
       home.current=a.id
     }else if(a.action==='start'){
-      if(!a.prompt || home.pending || home.current) throw Error('请刷新首页后再试')
-      home.pending={prompt:a.prompt,request:crypto.randomUUID(),expires:Date.now()+300000}
+      if(!a.prompt || home.current || home.pending?.request!==a.request) throw Error('请刷新首页后再试')
+      home.pending={prompt:a.prompt,request:crypto.randomUUID(),expires:Date.now()+120000}
     }else if(a.action==='blank'||a.action==='demo'){
       if(home.pending||home.current) throw Error('请刷新首页后再试')
       const demo=a.action==='demo'

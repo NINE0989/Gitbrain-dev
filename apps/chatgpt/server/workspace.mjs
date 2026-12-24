@@ -13,6 +13,7 @@ export const schemas = {
   open_home:{},
   get_home:{token:id,rendered:z.enum(['home','handoff','workspace']).optional()},
   home_action:{token:id,action:z.enum(['start','cancel','resume','back','demo','blank']),prompt:text.optional(),id:id.optional(),request:id.optional()},
+  fail_draft:{request:id,reason:z.enum(['missing_input','generation_failed','too_long'])},
   submit_draft:{request:id,title:z.string().trim().min(1).max(160),answer:text},
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
   get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls','child'])).max(9).optional() },
@@ -42,7 +43,7 @@ export function createStore(file, user, project) {
     const a = z.object(schemas[name]).parse(input)
     if(name==='get_home') return home(name,{...a,action:'read'})
     if (name==='open_workspace') return create(a)
-    if (['open_home','home_action','submit_draft'].includes(name)) return home(name,a)
+    if (['open_home','home_action','submit_draft','fail_draft'].includes(name)) return home(name,a)
     const board = JSON.parse(read.get(scope, a.workspace)?.data ?? 'null')
     const stage = name === 'stage_proposal'
     if (!board || (!stage && a.key !== board.key)) throw Error('工作区不可用')

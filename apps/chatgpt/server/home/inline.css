@@ -58,3 +58,9 @@ body:has(#workspace[hidden]) #home{min-height:420px}
 #home #gb-empty button{border:none;background:var(--gb-wash);color:var(--gb-ink);text-decoration:underline}
 #home .gb-home .gb-button-primary[data-empty=true]{background:var(--gb-wash);color:var(--gb-ink)}
 #home .gb-home .gb-controls{margin-top:14px}
+#home .home-error{flex-direction:column;min-height:320px;gap:16px;text-align:center}
+#home .home-error strong{margin:0}
+#home .home-error p{max-width:42em;color:inherit;overflow-wrap:anywhere}
+#home .home-error div{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#home .home-error button.primary{background:light-dark(#222,#eee);color:light-dark(#fff,#222)}
+#home .gb-handoff-status[role=timer]{font-size:14px;font-variant-numeric:tabular-nums}
