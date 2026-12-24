@@ -2,45 +2,60 @@ import { createServer } from 'node:http'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildSync } from 'esbuild'
+import { z } from 'zod'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v2.html'
+const uri = 'ui://gitbrain/workspace-v4.html'
 const descriptions = {
   open_workspace: '在 GitBrain 打开新画布。传入标题、用户原题和你的完整首答，保留条件。后续追问请调用 stage_proposal。',
-  stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只填替换划选片段的文字。等待用户在原画布确认。',
+  stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
   get_workspace: '读取原画布',
   save_document: '保存指定文稿',
   begin_branch: '创建划词分支',
   decide_proposal: '在原画布确认或拒绝'
 }
-function createMcp(store, html) {
+export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
-  registerAppResource(server, 'workspace', uri, {}, async () => ({
-    contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
+  registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
+    trace('resource/read')
+    return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
-  }))
+    }
+  })
   for (const [name, inputSchema] of Object.entries(schemas)) {
     const open = name === 'open_workspace'
     const stage = name === 'stage_proposal'
     const ui = open ? { resourceUri: uri } : { visibility: [stage ? 'model' : 'app'] }
     registerAppTool(server, name, {
       description: descriptions[name], inputSchema,
+      ...(open ? { outputSchema: { title: schemas.open_workspace.title, revision: z.int().nonnegative() } } : {}),
       annotations: { readOnlyHint: name === 'get_workspace', destructiveHint: ['save_document','decide_proposal'].includes(name), openWorldHint: false },
       _meta: { ui, ...(open ? { 'openai/outputTemplate': uri } : {}) }
     }, async args => {
       try {
         const data = store.run(name, args)
-        const text = open ? '画布已打开' : stage ? '已提交提案，请在原画布审阅' : '完成'
-        return { content: [{ type: 'text', text }], ...(stage ? {} : { _meta: { board: data } }) }
+        trace(name)
+        const text = open ? '文稿已保存，画布是否显示取决于客户端。' : stage ? '已提交提案，请在原画布审阅' : '完成'
+        return {
+          content: [{ type: 'text', text }],
+          ...(open ? { structuredContent:{ title:data.title, revision:data.revision } } : {}),
+          ...(stage ? {} : { _meta: { board: data } })
+        }
       } catch (error) {
         return { isError: true, content: [{ type: 'text', text: error.message }] }
       }
     })
   }
   return server
+}
+
+export function widgetHtml() {
+  const dir = import.meta.dirname
+  const script = buildSync({ entryPoints: [join(dir,'widget.js')], bundle: true, write: false, minify: true }).outputFiles[0].text
+  return readFileSync(join(dir,'widget.html'), 'utf8').replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
 }
 
 export function listen(port = 8787, file, trialPath) {
@@ -53,9 +68,7 @@ export function listen(port = 8787, file, trialPath) {
     file = join(dir, 'data/local.sqlite')
   }
   const store = createStore(file, process.env.GITBRAIN_USER || 'local', process.env.GITBRAIN_PROJECT || 'demo')
-  const script = buildSync({ entryPoints: [join(dir,'widget.js')], bundle: true, write: false, minify: true }).outputFiles[0].text
-  const load = name => readFileSync(join(dir,name), 'utf8')
-  const html = load('widget.html').replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
+  const html = widgetHtml()
   async function mcp(req,res) {
     res.setHeader('Cache-Control','no-store')
     if (req.method !== 'POST') return res.writeHead(405, { Allow:'POST' }).end()
@@ -86,7 +99,7 @@ export function listen(port = 8787, file, trialPath) {
     trial.on('close', store.close)
     return trial.listen(port,'127.0.0.1')
   }
-  const demo = load('demo.html')
+  const demo = readFileSync(join(dir,'demo.html'), 'utf8')
   const http = createServer((req,res) => {
     const host = '127.0.0.1:' + http.address().port
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host)) {

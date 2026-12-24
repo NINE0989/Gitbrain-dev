@@ -2,6 +2,16 @@ import { App } from '@modelcontextprotocol/ext-apps'
 
 const app = new App({ name: 'GitBrain', version: '0.1.0' }, {})
 const $ = id => document.getElementById(id)
+const local = document.documentElement.hasAttribute('data-local')
+const askLabel = local ? '生成追问文本' : '发送追问'
+async function localCall(name, args, options) {
+  const response = await fetch('/document', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,args}), signal:options?.signal
+  })
+  if (!response.ok) throw Error(await response.text())
+  return response.json()
+}
 const nodes = ['question','answer']
 const states = { waiting:'等待回复', review:'待审阅', accepted:'已采纳', rejected:'已拒绝', stale:'已过期' }
 let board, selection, busy = false
@@ -11,6 +21,7 @@ const last = () => board.branches.at(-1)
 const target = ({ node, revision, request }) => ({ node, revision, request })
 
 async function call(name, args = {}, options) {
+  if (local) return localCall(name,args,options)
   const { workspace, key } = board
   const result = await app.callServerTool({ name, arguments: { workspace, key, ...args } }, options)
   if (result.isError) throw Error(result.content[0].text)
@@ -32,7 +43,8 @@ function watchReply() {
   if (branch?.status !== 'waiting' || dirty().length) return
   const session = { controller:new AbortController(), deadline:Date.now() + 90000 }
   watch = session
-  status('等待 ChatGPT 回复，提案将自动显示')
+  const waiting = local ? '请将下方追问文本粘贴到原聊天，提案返回后将自动显示' : '等待 ChatGPT 回复，提案将自动显示'
+  status(waiting)
   let delay = 1500
   function finish(message) {
     stopWatching()
@@ -54,7 +66,7 @@ function watchReply() {
         if (incoming.status === 'review') status('提案已返回，请审阅')
         return
       }
-      status('等待 ChatGPT 回复，提案将自动显示')
+      status(waiting)
     } catch {
       if (watch !== session) return
       status('暂时无法刷新，正在重试')
@@ -76,25 +88,38 @@ function render(next) {
   $('version').textContent = 'v' + board.revision
   for (const n of nodes) if ($(n).value !== board[n]) $(n).value = board[n]
   const b = last()
-  $('ask').textContent = '发送追问'
+  const linked = !!b?.linkedTo || (b?.node === 'answer' && b.prompt === solvePrompt && b.start === 0 && b.quote === board.answer)
+  $('regenerate').hidden = ['waiting','review'].includes(b?.status)
+  $('review').classList.toggle('linked',linked)
+  $('accept').textContent = linked ? '采用新解答' : '仅替换选区'
+  $('reject').textContent = linked ? '保留原解答' : '拒绝'
+  $('hint').textContent = linked ? '只更新解答，题目保持不变。' : b?.linkedAnswer ? '替换题目选区后，可单独审阅新解答。' : ''
+  $('ask').textContent = askLabel
+  if (local) {
+    const draft = $('draft')
+    draft.hidden = b?.status !== 'waiting'
+    draft.value = draft.hidden ? '' : instruction + '\n' + JSON.stringify(contextFor(b))
+  }
   $('branch').hidden = !b
   $('history').replaceChildren()
   for (const old of board.branches.slice(0,-1).reverse()) {
     const item = document.createElement('details')
     const summary = document.createElement('summary')
     summary.textContent = states[old.status] + ' · ' + old.prompt
-    item.append(summary, old.quote + ' → ' + (old.reply || '无回复'))
+    item.append(summary, old.quote + ' → ' + (old.reply || old.replacement || '无回复'))
     $('history').append(item)
   }
   if (b) {
-    $('state').textContent = states[b.status] + ' · ' + (b.node === 'question' ? '原题' : '解答') + ' · ' + b.prompt
+    $('state').textContent = linked && b.status === 'review' ? '关联解答 · 待审阅'
+      : linked && b.status === 'rejected' ? '已保留原解答'
+      : states[b.status] + ' · ' + (b.node === 'question' ? '原题' : '解答') + ' · ' + b.prompt
     $('reply').textContent = b.reply || ''
     $('review').hidden = b.status !== 'review'
     $('before').textContent = b.quote
     $('after').textContent = b.replacement || ''
   }
   if (selection?.revision !== board.revision) selection = undefined
-  if (!selection && b && b.revision === board.revision) {
+  if (!selection && b && !linked && b.revision === board.revision) {
     selection = { node:b.node, revision:b.revision, start:b.start, quote:b.quote }
   }
   $('quote').textContent = selection?.quote || '请先划选条件'
@@ -163,13 +188,19 @@ $('ask').onclick = () => {
   }
   return perform(() => sendFollowup(prompt))
 }
-async function sendFollowup(prompt) {
-  $('ask').textContent = '发送追问'
-  render(await call('begin_branch', { ...selection, prompt }))
+const contextFor = b => ({ workspace:board.workspace, ...target(b), question:board.question, quote:b.quote, prompt:b.prompt })
+const instruction = '仅用于本次 GitBrain 划词追问。请调用 stage_proposal，照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换 quote。若修改 question 影响解答，另用 linkedAnswer 给出按新题目重新求解的完整解答，供单独审阅。不要在回复中展示定位参数或要求手动刷新。'
+const solvePrompt = '按当前题目重新求解，给出可替换原解答的完整答案。'
+$('solve').onclick = () => perform(() => sendFollowup(solvePrompt, {
+  node:'answer',revision:board.revision,start:0,quote:board.answer
+}))
+async function sendFollowup(prompt, range = selection) {
+  $('ask').textContent = askLabel
+  render(await call('begin_branch', { ...range, prompt }))
+  if (local) return
   const b = last()
-  const context = { workspace:board.workspace, ...target(b), question:board.question, quote:b.quote, prompt }
+  const context = contextFor(b)
   // Keep routing information out of the visible transcript. Never send the board key.
-  const instruction = '仅用于本次 GitBrain 划词追问。请调用 stage_proposal，照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换 quote。不要在回复中展示定位参数或要求手动刷新。'
   try {
     await app.updateModelContext({
       content:[{ type:'text', text:instruction + '\n' + JSON.stringify(context) }]
@@ -177,12 +208,19 @@ async function sendFollowup(prompt) {
   } catch {
     throw Error('宿主未接收画布上下文，追问未发送')
   }
-  const text = '关于「' + b.quote + '」，' + prompt
+  const text = prompt === solvePrompt ? prompt : '关于「' + b.quote + '」，' + prompt
   const result = await app.sendMessage({ role:'user', content:[{type:'text', text}] })
   if (result.isError) throw Error('宿主未接受消息')
 }
 for (const id of ['accept','reject']) {
-  $(id).onclick = () => perform(async () => render(await call('decide_proposal', { ...target(last()), accept:id === 'accept' })))
+  $(id).onclick = () => perform(async () => {
+    const request = last().request
+    render(await call('decide_proposal', { ...target(last()), accept:id === 'accept' }))
+    if (last().linkedTo === request && last().status === 'review') {
+      status('题目已更新，原解答未改动。请审阅建议解答。')
+      $('review').scrollIntoView({block:'nearest'})
+    }
+  })
 }
 $('full').onclick = async () => {
   try {
@@ -197,4 +235,15 @@ app.ontoolresult = result => {
   render(result._meta.board)
   refresh()
 }
-app.connect().catch(e => status('连接失败。' + e.message))
+if (local) {
+  $('full').hidden = true
+  document.querySelector('label[for=prompt]').textContent = '本地画布 · 追问需手动复制到 ChatGPT'
+  const draft = document.createElement('textarea')
+  draft.id = 'draft'
+  draft.readOnly = draft.hidden = true
+  draft.rows = 6
+  draft.setAttribute('aria-label','复制到原聊天的追问文本')
+  draft.onclick = () => draft.select()
+  $('ask').after(draft)
+  call('get_workspace').then(next => { render(next); watchReply() }).catch(e => status(e.message))
+} else app.connect().catch(e => status('连接失败。' + e.message))

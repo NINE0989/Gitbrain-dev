@@ -2,7 +2,7 @@
 <title>GitBrain · 本地测试宿主</title><link rel="icon" href="data:,">
 <style>body{margin:4vh auto;padding:0 12px;max-width:720px;font:16px/1.6 system-ui;color:#32342e}iframe{border:0;width:100%;height:76vh}iframe.full{position:fixed;inset:0;height:100vh}button{padding:8px 14px;margin:0 6px 12px 0}</style>
 <h2>GitBrain · 本地测试宿主</h2>
-<p>模拟 ChatGPT，仅演示 x² = x。划选 x &gt; 0 后，输入「改成 x ≥ 0 呢」。只替换条件，解答可单独编辑。</p>
+<p>模拟 ChatGPT，仅演示 x² = x。划选 x &gt; 0 后，输入「改成 x ≥ 0 呢」。先替换条件，再审阅新解答。</p>
 <button id="open">@GitBrain 打开例题</button><button id="reopen" disabled>重开原画布</button>
 <output></output><iframe title="GitBrain" sandbox="allow-scripts"></iframe>
 <script>
@@ -56,14 +56,20 @@ window.addEventListener('message',async event => {
       context = JSON.parse(params.content[0].text.split('\n').at(-1))
       result = {}
     } else if (method === 'ui/message') {
-      const {workspace,node,revision,request,quote,prompt} = context
+      const {workspace,node,revision,request,quote,prompt,question} = context
       context = undefined
-      if (quote !== 'x > 0' || !prompt.includes('x ≥ 0')) throw Error('测试宿主仅支持示例追问')
+      const solution = '由 x(x − 1) = 0 得 x = 0 或 x = 1。两者均满足 x ≥ 0。'
+      let proposal
+      if (node === 'question' && quote === 'x > 0' && prompt.includes('x ≥ 0')) {
+        proposal = {reply:'两解均非负，解为 0 和 1。',replacement:'x ≥ 0',linkedAnswer:solution}
+      } else if (node === 'answer' && question === '解 x² = x，条件 x ≥ 0' && prompt.startsWith('按当前题目重新求解')) {
+        proposal = {reply:'已按非负条件重新求解。',replacement:solution}
+      } else throw Error('测试宿主仅支持示例追问')
       document.querySelector('output').textContent = params.content[0].text
       result = {}
       setTimeout(async () => {
         try {
-          const staged = await tool('stage_proposal',{workspace,node,revision,request,reply:'x(x − 1) = 0，两解均非负，解为 0 和 1。',replacement:'x ≥ 0'})
+          const staged = await tool('stage_proposal',{workspace,node,revision,request,...proposal})
           if (staged.isError) throw Error(staged.content[0].text)
         } catch (e) {
           document.querySelector('output').textContent = e.message

@@ -11,12 +11,13 @@ export const schemas = {
   get_workspace: access,
   save_document: { ...access, ...target, body: text },
   begin_branch: { ...access, ...target, start: z.int().nonnegative(), quote: text, prompt: text },
-  stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text },
+  stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },
   decide_proposal: { ...access, ...target, request: id, accept: z.boolean() }
 }
 
 export function createStore(file, user, project) {
   const db = new DatabaseSync(file)
+  db.exec('PRAGMA busy_timeout = 5000')
   db.exec('CREATE TABLE IF NOT EXISTS boards (scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))')
   const scope = JSON.stringify([user, project])
   const read = db.prepare('SELECT data FROM boards WHERE scope=? AND id=?')
@@ -57,13 +58,43 @@ export function createStore(file, user, project) {
       const { node, revision, start, quote, prompt } = a
       board.branches.push({ node, revision, start, quote, prompt, request: randomUUID(), status: 'waiting' })
     }
-    if (stage) Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: 'review' })
+    if (stage) {
+      Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: 'review' })
+      if (a.node === 'question' && a.replacement !== branch.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
+        branch.linkedAnswer = a.linkedAnswer
+      }
+    }
     if (name === 'decide_proposal') {
       branch.status = a.accept ? 'accepted' : 'rejected'
-      if (a.accept) replace(current.slice(0, branch.start) + branch.replacement + current.slice(branch.start + branch.quote.length))
+      if (a.accept && branch.quote !== branch.replacement) {
+        replace(current.slice(0, branch.start) + branch.replacement + current.slice(branch.start + branch.quote.length))
+        // Bind the second review to the new question version in the same transaction.
+        if (a.node === 'question' && branch.linkedAnswer) {
+          board.branches.push({
+            node:'answer', revision:board.revision, request:randomUUID(), linkedTo:branch.request,
+            start:0, quote:board.answer, prompt:'根据修改后的题目更新解答',
+            replacement:branch.linkedAnswer, status:'review'
+          })
+          delete branch.linkedAnswer
+        }
+      }
     }
     write.run(scope, board.workspace, JSON.stringify(board))
     return stage ? { staged: true } : board
   }
-  return { run, close: () => db.close() }
+  // Codex may start several stdio processes against the same local database.
+  // Serialize the revision check and write, including decisions on old branches.
+  function execute(name, input) {
+    if (name === 'get_workspace') return run(name, input)
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = run(name, input)
+      db.exec('COMMIT')
+      return result
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  return { run:execute, close: () => db.close() }
 }

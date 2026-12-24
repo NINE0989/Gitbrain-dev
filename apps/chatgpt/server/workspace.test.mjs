@@ -66,3 +66,59 @@ test('校验用户、项目、画布、选区、节点、版本和确认凭证',
   assert.throws(() => run('decide_proposal',{...decision,key:second.key}))
   assert.equal(run('get_workspace',second).branches.length,0)
 })
+
+function linkedReview(t) {
+  const fixture = setup(t)
+  const {run,stage,decision} = fixture
+  run('stage_proposal',{...stage,linkedAnswer:'新解答'})
+  const updated = run('decide_proposal',decision)
+  assert.equal(updated.revision,1)
+  assert.equal(updated.answer,sample.answer)
+  const next = updated.branches.at(-1)
+  assert.equal(next.status,'review')
+  assert.equal(next.linkedTo,stage.request)
+  assert.equal(next.quote,sample.answer)
+  assert.deepEqual(run('decide_proposal',decision),updated)
+  const confirm = {...decision,request:next.request,revision:1,node:'answer'}
+  return {...fixture,confirm,updated}
+}
+
+test('重开后可单独确认关联解答，重复采纳只更新一次', t => {
+  const {file,access,updated,confirm} = linkedReview(t)
+  const reopened = createStore(file,'u','p')
+  try {
+    assert.deepEqual(reopened.run('get_workspace',access),updated)
+    const result = reopened.run('decide_proposal',confirm)
+    assert.equal(result.answer,'新解答')
+    assert.equal(result.question,updated.question)
+    assert.equal(result.revision,2)
+    assert.deepEqual(reopened.run('decide_proposal',confirm),result)
+  } finally { reopened.close() }
+})
+
+test('拒绝关联解答后保留新题与旧解答', t => {
+  const {run,confirm,updated} = linkedReview(t)
+  const result = run('decide_proposal',{...confirm,accept:false})
+  assert.equal(result.question,updated.question)
+  assert.equal(result.answer,sample.answer)
+  assert.equal(result.revision,1)
+  assert.throws(() => run('decide_proposal',confirm))
+})
+
+for (const node of ['question','answer']) {
+  test('编辑 ' + node + ' 后旧关联解答无法覆盖手动修改', t => {
+    const {run,access,confirm} = linkedReview(t)
+    run('save_document',{...access,node,revision:1,body:'手动修改'})
+    assert.throws(() => run('decide_proposal',confirm))
+    assert.equal(run('get_workspace',access)[node],'手动修改')
+  })
+}
+
+test('题目未变化时不创建关联审阅或空版本', t => {
+  const {run,stage,decision} = setup(t)
+  run('stage_proposal',{...stage,replacement:'x > 0',linkedAnswer:'新解答'})
+  const result = run('decide_proposal',decision)
+  assert.equal(result.revision,0)
+  assert.equal(result.branches.length,1)
+  assert.equal(result.answer,sample.answer)
+})
