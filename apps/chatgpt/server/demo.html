@@ -56,6 +56,13 @@ window.addEventListener('message',async event => {
       context = JSON.parse(params.content[0].text.split('\n').at(-1))
       result = {}
     } else if (method === 'ui/message') {
+      if(context?.request && !context.node) {
+        const {request}=context
+        context=undefined
+        send({id,result:{}})
+        setTimeout(()=>tool('submit_draft',{request,title:'非负方程',answer:'0 和 1'}),650)
+        return
+      }
       const {workspace,node,revision,request,quote,prompt,question} = context
       context = undefined
       const solution = '由 x(x − 1) = 0 得 x = 0 或 x = 1。两者均满足 x ≥ 0。'

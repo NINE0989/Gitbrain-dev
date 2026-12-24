@@ -1,3 +1,4 @@
+import {mountHome} from './home/inline.jsx'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { manuscript } from './manuscript.js'
 import { canvas } from './canvas.js'
@@ -322,7 +323,7 @@ async function perform(action, editing = false) {
 const refresh = () => perform(async () => render(await call('get_workspace')))
 // Catch updates from another view without interrupting an edit or a running poll.
 document.addEventListener('visibilitychange',()=>{
-  if (!document.hidden && board && !busy && !watch && !dirty().length) refresh()
+  if (!$('workspace').hidden && !document.hidden && board && !busy && !watch && !dirty().length) refresh()
 })
 $('refresh').onclick = refresh
 $('discard').onclick = () => perform(async () => render(await call('get_workspace')), true)
@@ -388,7 +389,32 @@ $('full').onclick = async () => {
     if (mode !== result.mode) status('宿主未切换展示模式')
   } catch { status('全屏不可用，可继续内联操作') }
 }
+let returnHome
 app.ontoolresult = result => {
+  if (returnHome) return
+  if (result._meta?.home?.token) {
+    $('workspace').hidden=true
+    $('toHome').hidden=false
+    returnHome=mountHome({
+      app,token:result._meta.home.token,fullscreen:()=>$('full').click(),
+      back:()=>{stopWatching();$('workspace').hidden=true},
+      enter:next=>{
+        selection=undefined
+        $('prompt').value=''
+        $('workspace').hidden=false
+        render(next)
+        for(const n of nodes) fields[n].lock(false)
+        graph.schedule()
+        watchReply()
+      }
+    })
+    $('toHome').onclick=()=>{
+      if(busy)return
+      if(dirty().length)return status('请先保存正文，或放弃本地编辑后返回首页')
+      returnHome()
+    }
+    return
+  }
   if (board || !result._meta?.board) return
   render(result._meta.board)
   // Report only renderer types on the initial read, never document content.

@@ -52,8 +52,9 @@ main{max-width:1500px}#viewport{height:clamp(330px,54vh,760px);overflow:auto;bac
 #trash{margin:8px 0}#trash button{margin:4px;max-width:100%;overflow-wrap:anywhere}
 @media(min-height:850px){#viewport{height:61vh}}
 </style>
-<main>
-<header><strong id="title">GitBrain</strong><small id="version"></small><button id="refresh">刷新</button><button id="full">展开全屏</button></header>
+<div id="home"></div>
+<main id="workspace">
+<header><button id="toHome" hidden>返回首页</button><strong id="title">GitBrain</strong><small id="version"></small><button id="refresh">刷新</button><button id="full">展开全屏</button></header>
 <output id="status" role="status">正在连接画布…</output>
 <header id="toolbar"><small id="count"></small><button id="out" aria-label="缩小">−</button><button id="scale">100%</button><button id="in" aria-label="放大">＋</button><button id="fit">全览</button><button id="toggle" aria-pressed="false">Markdown 源码</button></header>
 <div id="viewport" tabindex="0" aria-label="多节点画布"><div id="space"><div id="stage"><svg id="lines" aria-hidden="true"></svg></div></div></div>

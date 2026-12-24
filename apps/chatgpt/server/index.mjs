@@ -8,8 +8,12 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v8.html'
+const uri = 'ui://gitbrain/workspace-v9.html'
 const descriptions = {
+  open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
+  get_home:'只读恢复当前 GitBrain 首页或文稿',
+  home_action:'当前内联首页的导航和起稿状态',
+  submit_draft:'收到 GitBrain 首页起稿请求时调用一次。照抄 request，提交标题与完整 Markdown 首答，原组件会自动进入画布。不要另开工作区。',
   open_workspace: '在 GitBrain 多节点画布打开原题和解答。传入标题、用户原题和完整首答，保留条件。后续追问请调用 stage_proposal，回复自动成为独立节点。',
   archive_branch: '将分支及其子节点移入回收区或恢复',
   stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
@@ -23,7 +27,7 @@ const descriptions = {
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v8')
+    trace('resource/read workspace-v9')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -31,16 +35,21 @@ export function createMcp(store, html, trace = () => {}) {
   for (const [name, inputSchema] of Object.entries(schemas)) {
     const open = name === 'open_workspace'
     const stage = name === 'stage_proposal'
-    const ui = open ? { resourceUri: uri } : { visibility: [stage ? 'model' : 'app'] }
+    const home = name==='open_home' || name==='home_action' || name==='get_home'
+    const ui = open || name==='open_home' ? { resourceUri: uri } : { visibility: [stage || name==='submit_draft' ? 'model' : 'app'] }
     registerAppTool(server, name, {
       description: descriptions[name], inputSchema,
+      ...(name==='open_home'?{outputSchema:{view:z.literal('home')}}:{}),
       ...(open ? { outputSchema: { title: schemas.open_workspace.title, revision: z.int().nonnegative() } } : {}),
-      annotations: { readOnlyHint: name === 'get_workspace', destructiveHint: ['save_document','decide_proposal','archive_branch'].includes(name), openWorldHint: false },
-      _meta: { ui, ...(open ? { 'openai/outputTemplate': uri } : {}) }
+      annotations: { readOnlyHint: name === 'get_workspace' || name==='get_home', destructiveHint: ['save_document','decide_proposal','archive_branch'].includes(name), openWorldHint: false },
+      _meta: { ui, ...(open || name==='open_home' ? { 'openai/outputTemplate': uri } : {}) }
     }, async args => {
       try {
         const data = store.run(name, args)
         trace(name)
+        if(name==='get_home' && args.rendered)trace('rendered '+args.rendered)
+        if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:data}}
+        if(name==='submit_draft')return {content:[{type:'text',text:'首答已保存，原画布可读取。'}]}
         if (name === 'get_workspace' && args.rendered) {
           trace('rendered ' + args.rendered.join(' '))
         }
@@ -62,11 +71,11 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v8.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v9.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
-    minify:true, loader:{'.woff2':'dataurl'}, external:['*.woff','*.ttf'],
+    jsx:"automatic",minify:true, loader:{'.woff2':'dataurl'}, external:['*.woff','*.ttf'],
     define:{'process.env.NODE_ENV':'"production"'}
   }).outputFiles
   const script = files.find(f=>f.path.endsWith('.js')).text

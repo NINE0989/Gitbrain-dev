@@ -25,7 +25,7 @@ test('本地 STDIO 可读取组件，两个进程共享文稿时拒绝过期写�
   const first = await connect()
   const {tools} = await first.listTools()
   const uri = tools.find(tool => tool.name === 'open_workspace')._meta.ui.resourceUri
-  assert.ok(uri.endsWith('/workspace-v8.html'))
+  assert.ok(uri.endsWith('/workspace-v9.html'))
   const {resources} = await first.listResources()
   assert.equal(resources.find(r => r.uri === uri).mimeType,'text/html;profile=mcp-app')
   const widget = await first.readResource({uri})
@@ -33,6 +33,11 @@ test('本地 STDIO 可读取组件，两个进程共享文稿时拒绝过期写�
   assert.ok(widget.contents[0].text.includes('划词追问'))
   assert.ok(widget.contents[0].text.includes('Markdown 源码'))
   assert.ok(widget.contents[0].text.includes('data:font/woff2'))
+  const home=await first.callTool({name:'open_home',arguments:{}})
+  assert.deepEqual(home.structuredContent,{view:'home'})
+  assert.ok(!JSON.stringify(home.content).includes(home._meta.home.token))
+  const resumed=await first.callTool({name:'get_home',arguments:home._meta.home})
+  assert.deepEqual(resumed._meta.home.recent,[])
   const opened = await first.callTool({name:'open_workspace',arguments:{
     title:'示例',question:'x² = x，x > 0',answer:'1'
   }})

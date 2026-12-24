@@ -1,3 +1,4 @@
+import {homeStore} from './home-store.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -9,6 +10,10 @@ const target = { node: z.enum(['question', 'answer']), revision: z.int().nonnega
 const cardId = z.union([target.node,id])
 const position = z.object({x:z.number().min(0).max(100000),y:z.number().min(0).max(100000)})
 export const schemas = {
+  open_home:{},
+  get_home:{token:id,rendered:z.enum(['home','handoff','workspace']).optional()},
+  home_action:{token:id,action:z.enum(['start','cancel','resume','back','demo','blank']),prompt:text.optional(),id:id.optional(),request:id.optional()},
+  submit_draft:{request:id,title:z.string().trim().min(1).max(160),answer:text},
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
   get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls','child'])).max(9).optional() },
   save_document: { ...access, ...target, card:id.optional(), body: text },
@@ -27,13 +32,17 @@ export function createStore(file, user, project) {
   const scope = JSON.stringify([user, project])
   const read = db.prepare('SELECT data FROM boards WHERE scope=? AND id=?')
   const write = db.prepare('INSERT OR REPLACE INTO boards VALUES(?,?,?)')
+  const home=homeStore(db,scope,args=>create(args),id=>JSON.parse(read.get(scope,id).data))
+  function create(args) {
+    const board={...args,workspace:randomUUID(),key:randomUUID(),revision:0,branches:[]}
+    write.run(scope,board.workspace,JSON.stringify(board))
+    return board
+  }
   function run(name, input) {
     const a = z.object(schemas[name]).parse(input)
-    if (name === 'open_workspace') {
-      const board = { ...a, workspace: randomUUID(), key: randomUUID(), revision: 0, branches: [] }
-      write.run(scope, board.workspace, JSON.stringify(board))
-      return board
-    }
+    if(name==='get_home') return home(name,{...a,action:'read'})
+    if (name==='open_workspace') return create(a)
+    if (['open_home','home_action','submit_draft'].includes(name)) return home(name,a)
     const board = JSON.parse(read.get(scope, a.workspace)?.data ?? 'null')
     const stage = name === 'stage_proposal'
     if (!board || (!stage && a.key !== board.key)) throw Error('工作区不可用')
@@ -156,7 +165,7 @@ export function createStore(file, user, project) {
   // Codex may start several stdio processes against the same local database.
   // Serialize the revision check and write, including decisions on old branches.
   function execute(name, input) {
-    if (name === 'get_workspace') return run(name, input)
+    if (name === 'get_workspace' || name==='get_home') return run(name, input)
     db.exec('BEGIN IMMEDIATE')
     try {
       const result = run(name, input)
