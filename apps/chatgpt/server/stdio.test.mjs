@@ -25,11 +25,14 @@ test('本地 STDIO 可读取组件，两个进程共享文稿时拒绝过期写�
   const first = await connect()
   const {tools} = await first.listTools()
   const uri = tools.find(tool => tool.name === 'open_workspace')._meta.ui.resourceUri
+  assert.ok(uri.endsWith('/workspace-v5.html'))
   const {resources} = await first.listResources()
   assert.equal(resources.find(r => r.uri === uri).mimeType,'text/html;profile=mcp-app')
   const widget = await first.readResource({uri})
   assert.equal(widget.contents[0].mimeType,'text/html;profile=mcp-app')
   assert.ok(widget.contents[0].text.includes('划词追问'))
+  assert.ok(widget.contents[0].text.includes('Markdown 源码'))
+  assert.ok(widget.contents[0].text.includes('data:font/woff2'))
   const opened = await first.callTool({name:'open_workspace',arguments:{
     title:'示例',question:'x² = x，x > 0',answer:'1'
   }})

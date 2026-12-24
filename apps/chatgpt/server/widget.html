@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
+/*styles*/
 *{box-sizing:border-box}body{margin:0;padding:16px;background:#fafaf8;color:#292927;font:15px/1.55 system-ui}
 main{max-width:980px;margin:auto}header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 strong{margin-right:auto}small,label,output{color:#5e5f59;font-size:13px}section{padding:14px;margin:10px 0;background:white;border:1px solid #e4e4df;border-radius:14px}
@@ -13,14 +14,28 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 .linked #diff{display:none}.linked #before,.linked #after{display:block;padding:8px;border-radius:6px;text-decoration:none}
 .linked #before::before,.linked #after::before{display:block;font-size:12px;color:#555}
 .linked #before::before{content:'原解答'}.linked #after::before{content:'建议解答';margin-top:4px}
-@media(min-width:740px){article{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+[hidden]{display:none!important}section{min-width:0}
+.tiptap,.source{padding:12px;margin:5px 0 12px;border:1px solid #eeeee9;background:#fafaf8;border-radius:8px;min-height:68px;max-height:50vh;overflow:auto;overflow-wrap:anywhere;line-height:1.7}
+.source{min-height:150px;font:14px/1.6 Consolas,monospace}
+.tiptap:focus{outline:2px solid #c1ad68}.tiptap p{margin:.45em 0}.tiptap>:first-child{margin-top:0}.tiptap>:last-child{margin-bottom:0}
+.tiptap :is(h1,h2,h3){line-height:1.4;font-size:1.16em;margin:1em 0 .4em}
+.tiptap pre{padding:12px;background:#242821;color:#f3f5ec;border-radius:8px;overflow:auto;white-space:pre}
+.tiptap :not(pre)>code{background:#ebece7;padding:2px 4px;border-radius:4px}
+.tiptap blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #ccc}
+.tiptap table{border-collapse:collapse}.tiptap td,.tiptap th{padding:4px 8px;border:1px solid #ccc}
+.math-hidden{display:none}.math-block{display:block;overflow-x:auto}.math-view .katex{font-size:1.08em}
+.math-source,.math-invalid{background:#f5f3ff;color:#6749b7}.math-picked{background:#ffefab}
+.md-delimiter::before{content:attr(data-token);color:#8a7cc8;user-select:none}
+@media(min-width:740px){article{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}}
 </style>
 <main>
 <header><strong id="title">GitBrain</strong><small id="version"></small><button id="refresh">刷新</button><button id="full">展开全屏</button></header>
 <output id="status" role="status">正在连接画布…</output>
 <article><section>
-<label for="question">原题</label><textarea id="question" rows="2"></textarea>
-<label for="answer">解答</label><textarea id="answer" rows="4"></textarea>
+<header><strong>原题</strong><button id="toggle" aria-pressed="false">Markdown 源码</button></header>
+<div id="question"></div><textarea class="source" id="question-source" aria-label="原题源码" hidden></textarea>
+<strong>解答</strong>
+<div id="answer"></div><textarea class="source" id="answer-source" aria-label="解答源码" hidden></textarea>
 <footer><button id="save">保存编辑</button><button id="discard" hidden>放弃本地编辑并刷新</button><small>保存后可划选任一段文字</small></footer>
 <p id="regenerate" hidden><button id="solve">重新生成解答</button> <small>将题目和现有解答交给 AI，结果需确认</small></p>
 </section><section>

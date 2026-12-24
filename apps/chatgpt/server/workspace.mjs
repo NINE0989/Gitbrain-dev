@@ -8,7 +8,7 @@ const access = { workspace: id, key: id }
 const target = { node: z.enum(['question', 'answer']), revision: z.int().nonnegative() }
 export const schemas = {
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
-  get_workspace: access,
+  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading'])).max(4).optional() },
   save_document: { ...access, ...target, body: text },
   begin_branch: { ...access, ...target, start: z.int().nonnegative(), quote: text, prompt: text },
   stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },

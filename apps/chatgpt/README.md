@@ -7,6 +7,7 @@
 使用 Node 24 和已登录的 Codex。下列 PowerShell 命令在仓库根目录运行。已注册同名服务时，只需检查 `codex mcp get gitbrain`，不要重复添加。
 
 ~~~powershell
+npm.cmd ci --ignore-scripts
 npm.cmd ci --prefix apps/chatgpt/server --workspaces=false --ignore-scripts
 codex mcp add gitbrain -- (Get-Command node).Source (Resolve-Path apps/chatgpt/server/stdio.mjs).Path
 codex mcp get gitbrain
@@ -17,13 +18,14 @@ node --test apps/chatgpt/server/*.test.mjs
 
 如果聊天中没有出现组件，可在安装了 stdio.mjs 的同一目录运行 `node local-view.mjs "桌面聊天实测"`，将标题换成目标文稿的完整标题。使用与 STDIO 相同的数据目录和项目配置。打开终端输出的本机地址即可编辑同名文稿中最近写入的一份，保存会修改原稿。仅限可信本机环境，预览一小时后关闭，也可按 Ctrl+C 提前结束。划词后点「生成追问文本」，核对内容后复制到已接入 GitBrain 的原聊天。该模式不会代发消息。用 `node local-edge.mjs` 在临时库验证流程。
 
-STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，建议将入口、index.mjs、workspace.mjs、widget.js、widget.html 和两份 npm 清单单独复制到固定目录，在该目录安装锁定的依赖并将注册路径指向此副本。更新源码后需同步副本。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
+STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v5.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
 
 ## 在仓库根目录运行 HTTP 演示
 
 需要 Node 24、npm。Edge 用例另需仓库根依赖与本机 Edge。
 
 ~~~powershell
+npm.cmd ci --ignore-scripts
 npm.cmd ci --prefix apps/chatgpt/server --workspaces=false
 node --test apps/chatgpt/server/*.test.mjs
 node apps/chatgpt/server/edge.mjs
@@ -40,7 +42,7 @@ npx.cmd --yes @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8791
 1. 点击「@GitBrain 打开例题」并展开全屏。在原题尾部准确选中「x > 0」，输入「改成 x ≥ 0 呢」，发送追问。测试宿主只为该例题提供固定回复。
 2. 检查分支得到 0 和 1，拒绝后原条件不变。再发一次并选择「仅替换选区」。原题变为 x ≥ 0，原解答仍为 1。模型返回 linkedAnswer 时，画布展示原解答与建议解答。选择「采用新解答」后解答变为 0 和 1，选择「保留原解答」只保留题目修改。已确认写入可通过手动改回并保存纠正，尚无版本回滚按钮。
 
-v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，更新服务后新开的画布使用 workspace-v4.html。
+v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，当前新开的画布使用 workspace-v5.html。
 3. 返回内联，刷新浏览器，在同一标签页点「重开原画布」。再次打开例题会建立独立工作区。演示宿主在 sessionStorage 中只保留最后一个工作区的访问凭证，关闭标签页后不会自动找回。
 
 ## 数据与宿主边界
@@ -49,7 +51,7 @@ v4 画布支持分步审阅。若模型未附带建议、已保留原解答或�
 - [组件](server/widget.js) 通过 App 调用工具和请求展示模式。追问通过 ui/update-model-context 将原题、选区、追问、工作区编号、节点、版本和请求编号交给模型，不含确认凭证。ui/message 只显示「关于『x > 0』，改成 x ≥ 0 呢」这样的自然语言。上下文传送失败时停止发送并显示错误。没有访问聊天页 DOM、任意历史、订阅推理或额外付费模型。
 - 发送后约 1.5 秒开始读取提案，间隔逐步增至 5 秒，约 90 秒后停止。收到提案只显示预览，仍需手动确认。编辑正文时暂停，撤销至原文后恢复。超时或其他窗口更新后可点「刷新」。测试宿主模拟延迟回送。
 - [存储](server/workspace.mjs) 用 SQLite 保存原题、首答、版本号及分支历史，文件在 server/data/。GITBRAIN_USER 和 GITBRAIN_PROJECT 由进程配置，只隔离本地数据，未实现远程用户鉴权。服务限制 IPv4 回环地址及来源，使用本机可信环境。一次只审阅一项，新追问或保存使旧提案失效。按 UTF-16 偏移复核选区。
-- 接入共享编辑器时，用可挂载节点替换 widget.html 的文本框，保留 call、选区定位、版本复核和宿主消息通道。当前只支持纯文本及 Unicode 公式，不含完整 Markdown、KaTeX、图布局或分支合并。Web、dsh 和浏览器扩展未依赖此目录。
+- v5 的 [编辑器适配](server/manuscript.js) 复用 Web 的 documentExtensions、Markdown 读写与公式选区工具。原题与解答各挂载一个 Tiptap 实例，支持 Markdown 源码切换。划词时用带定位标记的副本复核原文位置，无法可靠定位或跨格式时请在源码模式选择。多节点排布、图片存储与 Web 工作区同步尚未接入。
 - 真实联调需先核实[工作区授权](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)，再按[联调指南](https://developers.openai.com/plugins/deploy/connect-chatgpt)准备受控 HTTPS 或 Secure MCP Tunnel。部署前移除测试宿主、落实用户身份和项目授权、配置可信来源及组件域名。参见[官方组件协议](https://developers.openai.com/plugins/build/chatgpt-ui)。
 
 ## 单次联调

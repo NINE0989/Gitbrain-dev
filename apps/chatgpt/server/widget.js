@@ -1,4 +1,5 @@
 import { App } from '@modelcontextprotocol/ext-apps'
+import { manuscript } from './manuscript.js'
 
 const app = new App({ name: 'GitBrain', version: '0.1.0' }, {})
 const $ = id => document.getElementById(id)
@@ -15,7 +16,8 @@ async function localCall(name, args, options) {
 const nodes = ['question','answer']
 const states = { waiting:'等待回复', review:'待审阅', accepted:'已采纳', rejected:'已拒绝', stale:'已过期' }
 let board, selection, busy = false
-const dirty = () => nodes.filter(n => $(n).value !== board[n])
+const fields = {}
+const dirty = () => nodes.filter(n => fields[n].read() !== board[n])
 const status = text => $('status').textContent = text
 const last = () => board.branches.at(-1)
 const target = ({ node, revision, request }) => ({ node, revision, request })
@@ -86,7 +88,7 @@ function render(next) {
   $('discard').hidden = true
   $('title').textContent = board.title
   $('version').textContent = 'v' + board.revision
-  for (const n of nodes) if ($(n).value !== board[n]) $(n).value = board[n]
+  for (const n of nodes) fields[n].load(board[n])
   const b = last()
   const linked = !!b?.linkedTo || (b?.node === 'answer' && b.prompt === solvePrompt && b.start === 0 && b.quote === board.answer)
   $('regenerate').hidden = ['waiting','review'].includes(b?.status)
@@ -127,15 +129,8 @@ function render(next) {
 }
 
 for (const n of nodes) {
-  const field = $(n)
-  field.onselect = () => {
-    if (!board || dirty().length || field.selectionStart === field.selectionEnd) return
-    const start = field.selectionStart
-    const quote = field.value.slice(start, field.selectionEnd)
-    selection = { node:n, revision:board.revision, start, quote }
-    $('quote').textContent = quote
-  }
-  field.oninput = () => {
+  fields[n] = manuscript(n, () => {
+    if (!board || busy) return
     stopWatching()
     $('discard').hidden = !dirty().length
     selection = undefined
@@ -145,7 +140,19 @@ for (const n of nodes) {
       status('已同步')
       watchReply()
     }
-  }
+  }, (quote,offset) => {
+    if (!board || busy || dirty().length) return
+    selection = { node:n, revision:board.revision, offset, quote }
+    $('quote').textContent = quote
+  })
+}
+$('toggle').onclick = () => {
+  const show = $('toggle').getAttribute('aria-pressed') !== 'true'
+  selection = undefined
+  $('quote').textContent = '请先划选条件'
+  for (const n of nodes) fields[n].showSource(show)
+  $('toggle').setAttribute('aria-pressed',String(show))
+  $('toggle').textContent = show ? '返回富文本' : 'Markdown 源码'
 }
 
 async function perform(action, editing = false) {
@@ -153,7 +160,7 @@ async function perform(action, editing = false) {
   if (!editing && dirty().length) return status('请先保存正文')
   stopWatching()
   busy = true
-  for (const n of nodes) $(n).readOnly = true
+  for (const n of nodes) fields[n].lock(true)
   for (const button of document.querySelectorAll('button')) button.disabled = true
   status('处理中…')
   try {
@@ -163,7 +170,7 @@ async function perform(action, editing = false) {
   catch (e) { status('操作失败，可重试。' + e.message) }
   finally {
     busy = false
-    for (const n of nodes) $(n).readOnly = false
+    for (const n of nodes) fields[n].lock(false)
     for (const button of document.querySelectorAll('button')) button.disabled = false
   }
 }
@@ -174,7 +181,7 @@ $('save').onclick = () => perform(async () => {
   const changed = dirty()
   if (!changed.length) return status('没有更改')
   for (const node of changed) {
-    board = await call('save_document', { node, revision:board.revision, body:$(node).value })
+    board = await call('save_document', { node, revision:board.revision, body:fields[node].read() })
   }
   render(board)
 }, true)
@@ -196,7 +203,9 @@ $('solve').onclick = () => perform(() => sendFollowup(solvePrompt, {
 }))
 async function sendFollowup(prompt, range = selection) {
   $('ask').textContent = askLabel
-  render(await call('begin_branch', { ...range, prompt }))
+  const {offset,...args} = range
+  if (offset) args.start = offset()
+  render(await call('begin_branch', { ...args, prompt }))
   if (local) return
   const b = last()
   const context = contextFor(b)
@@ -233,7 +242,13 @@ $('full').onclick = async () => {
 app.ontoolresult = result => {
   if (board || !result._meta?.board) return
   render(result._meta.board)
-  refresh()
+  // Report only renderer types on the initial read, never document content.
+  const rendered = []
+  if (document.querySelectorAll('.tiptap').length === 2) rendered.push('tiptap')
+  if (document.querySelector('.tiptap .katex')) rendered.push('katex')
+  if (document.querySelector('.tiptap pre code')) rendered.push('code')
+  if (document.querySelector('.tiptap :is(h1,h2,h3,h4,h5,h6)')) rendered.push('heading')
+  perform(async () => render(await call('get_workspace',{rendered})))
 }
 if (local) {
   $('full').hidden = true
@@ -245,5 +260,9 @@ if (local) {
   draft.setAttribute('aria-label','复制到原聊天的追问文本')
   draft.onclick = () => draft.select()
   $('ask').after(draft)
-  call('get_workspace').then(next => { render(next); watchReply() }).catch(e => status(e.message))
+  call('get_workspace').then(next => {
+    render(next)
+    for (const n of nodes) fields[n].lock(false)
+    watchReply()
+  }).catch(e => status(e.message))
 } else app.connect().catch(e => status('连接失败。' + e.message))

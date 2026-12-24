@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildSync } from 'esbuild'
 import { z } from 'zod'
@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v4.html'
+const uri = 'ui://gitbrain/workspace-v5.html'
 const descriptions = {
   open_workspace: '在 GitBrain 打开新画布。传入标题、用户原题和你的完整首答，保留条件。后续追问请调用 stage_proposal。',
   stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
@@ -20,7 +20,7 @@ const descriptions = {
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read')
+    trace('resource/read workspace-v5')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -38,6 +38,9 @@ export function createMcp(store, html, trace = () => {}) {
       try {
         const data = store.run(name, args)
         trace(name)
+        if (name === 'get_workspace' && args.rendered) {
+          trace('rendered ' + args.rendered.join(' '))
+        }
         const text = open ? '文稿已保存，画布是否显示取决于客户端。' : stage ? '已提交提案，请在原画布审阅' : '完成'
         return {
           content: [{ type: 'text', text }],
@@ -54,8 +57,20 @@ export function createMcp(store, html, trace = () => {}) {
 
 export function widgetHtml() {
   const dir = import.meta.dirname
-  const script = buildSync({ entryPoints: [join(dir,'widget.js')], bundle: true, write: false, minify: true }).outputFiles[0].text
-  return readFileSync(join(dir,'widget.html'), 'utf8').replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
+  // The standalone installation has no access to the monorepo's editor sources.
+  if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
+    return readFileSync(join(dir,'dist/workspace-v5.html'),'utf8')
+  }
+  const files = buildSync({
+    entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
+    minify:true, loader:{'.woff2':'dataurl'}, external:['*.woff','*.ttf'],
+    define:{'process.env.NODE_ENV':'"production"'}
+  }).outputFiles
+  const script = files.find(f=>f.path.endsWith('.js')).text
+  const css = files.find(f=>f.path.endsWith('.css')).text.replace(/,url\([^)]+\.(?:woff|ttf)["']?\) format\([^)]+\)/g,'')
+  return readFileSync(join(dir,'widget.html'), 'utf8')
+    .replace('/*styles*/', () => css)
+    .replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
 }
 
 export function listen(port = 8787, file, trialPath) {

@@ -19,7 +19,7 @@ export function preview(file, project, title, port = 0) {
   const server = createServer(async (req,res) => {
     const host = '127.0.0.1:' + server.address().port
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     res.setHeader('Content-Type','text/plain; charset=utf-8')
     if (req.headers.host !== host) return res.writeHead(403).end()
     if (req.method === 'GET' && req.url === '/') {

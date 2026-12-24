@@ -76,3 +76,10 @@ Assistant 与 Writer 的后续验收包括划词不抢正文焦点、等待与�
 - v4 通过 Node 测试 11 项，覆盖同一请求重复确认、拒绝、重新连接、无变化与过期保护。在 Edge 159 的模拟宿主中，分别验证采用、保留后重新生成、重开与编辑保护。本地单文稿预览也通过 Edge 测试。
 - 独立 Codex app-server 加载本机安装副本的 workspace-v4.html，脚本通过 MCP 提交带 linkedAnswer 的提案，采纳选区后 v1 条件为 x ≥ 0，旧解答不变。独立采纳解答后 v2 解为 0 和 1，重新读取一致。使用临时 SQLite 库，没有修改原例题。测试使用预设的模型返回值，新版真实模型能否稳定返回 linkedAnswer 仍需在新开的内联画布验证。
 - 后续在 Codex 内联画布用抛物线与直线的交点复测。真实追问将 x > 0 改为 x ≤ 0，模型同时返回完整关联解答。用户分两步采纳，重读 SQLite 确认题目与解答均已保存，版本为 2，交点由 (2, 4) 变为 (0, 0)。
+
+### v5 正式编辑器接入（2026-12-24）
+
+- 在 apps/chatgpt 内复用 Web 的 documentExtensions、parseMarkdown、markdownOf 和公式选区工具，两个编辑区共用原有 MCP 审阅流程。独立安装用 build-widget.mjs 生成单文件组件，包含本地 KaTeX 字体。未变更共享入口、依赖锁、团队画布或 Web 数据库。
+- 真实 Codex 测试使用新对话「GitBrain v5 · 正式编辑器实测」。单次 open_workspace 创建二次函数例题，日志依次记录 workspace-v5 资源读取、get_workspace 和 rendered tiptap katex code heading。首次读取时仅记录渲染器类别，不记录内容。数据库保留 Markdown 标题、加粗、TeX 和 js 围栏，旧抛物线例题仍为 v2。诊断已关闭。
+- Node 11 项通过。Edge 159 下运行 edge.mjs 和 local-edge.mjs，验证划词回传、拒绝、分步采纳、重开、草稿保护、公式去重、代码块、富文本修改，以及重复条件中只替换第二处并保留加粗标记。
+- 内联实测核对了加载和渲染，编辑、交互和重开由 Edge 自动化验证。富文本选区无法可靠映射到 Markdown 原文时需在源码模式重新选择。多节点布局与 Web 存储共享另行对接。
