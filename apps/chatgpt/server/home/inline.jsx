@@ -19,7 +19,14 @@ export function mountHome({app,token,enter,back,fullscreen}) {
   function report(rendered,selector) {
     let remaining=16
     function check(){
-      if(document.querySelector(selector)?.getBoundingClientRect().width) {
+      const visible=el=>el?.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0
+      const ready=rendered!=='workspace' || (
+        visible(document.querySelector('#question .tiptap')) &&
+        visible(document.querySelector('#answer .tiptap')) &&
+        document.querySelector('#lines [data-child] path') &&
+        !document.querySelector('.gb-handoff')
+      )
+      if(ready && visible(document.querySelector(selector))) {
         rpc('read',{rendered}).catch(()=>{})
       }else if(--remaining) setTimeout(check,100)
     }
@@ -43,7 +50,8 @@ export function mountHome({app,token,enter,back,fullscreen}) {
       timer=setTimeout(()=>navigate('read'),2200)
     }else{
       back()
-      root.render(<HomeView initial={initial} recents={recent} problem="" open={navigate} fullscreen={fullscreen}/>)
+      const problem=initial?'起稿未完成，已保留输入，请检查后再试。':''
+      root.render(<HomeView initial={initial} recents={recent} problem={problem} open={navigate} fullscreen={fullscreen}/>)
       report('home','#home .wave')
     }
   }
@@ -66,12 +74,17 @@ export function mountHome({app,token,enter,back,fullscreen}) {
         await app.updateModelContext({content:[{type:'text',text:'请按用户要求起稿，调用一次 GitBrain submit_draft，照抄 request 并提供 title 和完整 answer，无需另开画布。\n'+JSON.stringify(context)}]},{timeout:8000})
         const result=await app.sendMessage({role:'user',content:[{type:'text',text:'请在 GitBrain 中起稿：'+value}]},{timeout:15000})
         if(result.isError)throw Error('宿主未接受消息')
-        show(await rpc('read'))
+        // A slow host can accept the message before the first refresh succeeds.
+        show(state)
       }else{
         const args=action==='resume'?{id:value}:action==='cancel'?{request:waiting.request}:{}
         show(await rpc(action,args))
       }
     }catch(e){
+      if(action==='read' && waiting && Date.now()<waiting.expires){
+        timer=setTimeout(()=>navigate('read'),3000)
+        return
+      }
       root.render(<div className="home-error" role="alert">{e.message}
         <button onClick={()=>navigate('read')}>重新读取</button>
         {waiting && <button onClick={()=>navigate('cancel')}>取消起稿并返回</button>}

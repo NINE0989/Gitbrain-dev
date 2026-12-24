@@ -5,7 +5,7 @@ import {Filament, motionPaused, saveMotion} from './Filament.tsx'
 import './home.css'
 
 const DEMO_TITLE = 'GitBrain 产品方案'
-const EMPTY_NOTICE = '先写下一句，再开始起稿。'
+const EXAMPLE = '求 1 到 40 的整数和'
 
 export function Brand(){
   return <div className="brand"><span><Icon name="branch" size={21} /></span>GitBrain</div>
@@ -56,7 +56,11 @@ export function HomeView({open,recents,initial,problem,fullscreen}:{
 
   function submitCurrent() {
     if (composing.current) return
-    if (!hasInput) { setNotice(true); return }
+    if (!hasInput) {
+      setNotice(true)
+      field.current?.focus()
+      return
+    }
     setNotice(false)
     if(canSubmit) open('start',value.trim())
   }
@@ -137,7 +141,7 @@ export function HomeView({open,recents,initial,problem,fullscreen}:{
       <p className="gb-promise" id="gb-promise" data-writing={hasInput}>先写初稿，再划选原句追问，把不同分支合进一份文稿。</p>
       <div className="gb-composer">
         <div className="prompt-entry">
-          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby="gb-promise"
+          <textarea ref={field} autoFocus rows={1} aria-label="开启话题" aria-describedby={refuse?'gb-empty':'gb-promise'} aria-invalid={refuse}
             maxLength={32000} enterKeyHint="send" value={value} onChange={event=>{setValue(event.target.value);setHint('')}}
             onCompositionStart={() => { composing.current = true }}
             onCompositionEnd={() => { composing.current = false }}
@@ -148,9 +152,17 @@ export function HomeView({open,recents,initial,problem,fullscreen}:{
               }
             }} />
           {!value && <span className="prompt-hint" aria-hidden="true">
-            写下你想讨论的问题或写作要求…
+            点击这里，输入问题或写作要求…
           </span>}
         </div>
+        {refuse && <div id="gb-empty" role="status">
+          请在上方输入问题，再点「开始起稿」。
+          <button type="button" onClick={()=>{
+            setValue(EXAMPLE)
+            setHint('')
+            caret.current=EXAMPLE.length
+          }}>填入示例题</button>
+        </div>}
         {(problem || hint || value.length>32000) && <p className="message" role="alert">{hint || problem || '请将内容控制在 32000 字以内'}</p>}
         <div className="gb-controls">
           <div className="media-buttons">
@@ -168,11 +180,10 @@ export function HomeView({open,recents,initial,problem,fullscreen}:{
             <button title="语音输入说明" aria-label="语音输入说明" onClick={()=>{field.current?.focus();setHint('可使用系统听写输入，Windows 请按 Win + H。')}}><Icon name="mic" size={18}/></button>
           </div>
           <span className="gb-model" title="由当前 Codex 对话生成"><i/>模型起稿</span>
-          <p className="gb-notice" role="status" aria-live="polite">{refuse ? EMPTY_NOTICE : ''}</p>
           <button type="button" className="gb-button gb-button-secondary" onPointerDown={event=>event.preventDefault()} onClick={insertNewline}>
             换行<kbd aria-hidden="true">Shift + Enter</kbd>
           </button>
-          <button type="button" className="gb-button gb-button-primary" aria-label="开始起稿，发送话题" aria-disabled={!canSubmit}
+          <button type="button" className="gb-button gb-button-primary" aria-label="开始起稿，发送话题" aria-disabled={value.length>32000} data-empty={!hasInput}
             onPointerDown={event=>event.preventDefault()} onClick={submitCurrent}>
             开始起稿<kbd aria-hidden="true">↵</kbd>
           </button>

@@ -46,3 +46,15 @@ body:has(#workspace[hidden]){padding:0;background:light-dark(#f9f9f9,#141414)}
 @media(prefers-reduced-motion:reduce){#home .gb-home .motion-toggle{display:none}}
 
 body:has(#workspace[hidden]) #home{min-height:420px}
+
+#home .gb-home .prompt-entry{
+  cursor:text;border-radius:14px;padding:10px 12px;
+  background:var(--gb-paper-raised);box-shadow:inset 0 0 0 1px var(--gb-rule)
+}
+#home .prompt-entry::after{display:none}
+#home .prompt-entry:focus-within{box-shadow:inset 0 0 0 1px var(--gb-ink-muted)}
+#home .prompt-entry:has([aria-invalid=true]){outline:2px solid var(--gb-focus)}
+#home #gb-empty{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+#home #gb-empty button{border:none;background:var(--gb-wash);color:var(--gb-ink);text-decoration:underline}
+#home .gb-home .gb-button-primary[data-empty=true]{background:var(--gb-wash);color:var(--gb-ink)}
+#home .gb-home .gb-controls{margin-top:14px}
