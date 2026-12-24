@@ -6,11 +6,15 @@ const id = z.uuid()
 const text = z.string().max(32000).refine(s => !!s.trim() && !s.includes('\r'), '使用非空文本与 LF 换行')
 const access = { workspace: id, key: id }
 const target = { node: z.enum(['question', 'answer']), revision: z.int().nonnegative() }
+const cardId = z.union([target.node,id])
+const position = z.object({x:z.number().min(0).max(100000),y:z.number().min(0).max(100000)})
 export const schemas = {
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
-  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading'])).max(4).optional() },
-  save_document: { ...access, ...target, body: text },
-  begin_branch: { ...access, ...target, start: z.int().nonnegative(), quote: text, prompt: text },
+  get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges'])).max(6).optional() },
+  save_document: { ...access, ...target, card:id.optional(), body: text },
+  begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text },
+  fork_node: { ...access, request:id },
+  layout_node: { ...access, card:cardId, collapsed:z.boolean().optional(), width:z.int().min(280).max(800).optional(), position:position.nullable().optional() },
   stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },
   decide_proposal: { ...access, ...target, request: id, accept: z.boolean() }
 }
@@ -34,7 +38,25 @@ export function createStore(file, user, project) {
     if (!board || (!stage && a.key !== board.key)) throw Error('工作区不可用')
     if (name === 'get_workspace') return board
     const branch = board.branches.find(b => b.request === a.request)
-    const current = board[a.node]
+    // Layout has no authority over manuscript text or review versions.
+    if (name === 'fork_node') {
+      if (!branch?.reply || branch.linkedTo) throw Error('该分支没有可展开的回答')
+      board.cards ??= {}
+      board.cards[a.request] ??= {parent:branch.card || branch.node,body:branch.reply,title:branch.prompt.slice(0,80)}
+      write.run(scope,board.workspace,JSON.stringify(board))
+      return board
+    }
+    if (name === 'layout_node') {
+      if (!['question','answer'].includes(a.card) && !board.cards?.[a.card]) throw Error('节点不存在')
+      board.layout ??= {}
+      const prefs = board.layout[a.card] ??= {}
+      for (const prop of ['collapsed','width','position']) if (a[prop] !== undefined) prefs[prop] = a[prop]
+      write.run(scope,board.workspace,JSON.stringify(board))
+      return board
+    }
+    const card = branch?.card ?? a.card
+    if (card && (a.node !== 'answer' || !board.cards?.[card])) throw Error('节点不存在')
+    const current = card ? board.cards[card].body : board[a.node]
     if (name === 'decide_proposal' || stage) {
       if (!branch || branch.node !== a.node || branch.revision !== a.revision) throw Error('分支不匹配')
       if (!stage && branch.status === (a.accept ? 'accepted' : 'rejected')) return board
@@ -43,7 +65,22 @@ export function createStore(file, user, project) {
     const matches = b => current.slice(b.start, b.start + b.quote.length) === b.quote
     if (a.revision !== board.revision || (branch && !matches(branch))) throw Error('版本或原文已变化，请刷新')
     function replace(body) {
-      board[a.node] = text.parse(body)
+      if (card) board.cards[card].body = text.parse(body)
+      else board[a.node] = text.parse(body)
+      // Preserve exact offsets for unaffected anchors. Never guess among duplicates.
+      for (const b of board.branches) {
+        if (b.node !== a.node || b.card !== card || b.linkedTo || b.detached) continue
+        if (b === branch) {
+          b.anchor = {start:b.start,quote:b.replacement}
+          continue
+        }
+        const {start,quote} = b.anchor || b
+        const end = start+quote.length
+        if (current.slice(0,end) === body.slice(0,end)) continue
+        const shifted = body.length - current.length + start
+        if (shifted >= 0 && current.slice(start) === body.slice(shifted)) b.anchor = {start:shifted,quote}
+        else b.detached = true
+      }
       board.revision++
       for (const b of board.branches) {
         if (['waiting','review'].includes(b.status)) b.status = 'stale'
@@ -56,7 +93,7 @@ export function createStore(file, user, project) {
         if (['waiting','review'].includes(b.status)) b.status = 'stale'
       }
       const { node, revision, start, quote, prompt } = a
-      board.branches.push({ node, revision, start, quote, prompt, request: randomUUID(), status: 'waiting' })
+      board.branches.push({ node, revision, start, quote, prompt, ...(card ? {card} : {}), request: randomUUID(), status: 'waiting' })
     }
     if (stage) {
       Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: 'review' })

@@ -1,4 +1,6 @@
-import { Editor } from '@tiptap/react'
+import { Editor, Extension } from '@tiptap/react'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { documentExtensions } from '../../web/src/features/document/editor.ts'
 import { parseMarkdown, markdownOf } from '../../web/src/features/document/markdown.ts'
 import { beginDrag, mathRange, setRange } from '../../web/src/features/document/mathSelection.ts'
@@ -22,13 +24,50 @@ function sourceOffset(editor, source, from, quote) {
   throw Error('选区跨越 Markdown 标记或定位不明确，请切换到源码模式重新划选')
 }
 
+const anchors = new PluginKey('canvas-anchors')
+const branchMarks = Extension.create({
+  name:'canvasAnchors',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key:anchors,
+      state:{
+        init:()=>DecorationSet.empty,
+        apply:(tr,old)=>tr.getMeta(anchors) ?? old.map(tr.mapping,tr.doc)
+      },
+      props:{decorations(state){return anchors.getState(state)}}
+    })]
+  }
+})
+
+// Map an exact Markdown location back into the live document. Ambiguous or
+// removed text gets a node-level connector instead of a guessed occurrence.
+function mark(editor,value,branch) {
+  const {start,quote} = branch.anchor || branch
+  if (branch.detached || value.slice(start,start+quote.length)!==quote) return
+  const doc = editor.state.doc
+  let marker = '\uE100'
+  while (value.includes(marker) || doc.textContent.includes(marker)) marker+='\uE100'
+  const marked=value.slice(0,start)+marker+value.slice(start+quote.length)
+  const text=editor.schema.nodeFromJSON(parseMarkdown(editor,marked)).textContent
+  const offset=text.indexOf(marker)
+  if (offset<0 || text.replace(marker,()=>quote)!==doc.textContent) return
+  let count=0, from
+  doc.descendants((node,pos)=>{
+    if (!node.isText) return
+    if (offset>=count && offset<count+node.text.length) from=pos+offset-count
+    count+=node.text.length
+  })
+  if (from==null || from+quote.length>doc.content.size || doc.textBetween(from,from+quote.length)!==quote) return
+  return Decoration.inline(from,from+quote.length,{'data-branch':branch.request,class:'branch-mark'})
+}
+
 export function manuscript(id, change, select) {
   const root = document.getElementById(id)
   const source = document.getElementById(id+'-source')
   let value = '', original = '', baseline, drag
   const editor = new Editor({
-    element:root, extensions:documentExtensions, editable:false,
-    editorProps:{attributes:{role:'textbox','aria-multiline':'true','aria-label':id==='question'?'原题':'解答'}},
+    element:root, extensions:[...documentExtensions,branchMarks], editable:false,
+    editorProps:{attributes:{role:'textbox','aria-multiline':'true','aria-label':id==='question'?'原题':id==='answer'?'解答':'分支正文'}},
     onUpdate({editor}) {
       value = editor.state.doc.eq(baseline) ? original : markdownOf(editor)
       change()
@@ -61,6 +100,10 @@ export function manuscript(id, change, select) {
     original = value
   }
   return {
+    anchor(branches) {
+      const marks = branches.map(b=>mark(editor,value,b)).filter(Boolean)
+      editor.view.dispatch(editor.state.tr.setMeta(anchors,DecorationSet.create(editor.state.doc,marks)).setMeta('addToHistory',false))
+    },
     read:()=>value,
     load(text) {
       if (value === text && baseline) return

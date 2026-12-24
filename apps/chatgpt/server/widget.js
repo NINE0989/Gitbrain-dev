@@ -1,5 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { manuscript } from './manuscript.js'
+import { canvas } from './canvas.js'
 
 const app = new App({ name: 'GitBrain', version: '0.1.0' }, {})
 const $ = id => document.getElementById(id)
@@ -13,14 +14,37 @@ async function localCall(name, args, options) {
   if (!response.ok) throw Error(await response.text())
   return response.json()
 }
-const nodes = ['question','answer']
+const nodes = []
+const root = n => n==='question' || n==='answer'
+const address = n => root(n)?{node:n}:{node:'answer',card:n}
+const content = n => root(n)?board[n]:board.cards[n].body
 const states = { waiting:'等待回复', review:'待审阅', accepted:'已采纳', rejected:'已拒绝', stale:'已过期' }
 let board, selection, busy = false
 const fields = {}
-const dirty = () => nodes.filter(n => fields[n].read() !== board[n])
+const dirty = () => nodes.filter(n => fields[n].read() !== content(n))
 const status = text => $('status').textContent = text
 const last = () => board.branches.at(-1)
 const target = ({ node, revision, request }) => ({ node, revision, request })
+const graph = canvas((card,patch)=>perform(async()=>{
+  const next=await call('layout_node',{card,...patch})
+  board.layout=next.layout
+  graph.render(board.layout)
+  status(dirty().length?'布局已保存，正文尚未保存':'布局已保存')
+},true))
+
+function forkButton(b) {
+  const button=document.createElement('button')
+  button.textContent=board.cards?.[b.request]?'定位节点':'展开为节点'
+  button.onclick=()=>{
+    if (board.cards?.[b.request]) return graph.focus(b.request)
+    perform(async()=>{
+      render(await call('fork_node',{request:b.request}))
+      graph.focus(b.request)
+      status('已展开独立节点，可继续编辑或划词追问')
+    })
+  }
+  return button
+}
 
 async function call(name, args = {}, options) {
   if (local) return localCall(name,args,options)
@@ -88,7 +112,14 @@ function render(next) {
   $('discard').hidden = true
   $('title').textContent = board.title
   $('version').textContent = 'v' + board.revision
-  for (const n of nodes) fields[n].load(board[n])
+  for (const [id,card] of Object.entries(board.cards || {})) {
+    if (!fields[id]) addField(id,card.parent,card.title)
+  }
+  for (const n of nodes) {
+    fields[n].load(content(n))
+    fields[n].anchor(board.branches.filter(b=>board.cards?.[b.request] && (b.card || b.node)===n))
+  }
+  graph.render(board.layout)
   const b = last()
   const linked = !!b?.linkedTo || (b?.node === 'answer' && b.prompt === solvePrompt && b.start === 0 && b.quote === board.answer)
   $('regenerate').hidden = ['waiting','review'].includes(b?.status)
@@ -109,29 +140,34 @@ function render(next) {
     const summary = document.createElement('summary')
     summary.textContent = states[old.status] + ' · ' + old.prompt
     item.append(summary, old.quote + ' → ' + (old.reply || old.replacement || '无回复'))
+    if (old.reply) item.append(forkButton(old))
     $('history').append(item)
   }
   if (b) {
     $('state').textContent = linked && b.status === 'review' ? '关联解答 · 待审阅'
       : linked && b.status === 'rejected' ? '已保留原解答'
-      : states[b.status] + ' · ' + (b.node === 'question' ? '原题' : '解答') + ' · ' + b.prompt
+      : states[b.status] + ' · ' + (b.card?'分支':b.node === 'question' ? '原题' : '解答') + ' · ' + b.prompt
     $('reply').textContent = b.reply || ''
+    if (b.reply) $('reply').append(document.createElement('br'),forkButton(b))
     $('review').hidden = b.status !== 'review'
     $('before').textContent = b.quote
     $('after').textContent = b.replacement || ''
   }
   if (selection?.revision !== board.revision) selection = undefined
   if (!selection && b && !linked && b.revision === board.revision) {
-    selection = { node:b.node, revision:b.revision, start:b.start, quote:b.quote }
+    selection = { ...address(b.card || b.node), revision:b.revision, start:b.start, quote:b.quote }
   }
   $('quote').textContent = selection?.quote || '请先划选条件'
   status('已同步')
 }
 
-for (const n of nodes) {
+function addField(n,parent,title) {
+  nodes.push(n)
+  graph.add(n,parent,title)
   fields[n] = manuscript(n, () => {
     if (!board || busy) return
     stopWatching()
+    graph.schedule()
     $('discard').hidden = !dirty().length
     selection = undefined
     $('quote').textContent = '请先划选条件'
@@ -142,15 +178,21 @@ for (const n of nodes) {
     }
   }, (quote,offset) => {
     if (!board || busy || dirty().length) return
-    selection = { node:n, revision:board.revision, offset, quote }
+    selection = { ...address(n), revision:board.revision, offset, quote }
     $('quote').textContent = quote
+    status('已选中「'+(root(n)?(n==='question'?'原题':'解答'):board.cards[n].title)+'」中的文字')
   })
+  if ($('toggle').getAttribute('aria-pressed')==='true') fields[n].showSource(true)
+  if (board && !busy) fields[n].lock(false)
 }
+addField('question',null,'原题')
+addField('answer','question','解答')
 $('toggle').onclick = () => {
   const show = $('toggle').getAttribute('aria-pressed') !== 'true'
   selection = undefined
   $('quote').textContent = '请先划选条件'
   for (const n of nodes) fields[n].showSource(show)
+  graph.schedule()
   $('toggle').setAttribute('aria-pressed',String(show))
   $('toggle').textContent = show ? '返回富文本' : 'Markdown 源码'
 }
@@ -181,7 +223,7 @@ $('save').onclick = () => perform(async () => {
   const changed = dirty()
   if (!changed.length) return status('没有更改')
   for (const node of changed) {
-    board = await call('save_document', { node, revision:board.revision, body:fields[node].read() })
+    board = await call('save_document', { ...address(node), revision:board.revision, body:fields[node].read() })
   }
   render(board)
 }, true)
@@ -244,7 +286,9 @@ app.ontoolresult = result => {
   render(result._meta.board)
   // Report only renderer types on the initial read, never document content.
   const rendered = []
-  if (document.querySelectorAll('.tiptap').length === 2) rendered.push('tiptap')
+  if (document.querySelectorAll('.paper').length>=2) rendered.push('canvas')
+  if (document.querySelector('#lines [data-child] path')) rendered.push('edges')
+  if (document.querySelectorAll('.tiptap').length >= 2) rendered.push('tiptap')
   if (document.querySelector('.tiptap .katex')) rendered.push('katex')
   if (document.querySelector('.tiptap pre code')) rendered.push('code')
   if (document.querySelector('.tiptap :is(h1,h2,h3,h4,h5,h6)')) rendered.push('heading')

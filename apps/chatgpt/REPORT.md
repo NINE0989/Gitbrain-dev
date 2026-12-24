@@ -83,3 +83,9 @@ Assistant 与 Writer 的后续验收包括划词不抢正文焦点、等待与�
 - 真实 Codex 测试使用新对话「GitBrain v5 · 正式编辑器实测」。单次 open_workspace 创建二次函数例题，日志依次记录 workspace-v5 资源读取、get_workspace 和 rendered tiptap katex code heading。首次读取时仅记录渲染器类别，不记录内容。数据库保留 Markdown 标题、加粗、TeX 和 js 围栏，旧抛物线例题仍为 v2。诊断已关闭。
 - Node 11 项通过。Edge 159 下运行 edge.mjs 和 local-edge.mjs，验证划词回传、拒绝、分步采纳、重开、草稿保护、公式去重、代码块、富文本修改，以及重复条件中只替换第二处并保留加粗标记。
 - 内联实测核对了加载和渲染，编辑、交互和重开由 Edge 自动化验证。富文本选区无法可靠映射到 Markdown 原文时需在源码模式重新选择。多节点布局与 Web 存储共享另行对接。
+
+### v6 多节点（2026-12-24）
+
+- 从 origin/feat/node-layout（3a6701c）原样引入 apps/web/src/nodeLayout.ts，Git 文件对象为 789293c439d2ebf89e40fac5121b7a5e101394b9。插件中使用 arrange 与 measurePaper，独立适配 MCP 读写和连线，没有替换 Web Board.tsx。
+- Codex 实测新对话「GitBrain v6 · 多节点画布实测」打开函数例题。组件读取 workspace-v6，初始化回报 canvas、edges、tiptap、katex、heading，确认原题与首答挂载、连线生成。未代替用户在真实内联窗口操作拖放或发送第二轮追问。已关闭诊断。
+- Node 12 项通过。Edge 159 下 edge.mjs 在模拟宿主验证展开分支和采纳后保留高亮，local-edge.mjs 验证源码、公式和文稿保存，canvas-edge.mjs 验证五个节点四条连线，包括逆序展开、父子锚点、同列避让、拖动、调宽、收折、重开及恢复自动布局。布局操作不增加正文版本。

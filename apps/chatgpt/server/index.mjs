@@ -8,11 +8,13 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v5.html'
+const uri = 'ui://gitbrain/workspace-v6.html'
 const descriptions = {
-  open_workspace: '在 GitBrain 打开新画布。传入标题、用户原题和你的完整首答，保留条件。后续追问请调用 stage_proposal。',
+  open_workspace: '在 GitBrain 多节点画布打开原题和解答。传入标题、用户原题和完整首答，保留条件。后续追问请调用 stage_proposal。用户可把回复展开为独立节点。',
   stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
   get_workspace: '读取原画布',
+  fork_node: '将追问回答展开为独立文稿',
+  layout_node: '保存节点位置、宽度或折叠状态',
   save_document: '保存指定文稿',
   begin_branch: '创建划词分支',
   decide_proposal: '在原画布确认或拒绝'
@@ -20,7 +22,7 @@ const descriptions = {
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v5')
+    trace('resource/read workspace-v6')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -59,7 +61,7 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v5.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v6.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,

@@ -122,3 +122,35 @@ test('题目未变化时不创建关联审阅或空版本', t => {
   assert.equal(result.branches.length,1)
   assert.equal(result.answer,sample.answer)
 })
+
+test('分支独立编辑、嵌套追问和布局与正文版本隔离', t => {
+  const {run,access,stage,decision} = setup(t)
+  const card = stage.request
+  assert.throws(()=>run('fork_node',{...access,request:card}))
+  run('stage_proposal',stage)
+  const first=run('fork_node',{...access,request:card})
+  assert.equal(first.cards[card].body,stage.reply)
+  const layout=run('layout_node',{...access,card,position:{x:900,y:150},width:330,collapsed:true})
+  assert.equal(layout.revision,0)
+  assert.equal(layout.branches[0].status,'review')
+  assert.throws(()=>run('layout_node',{...access,card,width:1}))
+  assert.throws(()=>run('fork_node',{...access,key:card,request:card}))
+  run('decide_proposal',decision)
+  const target={...access,node:'answer',card,revision:1}
+  run('save_document',{...target,body:'独立文稿'})
+  const state=run('fork_node',{...access,request:card})
+  assert.equal(state.cards[card].body,'独立文稿')
+  assert.equal(state.answer,sample.answer)
+  assert.equal(state.branches[0].reply,stage.reply)
+  const next=run('begin_branch',{...target,revision:2,start:0,quote:'独立',prompt:'替换'})
+  const request=next.branches.at(-1).request
+  const args={workspace:access.workspace,node:'answer',request,revision:2}
+  run('stage_proposal',{...args,reply:'三级文稿',replacement:'下一层'})
+  run('fork_node',{...access,request})
+  const result=run('decide_proposal',{...args,key:access.key,accept:true})
+  assert.equal(result.cards[request].parent,card)
+  assert.equal(result.cards[card].body,'下一层文稿')
+  assert.equal(result.cards[request].body,'三级文稿')
+  assert.equal(result.answer,sample.answer)
+  assert.deepEqual(result.layout,layout.layout)
+})
