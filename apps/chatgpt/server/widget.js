@@ -27,7 +27,7 @@ const status = text => $('status').textContent = text
 const last = () => board.branches.at(-1)
 const target = ({ node, revision, request }) => ({ node, revision, request })
 const graph = canvas((card,patch)=>perform(async()=>{
-  const next=await call('layout_node',{card,...patch})
+  const next=card ? await call('layout_node',{card,...patch}) : await call('reset_positions',{})
   board.layout=next.layout
   graph.render(board.layout)
   status(dirty().length?'布局已保存，正文尚未保存':'布局已保存')
@@ -186,6 +186,8 @@ function render(next) {
     graph.remove(id)
   }
   $('discard').hidden = true
+  if(previous?.workspace!==board.workspace) graph.reset()
+  $('branches').querySelector('b').textContent=Object.keys(board.cards || {}).length || ''
   $('title').textContent = board.title
   $('version').textContent = 'v' + board.revision
   for (const [id,card] of Object.entries(board.cards || {})) {
@@ -250,7 +252,7 @@ function render(next) {
   }
   if (selection?.revision !== board.revision) selection = undefined
   graph.render(board.layout)
-  if (b && board.cards?.[b.request] && !previous?.cards?.[b.request]) {
+  if (previous?.workspace===board.workspace && b && board.cards?.[b.request] && !previous.cards?.[b.request]) {
     graph.focus(b.request)
     if (!local && document.querySelector('.branch-tools .continue') && document.querySelector('#lines [data-child="'+b.request+'"]')) {
       const rendered=['branch','controls']
@@ -258,9 +260,10 @@ function render(next) {
       call('get_workspace',{rendered}).catch(()=>{})
     }
   }
-  if (!selection && b && !linked && b.revision === board.revision && !board.trash?.[b.card]) {
+  if (!selection && previous?.workspace===board.workspace && b && !linked && b.revision === board.revision && !board.trash?.[b.card]) {
     selection = { ...address(b.card || b.node), revision:b.revision, start:b.start, quote:b.quote }
   }
+  $('composer').hidden=!selection && !(local && b?.status==='waiting')
   $('quote').textContent = selection?.quote || '请先划选条件'
   status('已同步')
 }
@@ -268,13 +271,28 @@ function render(next) {
 function addField(n,parent,title) {
   nodes.push(n)
   graph.add(n,parent,title)
+  if(root(n)){
+    const dock=document.createElement('button')
+    dock.className='dock'
+    dock.textContent='针对整段'+title+'追问…'
+    dock.onclick=()=>{
+      if(!board || busy || dirty().length)return status('请先保存编辑')
+      if(!content(n).trim())return status('请先填写正文')
+      selection={...address(n),revision:board.revision,start:0,quote:content(n)}
+      $('quote').textContent=selection.quote
+      $('composer').hidden=false
+      $('prompt').focus()
+      status('已选中完整'+title+'，也可以划选部分文字')
+    }
+    $(n).closest('.body').append(dock)
+  }
   fields[n] = manuscript(n, () => {
     if (!board || busy) return
     stopWatching()
     graph.schedule()
     $('discard').hidden = !dirty().length
     selection = undefined
-    $('quote').textContent = '请先划选条件'
+    $('composer').hidden=true
     if (dirty().length) status('尚未保存，保存会使待处理提案过期')
     else {
       status('已同步')
@@ -283,6 +301,7 @@ function addField(n,parent,title) {
   }, (quote,offset) => {
     if (!board || busy || dirty().length) return
     selection = { ...address(n), revision:board.revision, offset, quote }
+    $('composer').hidden=false
     $('quote').textContent = quote
     status('已选中「'+(root(n)?(n==='question'?'原题':'解答'):board.cards[n].title)+'」中的文字')
   })
@@ -294,11 +313,11 @@ addField('answer','question','解答')
 $('toggle').onclick = () => {
   const show = $('toggle').getAttribute('aria-pressed') !== 'true'
   selection = undefined
-  $('quote').textContent = '请先划选条件'
+  $('composer').hidden=true
   for (const n of nodes) fields[n].showSource(show)
   graph.schedule()
   $('toggle').setAttribute('aria-pressed',String(show))
-  $('toggle').textContent = show ? '返回富文本' : 'Markdown 源码'
+  $('toggle').title = $('toggle').ariaLabel = show ? '返回富文本' : 'Markdown 源码'
 }
 
 async function perform(action, editing = false) {
@@ -335,6 +354,9 @@ $('save').onclick = () => perform(async () => {
   }
   render(board)
 }, true)
+$('prompt').onkeydown=e=>{
+  if(e.key==='Enter' && !e.repeat && !e.isComposing && e.keyCode!==229) $('ask').click()
+}
 $('ask').onclick = () => {
   if (!board || busy) return
   const prompt = $('prompt').value.trim()
@@ -383,9 +405,9 @@ for (const id of ['accept','reject']) {
 }
 $('full').onclick = async () => {
   try {
-    const mode = $('full').textContent === '展开全屏' ? 'fullscreen' : 'inline'
+    const mode = $('full').title === '展开全屏' ? 'fullscreen' : 'inline'
     const result = await app.requestDisplayMode({ mode })
-    $('full').textContent = result.mode === 'fullscreen' ? '返回内联' : '展开全屏'
+    $('full').ariaLabel = $('full').title = result.mode === 'fullscreen' ? '返回内联' : '展开全屏'
     if (mode !== result.mode) status('宿主未切换展示模式')
   } catch { status('全屏不可用，可继续内联操作') }
 }

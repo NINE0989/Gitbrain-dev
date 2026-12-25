@@ -153,6 +153,10 @@ test('分支独立编辑、嵌套追问和布局与正文版本隔离', t => {
   assert.equal(result.cards[request].body,'三级文稿')
   assert.equal(result.answer,sample.answer)
   assert.deepEqual(result.layout,layout.layout)
+  const reset=run('reset_positions',access)
+  assert.deepEqual(reset.layout[card],{width:330,collapsed:true})
+  assert.equal(reset.revision,result.revision)
+  assert.deepEqual(reset.cards,result.cards)
 })
 
 test('AI 回传自动生成唯一分支，删除与恢复不改正文，过期提案不可再采纳',t=>{

@@ -1,3 +1,7 @@
+import {createElement} from 'react'
+import {createRoot} from 'react-dom/client'
+import {flushSync} from 'react-dom'
+import {Icon} from '../../web/src/icons.tsx'
 import { arrange, measurePaper } from '../../web/src/nodeLayout.ts'
 
 const $ = id => document.getElementById(id)
@@ -12,6 +16,67 @@ const svg = (name,attrs) => {
 export function canvas(saveLayout) {
   const viewport=$('viewport'), stage=$('stage'), lines=$('lines')
   const papers=new Map()
+  const board=viewport.parentElement
+  // Render the shared icon set once. Graph redraws only move existing DOM.
+  const templates=document.createElement('div')
+  const root=createRoot(templates)
+  const names=['board','branch','home','focus','down','find','history','save','spark','close','plus','undo']
+  flushSync(()=>root.render(names.map(name=>createElement(Icon,{name,key:name}))))
+  function icons(container) {
+    for(const slot of container.querySelectorAll('[data-icon]')){
+      slot.append(templates.children[names.indexOf(slot.dataset.icon)].cloneNode(true))
+      if(slot.title) slot.ariaLabel=slot.title
+    }
+  }
+  icons($('workspace'))
+  let active
+  function highlight(id){
+    active=id
+    for(const edge of lines.children) edge.dataset.active=String(edge.dataset.child===id)
+    for(const [key,p] of papers) p.el.dataset.linked=String(key===id)
+    for(const mark of stage.querySelectorAll('[data-branch]')) mark.dataset.active=String(mark.dataset.branch===id)
+  }
+  function list(){
+    $('list').replaceChildren()
+    const query=$('search').value.trim().toLowerCase()
+    for(const [id,p] of papers){
+      const text=p.head.title+' · '+p.body.querySelector('.tiptap').textContent
+      if(!text.toLowerCase().includes(query))continue
+      const item=document.createElement('button')
+      item.textContent=text
+      item.onclick=()=>{drawer(false);focus(id)}
+      $('list').append(item)
+    }
+    if(!$('list').childElementCount)$('list').textContent='没有匹配的节点'
+  }
+  function drawer(show){
+    $('drawer').hidden=!show
+    $('branches').ariaPressed=String(show)
+    $('canvasTab').ariaPressed=String(!show)
+    if(show){list();$('search').focus()}
+  }
+  $('search').oninput=list
+  $('branches').onclick=()=>drawer($('drawer').hidden)
+  $('find').onclick=()=>drawer(true)
+  $('canvasTab').onclick=$('closeDrawer').onclick=()=>drawer(false)
+  $('drawer').onkeydown=e=>{if(e.key==='Escape')drawer(false)}
+  function titles(on){
+    board.classList.toggle('titles',on)
+    $('overview').ariaPressed=String(on)
+    $('overview').textContent=on?'返回正文':'标题概览'
+  }
+  $('overview').onclick=()=>{titles(!board.classList.contains('titles'));$('fit').click()}
+  $('auto').onclick=async()=>{await saveLayout();$('fit').click()}
+  let pan
+  viewport.onpointerdown=e=>{
+    if(e.button!==0 || e.target.closest('.paper') || e.offsetX>=viewport.clientWidth && e.target===viewport)return
+    pan=[e.clientX+viewport.scrollLeft,e.clientY+viewport.scrollTop]
+    viewport.setPointerCapture(e.pointerId)
+  }
+  viewport.onpointermove=e=>{
+    if(pan && viewport.hasPointerCapture(e.pointerId))viewport.scrollTo(pan[0]-e.clientX,pan[1]-e.clientY)
+  }
+  viewport.onlostpointercapture=()=>{pan=null}
   let layout={}, geometry=new Map(), zoom=1, frame, gesture, first=true
   const schedule=()=>{
     if (!frame) frame=requestAnimationFrame(()=>{frame=0;draw()})
@@ -24,13 +89,29 @@ export function canvas(saveLayout) {
     for (const [id,p] of papers) {
       const pref=layout[id] || {}
       p.el.style.width=px(pref.width || (id==='question'?320:390))
-      p.body.hidden=!!pref.collapsed
-      p.fold.textContent=pref.collapsed?'展开':'收起'
+      p.body.hidden=!!pref.collapsed || board.classList.contains('titles')
+      const count=p.body.querySelector('.tiptap')?.textContent.length || 0
+      const meter=p.head.querySelector('small')
+      if(meter.textContent!==count+' 字') meter.textContent=count+' 字'
+      p.fold.title=pref.collapsed?'展开':'收起'
+      p.fold.querySelector('span').textContent=p.fold.title
       p.fold.setAttribute('aria-expanded',String(!pref.collapsed))
       p.reset.hidden=!pref.position
+      // Measure the intrinsic typeset width before graph layout. Keep very long
+      // equations scrollable rather than shrinking below the reading limit.
+      for(const math of p.body.querySelectorAll('.math-block .katex-html')){
+        const block=math.closest('.math-block')
+        if(!block.clientWidth || !math.offsetWidth)continue
+        const current=Number(block.style.getPropertyValue('--equation-scale')) || 1
+        const ratio=current*(block.clientWidth-3)/math.offsetWidth
+        if(ratio<current-.002 || ratio>current+.01){
+          const next=Math.max(.72,Math.min(1,ratio)).toFixed(3)
+          if(Number(next)!==current)block.style.setProperty('--equation-scale',next)
+        }
+      }
       const m=measurePaper(p.el)
       m.entry=p.head.offsetHeight/2
-      if (p.body.hidden || p.body.firstElementChild.hidden) m.marks={}
+      if (p.body.hidden || p.body.querySelector('.prose').hidden) m.marks={}
       measures.set(id,m)
     }
     const input=[]
@@ -68,9 +149,10 @@ export function canvas(saveLayout) {
       edges.push(group)
     }
     lines.replaceChildren(...edges)
+    highlight(active)
     if (fit || first) {
       zoom=Math.min(1,Math.max(.68,(viewport.clientWidth-12)/w))
-      if (fit) zoom=Math.max(.15,Math.min(1,(viewport.clientWidth-12)/w,(viewport.clientHeight-12)/h))
+      if (fit) zoom=Math.max(.15,Math.min(1,(viewport.clientWidth-84)/w,(viewport.clientHeight-76)/h))
       first=false
     }
     stage.style.transform='scale('+zoom+')'
@@ -80,21 +162,34 @@ export function canvas(saveLayout) {
     $('count').textContent=papers.size+' 个节点 · '+edges.length+' 条连线'
   }
   function focus(id) {
+    if(board.classList.contains('titles')){titles(false);draw()}
+    highlight(id)
     const g=geometry.get(id)
     if (!g) return
-    viewport.scrollTo({left:(g.x-g.width/2-pad)*zoom,top:(g.y-pad)*zoom})
+    viewport.scrollTo({left:g.x*zoom-viewport.clientWidth/2,top:(g.y-pad)*zoom})
   }
   function add(id,parent,title) {
     const el=document.createElement('section')
-    el.className='paper'
+    el.className=parent?'paper child':'paper'
     el.dataset.id=id
-    el.innerHTML='<header><strong></strong><button class="reset">自动排布</button><button class="fold"></button></header><div class="body"><div class="prose"></div><textarea hidden class="source" aria-label="Markdown 源码"></textarea></div><div class="resizer"></div>'
+    el.innerHTML='<header class="grip"><i class="handle"></i><button class="parent" data-icon="undo" title="定位父节点"></button><strong></strong><small></small><button class="reset" title="自动排布" data-icon="board"></button><button class="center-node" title="居中阅读" data-icon="focus"></button><button class="fold collapse" data-icon="down"><span></span></button></header><div class="body"><div class="prose"></div><textarea hidden class="source" aria-label="Markdown 源码"></textarea></div><div class="resizer"></div>'
     const head=el.querySelector('header'), body=el.querySelector('.body')
     const reset=head.querySelector('.reset'),fold=head.querySelector('.fold')
     head.querySelector('strong').textContent=title
+    icons(el)
+    head.querySelector('.parent').hidden=!parent
+    head.querySelector('.parent').onclick=()=>focus(parent)
+    head.querySelector('.center-node').onclick=()=>{if(zoom<1)$('scale').click();focus(id)}
+    el.onpointerover=e=>highlight(e.target.closest('[data-branch]')?.dataset.branch || id)
+    if(!parent){
+      const heading=document.createElement('div')
+      heading.className='title'
+      heading.id='title'
+      body.prepend(heading)
+    }
     head.title=title
     head.querySelector('strong').style.cssText='flex:1;min-width:0'
-    body.firstElementChild.id=id
+    body.querySelector('.prose').id=id
     body.lastElementChild.id=id+'-source'
     reset.onclick=()=>saveLayout(id,{position:null})
     fold.onclick=()=>saveLayout(id,{collapsed:!layout[id]?.collapsed})
@@ -148,5 +243,19 @@ export function canvas(saveLayout) {
     p.el.remove()
     papers.delete(id)
   }
-  return {add,remove,focus,schedule,render(prefs){layout={...prefs};draw()}}
+  return {add,remove,focus,schedule,
+    reset(){
+      first=true
+      active=undefined
+      $('search').value=''
+      drawer(false)
+      titles(false)
+      viewport.scrollTo(0,0)
+    },
+    render(prefs){
+      layout={...prefs}
+      draw()
+      if(!$('drawer').hidden)list()
+    }
+  }
 }

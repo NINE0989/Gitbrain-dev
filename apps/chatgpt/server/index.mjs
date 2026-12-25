@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v11.html'
+const uri = 'ui://gitbrain/workspace-v12.html'
 const descriptions = {
   open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
   get_home:'只读恢复当前 GitBrain 首页或文稿',
@@ -20,6 +20,7 @@ const descriptions = {
   stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
   get_workspace: '读取原画布',
   fork_node: '将追问回答展开为独立文稿',
+  reset_positions:'恢复画布自动排布，保留宽度与折叠状态',
   layout_node: '保存节点位置、宽度或折叠状态',
   save_document: '保存指定文稿',
   begin_branch: '创建划词分支',
@@ -28,7 +29,7 @@ const descriptions = {
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v11')
+    trace('resource/read workspace-v12')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -73,7 +74,7 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v11.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v12.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
@@ -83,6 +84,9 @@ export function widgetHtml() {
   const script = files.find(f=>f.path.endsWith('.js')).text
   const css = files.find(f=>f.path.endsWith('.css')).text.replace(/,url\([^)]+\.(?:woff|ttf)["']?\) format\([^)]+\)/g,'')
   return readFileSync(join(dir,'widget.html'), 'utf8')
+    // Scope the web reading surface to the widget, leaving Home and its handoff untouched.
+    .replace('/*canvas*/', () => readFileSync(join(dir,'../../web/src/canvas.css'),'utf8').replaceAll('body:has(.board)',':scope'))
+    .replace('/*inline*/', () => readFileSync(join(dir,'inline-canvas.css'),'utf8'))
     .replace('/*styles*/', () => css)
     .replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
 }

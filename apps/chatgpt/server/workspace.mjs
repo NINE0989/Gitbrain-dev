@@ -21,6 +21,7 @@ export const schemas = {
   begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text },
   fork_node: { ...access, request:id },
   archive_branch: { ...access, request:id, revision:target.revision, restore:z.boolean() },
+  reset_positions: { ...access },
   layout_node: { ...access, card:cardId, collapsed:z.boolean().optional(), width:z.int().min(280).max(800).optional(), position:position.nullable().optional() },
   stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },
   decide_proposal: { ...access, ...target, request: id, accept: z.boolean() }
@@ -86,6 +87,11 @@ export function createStore(file, user, project) {
         if ((affected.has(b.request) || affected.has(b.linkedTo) || affected.has(b.card)) &&
             ['waiting','review'].includes(b.status)) b.status='stale'
       }
+      write.run(scope,board.workspace,JSON.stringify(board))
+      return board
+    }
+    if (name === 'reset_positions') {
+      for (const prefs of Object.values(board.layout || {})) delete prefs.position
       write.run(scope,board.workspace,JSON.stringify(board))
       return board
     }
