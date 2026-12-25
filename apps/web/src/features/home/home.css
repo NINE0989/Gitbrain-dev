@@ -141,6 +141,10 @@
   padding-top: 8px;
   border-top: 1px solid var(--gb-rule);
 }
+.home.gb-home .gb-topics .topic-index-entry {
+  justify-content:flex-start; width:100%; margin-top:8px; padding:9px 12px;
+  background:var(--home-control); color:inherit; border-radius:12px;
+}
 
 .home.gb-home .gb-topics-label {
   margin: 4px 10px;

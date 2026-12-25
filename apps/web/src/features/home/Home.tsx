@@ -7,6 +7,7 @@ import { PasteBridge } from '../bridge/PasteBridge.tsx'
 import { QuotePreview } from '../document/QuotePreview.tsx'
 import {Filament, motionPaused, saveMotion} from './Filament.tsx'
 import type { RecentTopic } from './recent.ts'
+import {TopicIndex} from '../intelligence/TopicIndex.tsx'
 import './home.css'
 
 // Only the embedded build advertises a local model endpoint and parent panel.
@@ -50,6 +51,7 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
     if(inDsh)try{sessionStorage.setItem('gitbrain:dsh:prompt',value)}catch{}
   },[value])
   const [show, setShow] = useState(false)
+  const [index,setIndex]=useState(false)
   const [notice, setNotice] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -109,6 +111,7 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
     if (inside) { event.preventDefault(); trigger.current?.focus() }
   }}>
     <PasteBridge />
+    {index && <TopicIndex close={()=>setIndex(false)}/>}
     <header>
       <Brand/>
       <div className="recent" ref={menu}>
@@ -136,6 +139,8 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
               </span>
             </a>
           </section>
+          {!inDsh && <button type="button" className="topic-index-entry"
+            onClick={()=>{setShow(false);trigger.current?.focus();setIndex(true)}}><Icon name="links"/>话题索引</button>}
         </div>}
       </div>
       <button type="button" className="motion-toggle" title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>{saveMotion(!paused);setPaused(!paused)}}>

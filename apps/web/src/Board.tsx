@@ -13,6 +13,7 @@ import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
+import {TopicIndex} from './features/intelligence/TopicIndex.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
 import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
@@ -116,6 +117,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   }
   const [camera,setCamera]=useState(()=>center(cards[0] ?? layout[0]!))
   const [route,setRoute]=useState<{nodes:RouteNode[];prior:Camera}>()
+  const [showIndex,setShowIndex]=useState(false)
   const routeSize=useRef({width:0,height:0})
   const fitMap=useCallback((w:number,h:number)=>{
     routeSize.current={width:w,height:h}
@@ -308,7 +310,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       if (focus || route || !(e.target instanceof HTMLElement)) return
       const box=el.getBoundingClientRect()
       const {top,bottom,align}= (e as CustomEvent).detail
-      const limit=box.bottom-80
+      const limit=box.bottom-(width<1020 && el.querySelector('.layout-controls')?122:80)
       const delta=align ? box.top+box.height*.3-top :
         bottom>limit ? limit-bottom : top<box.top+22 ? box.top+22-top : 0
       if (delta) setCamera(c=>({...c,y:c.y+delta}))
@@ -514,8 +516,10 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       <i/>
       {!route && trash.length>0 && <button title="已删除节点" onClick={()=>setRecycling(true)}><Icon name="trash"/>{trash.length}</button>}
       {!route && <Find/>}
+      {!route && <button aria-label="话题索引" title="话题索引" onClick={()=>setShowIndex(true)}><Icon name="links" size={17}/></button>}
       <button title="适应全部节点" onClick={()=>route?fitMap(routeSize.current.width,routeSize.current.height):frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
+    {showIndex && <TopicIndex initial={root.id} close={()=>setShowIndex(false)}/>}
     {!route && !!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}

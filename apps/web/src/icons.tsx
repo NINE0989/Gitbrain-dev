@@ -40,6 +40,7 @@ const paths = {
   copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
   undo: 'M4 10h11a6 6 0 0 1 0 12h-4M9 5l-5 5 5 5',
   layers: 'm12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  links: 'M9.5 14.5l5-5M7.5 11l-2 2a4.25 4.25 0 0 0 6 6l2.5-2.5M10 7.5 12.5 5a4.25 4.25 0 0 1 6 6l-2 2',
   branch: 'M6 8v8M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 16C6 10 18 15 18 8'
 }
 export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
