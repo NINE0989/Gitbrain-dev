@@ -8,7 +8,7 @@ import type { Turn } from './context.ts'
 
 type Doc=Editor['state']['doc']
 type Job={anchor:Branch; controller:AbortController; input:string; quote:string; excerpt:string; error?:string}
-import type { Branch } from '@gitbrain/runtime'
+import type { Branch, BranchMark } from '@gitbrain/runtime'
 export type { Branch } from '@gitbrain/runtime'
 
 const key = new PluginKey<DecorationSet>('gitbrain-branches')
@@ -24,7 +24,8 @@ export const BranchMarks=Extension.create({
           if (!rows) return marks.map(tr.mapping,tr.doc)
           return DecorationSet.create(tr.doc,rows.filter(b=>isActive(tr.doc,b)).map(b=>
             Decoration.inline(b.from,b.to,{class:'branch-mark'+(b.status?' branch-'+b.status:''),'data-branch':b.id,
-              title:b.status==='pending'?'正在生成，点击查看':b.status==='failed'?'生成失败，点击重试':'打开局部分支'})))
+              'data-tone':b.mark?.tone??'yellow','data-mark':b.mark?.style??'fill',
+              'aria-description':b.status==='pending'?'正在生成，点击查看':b.status==='failed'?'生成失败，点击重试':'打开局部分支'})))
         }
       },
       props:{ decorations(state){return key.getState(state)} }
@@ -195,10 +196,14 @@ export function useBranches(editor:Editor,id:string) {
     const {from,to,text}=scope
     setRows(old=>{
       const previous=old.find(b=>isActive(scope.snapshot,b) && b.from===from && b.to===to)
-      const row:Branch={id:previous?.id ?? id,from,to,text,...context(scope.snapshot,from,to),
+      const row:Branch={id:previous?.id ?? id,mark:previous?.mark,from,to,text,...context(scope.snapshot,from,to),
         turns:[...(previous?.turns ?? []),turn],updated:Date.now()}
       return [row,...old.filter(b=>b.id!==row.id)]
     })
+  }
+  function restyle(id:string,mark:BranchMark) {
+    const updated=Date.now()
+    setRows(old=>old.map(b=>b.id===id ? {...b,mark,updated} : b))
   }
   function merge(original:Branch,before:Doc) {
     merges.current=[...merges.current.slice(-15),{original,before,after:editor.state.doc}]
@@ -212,5 +217,5 @@ export function useBranches(editor:Editor,id:string) {
     setRows(old=>old.filter(b=>b.id!==id))
     return true
   }
-  return {rows:visible,failed,remember,remove,merge,begin,stop,finish,job:(id?:string)=>id?tasks.current.get(id):undefined}
+  return {rows:visible,failed,remember,remove,merge,restyle,begin,stop,finish,job:(id?:string)=>id?tasks.current.get(id):undefined}
 }

@@ -12,6 +12,7 @@ import { parseMarkdown, markdownOf, formulas, recoverTables } from './features/d
 import { useWriter } from './features/document/Writer.tsx'
 import { Icon } from './icons.tsx'
 import { BranchMarks, isActive, useBranches, type Branch } from './features/document/branches.ts'
+import { MarkPalette } from './features/document/MarkPalette.tsx'
 import type { Turn } from './features/document/context.ts'
 import { useSelection, type Scope } from './features/document/Manuscript.tsx'
 import { Branches, History, Overlay } from './features/document/Panels.tsx'
@@ -352,6 +353,8 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   const size = Array.from(editor.getText().replace(/\s/g, '')).length
   const status = failed ? '草稿未暂存' : stale ? '待核对' : changed ? '未保存' : '已保存'
   return <>
+    {!locked && !picking && !view && source===null && !!branches.rows.length &&
+      <MarkPalette editor={editor} branches={branches}/>}
     <input hidden type="file" ref={picker} multiple accept={imageTypes} aria-label="选择正文图片"
       onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>

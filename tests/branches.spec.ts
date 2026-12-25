@@ -24,6 +24,37 @@ async function begin(page:Page) {
   return {body,input,answer,mark:body.locator('.branch-mark'),requests}
 }
 
+test('hover styles only the chosen branch, survives follow-ups and does not edit the manuscript',async({page})=>{
+  const {mark,body,input,answer,requests}=await begin(page)
+  await page.keyboard.press('Escape')
+  const original=await body.innerText()
+  const bar=page.getByRole('group',{name:'划词标记样式'})
+  await mark.hover()
+  await expect(bar).toBeInViewport()
+  await bar.getByLabel('天蓝').click()
+  await bar.getByLabel('直线下划线').click()
+  await expect(mark).toHaveCSS('text-decoration-style','solid')
+  await expect(mark).toHaveCSS('text-decoration-line','underline')
+  await bar.getByLabel('波浪下划线').click()
+  await expect(mark).toHaveCSS('text-decoration-style','wavy')
+  await expect(mark).toHaveCSS('text-decoration-color','rgb(99, 168, 239)')
+  await expect(input).toHaveCount(0)
+  expect(await body.innerText()).toBe(original)
+  expect(requests).toHaveLength(1)
+  await mark.click()
+  await input.fill('继续')
+  await input.press('Enter')
+  await expect(answer).toHaveText('第二轮的解释')
+  await page.reload()
+  await expect(mark).toHaveCSS('text-decoration-style','wavy')
+  await expect(mark).toHaveAttribute('data-tone','blue')
+  await mark.hover()
+  await bar.getByLabel('背景高亮').click()
+  await page.mouse.move(0,0)
+  await expect(bar).toBeHidden()
+  await expect(mark).toHaveCSS('background-color','rgb(214, 234, 255)')
+})
+
 test('a selection retains Markdown and math, supports multiple turns, reopens without calling a model and can be deleted',async({page})=>{
   const {body,input,answer,mark,requests}=await begin(page)
   await expect(page.getByText(/收藏答复|收藏原文|从素材选取/)).toHaveCount(0)
