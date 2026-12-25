@@ -25,7 +25,7 @@ test('本地 STDIO 可读取组件，两个进程共享文稿时拒绝过期写�
   const first = await connect()
   const {tools} = await first.listTools()
   const uri = tools.find(tool => tool.name === 'open_workspace')._meta.ui.resourceUri
-  assert.ok(uri.endsWith('/workspace-v14.html'))
+  assert.ok(uri.endsWith('/workspace-v15.html'))
   const {resources} = await first.listResources()
   assert.equal(resources.find(r => r.uri === uri).mimeType,'text/html;profile=mcp-app')
   const widget = await first.readResource({uri})

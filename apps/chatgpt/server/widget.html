@@ -47,9 +47,9 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 <button id="full" data-icon="focus" title="展开全屏"></button><small id="version"></small><button class="primary" id="save" title="保存编辑"><i data-icon="save"></i>保存</button>
 </div></header>
 <div class="board connected">
-<div id="viewport" tabindex="0" aria-label="多节点画布"><div id="space"><div id="stage"><svg class="links" id="lines" aria-hidden="true"></svg></div></div></div>
+<div id="viewport" tabindex="0" aria-label="多节点画布" aria-description="拖动空白平移，滚轮缩放，双击空白全览。按 Home 回到原题。"><div id="space"><div id="stage"><svg class="links" id="lines" aria-hidden="true"></svg></div></div></div>
 <div class="layout-controls"><button id="auto"><i data-icon="board"></i>自动排布</button><button id="overview" aria-pressed="false">标题概览</button></div>
-<div class="tools" aria-label="画布工具"><button id="out" aria-label="缩小">−</button><button id="scale" title="恢复 100%">100%</button><button id="in" data-icon="plus" title="放大"></button><button id="find" data-icon="find" title="查找节点"></button><button id="fit" title="适应全部节点"><i data-icon="board"></i>全览</button></div>
+<div class="tools" aria-label="画布工具"><button id="out" aria-label="缩小">−</button><button id="scale" title="恢复 100%">100%</button><button id="in" data-icon="plus" title="放大"></button><button id="origin" data-icon="branch" title="回到原题 (Home)"></button><button id="find" data-icon="find" title="查找节点"></button><button id="fit" title="全览 · 也可双击画布空白处"><i data-icon="board"></i>全览</button></div>
 <aside id="drawer" hidden><header><strong>分支导航</strong><button data-icon="close" id="closeDrawer" title="关闭"></button></header><input id="search" type="search" placeholder="查找节点" aria-label="查找节点"><div id="list"></div><div id="history"></div></aside>
 </div>
 <footer id="actions"><small id="count"></small><output id="status" role="status">正在连接画布…</output><button id="discard" hidden>放弃本地编辑并刷新</button>

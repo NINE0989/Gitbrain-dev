@@ -48,8 +48,9 @@ body:has(#workspace:not([hidden])){padding:0;background:white}
 #workspace .actions button{padding:8px}
 #workspace .actions #save{padding:8px 16px;margin-left:5px}
 #workspace .board{position:relative;inset:auto;height:clamp(420px,calc(100vh - 118px),880px);isolation:isolate}
-#viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#space{min-width:calc(100% - 80px);min-height:calc(100% - 85px);padding-right:80px;padding-bottom:85px;box-sizing:content-box}
+#viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+#viewport{overflow-anchor:none;cursor:grab}
+#viewport.dragging,#viewport.dragging *{cursor:grabbing!important;user-select:none}
 #workspace .tools{flex-direction:column;left:auto;right:18px;bottom:22px;transform:none;padding:7px;gap:4px;border-radius:25px}
 #workspace .tools button{width:51px;height:33px;padding:0;gap:3px}
 #workspace #out{font-size:20px}

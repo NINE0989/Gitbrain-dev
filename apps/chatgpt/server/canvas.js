@@ -69,16 +69,74 @@ export function canvas(saveLayout) {
   }
   $('overview').onclick=()=>{titles(!board.classList.contains('titles'));$('fit').click()}
   $('auto').onclick=async()=>{await saveLayout();$('fit').click()}
-  let pan
+  // Extra scroll space makes even a small board draggable in any direction.
+  // Only the camera moves; saved positions stay in unscaled board coordinates.
+  const defaultWidth=id=>id==='question'?320:390
+  let marginX=0,marginY=0,extentX=0,extentY=0
+  let pan, panningUntil=0
+  function project(){
+    const width=viewport.clientWidth,height=viewport.clientHeight
+    if(!width || !height)return
+    const dx=Math.round(width*.82),dy=Math.round(height*.82)
+    const left=viewport.scrollLeft+dx-marginX,top=viewport.scrollTop+dy-marginY
+    marginX=dx
+    marginY=dy
+    stage.style.left=px(dx)
+    stage.style.top=px(dy)
+    stage.style.transform='scale('+zoom+')'
+    $('space').style.width=px(Math.ceil(extentX*zoom)+2*dx)
+    $('space').style.height=px(Math.ceil(extentY*zoom)+2*dy)
+    if(left!==viewport.scrollLeft || top!==viewport.scrollTop)viewport.scrollTo(left,top)
+    $('scale').textContent=Math.round(zoom*100)+'%'
+    window.dispatchEvent(new Event('gitbrain:camera'))
+  }
+  function scaleTo(next,x=viewport.clientWidth/2,y=viewport.clientHeight/2){
+    if(gesture || pan)return
+    const old=zoom
+    zoom=Math.min(2,Math.max(.15,next))
+    const left=(viewport.scrollLeft-marginX+x)*zoom/old-x
+    const top=(viewport.scrollTop-marginY+y)*zoom/old-y
+    project()
+    viewport.scrollTo(marginX+left,marginY+top)
+  }
+  viewport.addEventListener('wheel',e=>{
+    if(!e.deltaY || gesture || pan)return
+    const unit=e.deltaMode===1?18:e.deltaMode===2?viewport.clientHeight*.85:1
+    const now=performance.now()
+    // Board.tsx distinguishes stepped mouse wheels from continuous touchpad input.
+    const stepped=e.deltaMode!==0 || (!e.deltaX && now>panningUntil &&
+      [100,120,150,200,240,300,360].includes(Math.abs(e.deltaY)))
+    if(!e.ctrlKey && !e.metaKey && (!stepped || e.target.closest('.paper') || e.altKey || e.shiftKey)){
+      if(!stepped)panningUntil=now+180
+      return // Native scroll also preserves textarea, code and math scrolling.
+    }
+    e.preventDefault()
+    const rect=viewport.getBoundingClientRect()
+    scaleTo(zoom*Math.exp(-e.deltaY*unit*.002),e.clientX-rect.left,e.clientY-rect.top)
+  },{passive:false})
   viewport.onpointerdown=e=>{
-    if(e.button!==0 || e.target.closest('.paper') || e.offsetX>=viewport.clientWidth && e.target===viewport)return
-    pan=[e.clientX+viewport.scrollLeft,e.clientY+viewport.scrollTop]
+    if(pan || gesture || (e.button!==1 && (e.button!==0 || e.target.closest('.paper'))))return
+    e.preventDefault()
+    viewport.focus({preventScroll:true})
+    viewport.scrollTo(viewport.scrollLeft,viewport.scrollTop)
+    pan={id:e.pointerId,x:e.clientX+viewport.scrollLeft,y:e.clientY+viewport.scrollTop}
+    viewport.classList.add('dragging')
     viewport.setPointerCapture(e.pointerId)
   }
   viewport.onpointermove=e=>{
-    if(pan && viewport.hasPointerCapture(e.pointerId))viewport.scrollTo(pan[0]-e.clientX,pan[1]-e.clientY)
+    if(pan?.id===e.pointerId)viewport.scrollTo(pan.x-e.clientX,pan.y-e.clientY)
   }
-  viewport.onlostpointercapture=()=>{pan=null}
+  viewport.onlostpointercapture=e=>{
+    if(pan?.id!==e.pointerId)return
+    pan=null
+    viewport.classList.remove('dragging')
+  }
+  viewport.ondblclick=e=>{if(!e.target.closest('.paper'))$('fit').click()}
+  viewport.onkeydown=e=>{
+    if(e.target!==viewport || e.ctrlKey || e.metaKey || e.altKey)return
+    const id={Home:'origin','0':'fit','+':'in','=':'in','-':'out'}[e.key]
+    if(id){e.preventDefault();$(id).click()}
+  }
   let layout={}, geometry=new Map(), zoom=1, frame, gesture, first=true
   const schedule=()=>{
     if (!frame) frame=requestAnimationFrame(()=>{frame=0;draw()})
@@ -90,7 +148,7 @@ export function canvas(saveLayout) {
     const measures=new Map()
     for (const [id,p] of papers) {
       const pref=layout[id] || {}
-      p.el.style.width=px(pref.width || (id==='question'?320:390))
+      p.el.style.width=px(pref.width || defaultWidth(id))
       p.body.hidden=!!pref.collapsed || board.classList.contains('titles')
       const count=p.body.querySelector('.tiptap')?.textContent.length || 0
       const meter=p.head.querySelector('small')
@@ -152,16 +210,20 @@ export function canvas(saveLayout) {
     }
     lines.replaceChildren(...edges)
     highlight(active)
-    if (fit || first) {
+    const initial=first
+    if ((fit || first) && viewport.clientWidth && w) {
       zoom=Math.min(1,Math.max(.68,(viewport.clientWidth-12)/w))
       if (fit) zoom=Math.max(.15,Math.min(1,(viewport.clientWidth-84)/w,(viewport.clientHeight-76)/h))
       first=false
     }
-    stage.style.transform='scale('+zoom+')'
-    $('space').style.width=px(Math.ceil(w*zoom))
-    $('space').style.height=px(Math.ceil(h*zoom))
-    $('scale').textContent=Math.round(zoom*100)+'%'
-    window.dispatchEvent(new Event('gitbrain:camera'))
+    extentX=w
+    extentY=h
+    project()
+    if(fit){
+      const roomX=viewport.clientWidth-84-w*zoom
+      const roomY=viewport.clientHeight-76-h*zoom
+      viewport.scrollTo(marginX-Math.max(0,roomX/2),marginY-Math.max(0,roomY/2))
+    }else if(initial)viewport.scrollTo(marginX,marginY)
     $('count').textContent=papers.size+' 个节点 · '+edges.length+' 条连线'
   }
   function focus(id) {
@@ -169,7 +231,9 @@ export function canvas(saveLayout) {
     highlight(id)
     const g=geometry.get(id)
     if (!g) return
-    viewport.scrollTo({left:g.x*zoom-viewport.clientWidth/2,top:(g.y-pad)*zoom})
+    zoom=Math.min(1,Math.max(.15,(viewport.clientWidth-96)/g.width))
+    project()
+    viewport.scrollTo({left:marginX+g.x*zoom-viewport.clientWidth/2,top:marginY+g.y*zoom-pad})
   }
   // Board.tsx pendingReveal keeps the parent visible on wide canvases.
   function reveal(id){
@@ -188,7 +252,7 @@ export function canvas(saveLayout) {
     }else zoom=Math.min(1,(width-48)/child.width)
     draw()
     highlight(id)
-    viewport.scrollTo({left:x*zoom-width/2,top:top*zoom-pad,
+    viewport.scrollTo({left:marginX+x*zoom-width/2,top:marginY+top*zoom-pad,
       behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
   }
   function pending(branch){
@@ -214,8 +278,17 @@ export function canvas(saveLayout) {
     icons(el)
     head.querySelector('.parent').hidden=!parent
     head.querySelector('.parent').onclick=()=>focus(parent)
-    head.querySelector('.center-node').onclick=()=>{if(zoom<1)$('scale').click();focus(id)}
-    el.onpointerover=e=>highlight(e.target.closest('[data-branch]')?.dataset.branch || id)
+    head.querySelector('.center-node').onclick=()=>focus(id)
+    const edge=el.querySelector('.resizer')
+    edge.title='拖动调宽，双击恢复默认宽度'
+    edge.ondblclick=()=>saveLayout(id,{width:defaultWidth(id)})
+    // A camera jump can move a different paper under a stationary pointer.
+    // Only actual pointer motion should replace the navigation highlight.
+    el.onpointermove=e=>{
+      if(pan || gesture || (!e.movementX && !e.movementY))return
+      const hovered=e.target.closest('[data-branch]')?.dataset.branch || id
+      if(active!==hovered)highlight(hovered)
+    }
     if(!parent){
       const heading=document.createElement('div')
       heading.className='title'
@@ -232,7 +305,7 @@ export function canvas(saveLayout) {
       const mark=e.target.closest('[data-branch]')
       if (mark && window.getSelection()?.isCollapsed) focus(mark.dataset.branch)
     }
-    for (const grip of [head,el.querySelector('.resizer')]) {
+    for (const grip of [head,edge]) {
       grip.onpointerdown=e=>{
         if (e.button!==0 || e.target.closest('button') || gesture || $('save').disabled) return
         e.preventDefault()
@@ -263,14 +336,10 @@ export function canvas(saveLayout) {
     stage.append(el)
     resize.observe(el)
   }
-  $('fit').onclick=()=>{draw(true);viewport.scrollTo(0,0)}
+  $('origin').onclick=()=>focus('question')
+  $('fit').onclick=()=>draw(true)
   for (const [id,factor] of [['in',1.2],['out',1/1.2],['scale',0]]) {
-    $(id).onclick=()=>{
-      const old=zoom
-      zoom=factor?Math.min(2,Math.max(.15,zoom*factor)):1
-      draw()
-      viewport.scrollTo(viewport.scrollLeft*zoom/old,viewport.scrollTop*zoom/old)
-    }
+    $(id).onclick=()=>scaleTo(factor?zoom*factor:1)
   }
   function remove(id) {
     const p=papers.get(id)
@@ -285,7 +354,7 @@ export function canvas(saveLayout) {
       $('search').value=''
       drawer(false)
       titles(false)
-      viewport.scrollTo(0,0)
+      viewport.scrollTo(marginX,marginY)
     },
     render(prefs){
       layout={...prefs}
