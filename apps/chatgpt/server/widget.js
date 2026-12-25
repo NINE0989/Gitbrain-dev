@@ -1,3 +1,4 @@
+import {positionPrompt} from './interactions.jsx'
 import {mountHome} from './home/inline.jsx'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { manuscript } from './manuscript.js'
@@ -55,33 +56,31 @@ function archive(request,restore) {
   })
 }
 
-function branchTools(id) {
+function nodeTools(id) {
   const paper=$(id).closest('.paper')
-  paper.classList.add('branch')
+  if(!root(id))paper.classList.add('branch')
   const panel=document.createElement('div')
   panel.className='branch-tools'
-  panel.innerHTML='<div class="proposal"></div><footer><button class="continue">继续追问</button><button class="delete">删除分支</button></footer><div class="followup" hidden><input maxlength="32000" aria-label="分支追问" placeholder="针对这条回复继续追问"><button class="primary" type="button"></button></div><output aria-live="polite"></output>'
+  panel.innerHTML='<div class="proposal"></div><div class="dock"><div class="followup compose"><textarea rows="1" maxlength="32000" placeholder="继续追问，或换个方向…"></textarea><button class="primary send" data-icon="arrow"></button></div></div><output aria-live="polite"></output>'
+  if(!root(id))panel.insertAdjacentHTML('beforeend','<button class="delete">删除分支</button>')
+  graph.icons(panel)
   paper.querySelector('.body').append(panel)
-  const composer=panel.querySelector('.followup'), input=composer.querySelector('input')
+  const composer=panel.querySelector('.followup'), input=composer.querySelector('textarea')
   const submit=composer.querySelector('button'), note=panel.querySelector('output')
   const del=panel.querySelector('.delete')
-  submit.textContent=askLabel
-  panel.querySelector('.continue').onclick=()=>{
-    composer.hidden=!composer.hidden
-    delete submit.dataset.confirm
-    note.textContent=''
-    del.textContent='删除分支'
-    if (!composer.hidden) input.focus()
-  }
+  input.ariaLabel=root(id)?(id==='question'?'原题追问':'解答追问'):'分支追问'
+  submit.title=submit.ariaLabel=askLabel
+  input.onfocus=()=>closePrompt()
   // A sandboxed MCP iframe can block form submission before the submit handler.
-  input.oninput=()=>{delete submit.dataset.confirm;note.textContent=''}
+  input.oninput=()=>{delete submit.dataset.confirm;note.textContent='';if(del)del.textContent='删除分支'}
   input.onkeydown=e=>{
-    if (e.key!=='Enter' || e.isComposing || e.keyCode===229 || e.repeat) return
+    if (e.key!=='Enter' || e.shiftKey || e.isComposing || e.keyCode===229 || e.repeat) return
     e.preventDefault()
     submit.click()
   }
   submit.onclick=async()=>{
-    if (busy || composer.hidden) return
+    if (busy) return
+    if(!content(id).trim()){note.textContent='请先填写正文';return}
     const prompt=input.value.trim()
     if (!prompt) {note.textContent='请填写追问内容';input.focus();return}
     if (dirty().length) {note.textContent='请先保存编辑';return}
@@ -96,13 +95,14 @@ function branchTools(id) {
       await perform(async()=>{
         await sendFollowup(prompt,{...address(id),revision:board.revision,start:0,quote:content(id)})
         input.value=''
-        composer.hidden=true
+        delete submit.dataset.confirm
         note.textContent=local?'请复制下方的追问文本':'等待 AI 回复…'
       })
-      if (!composer.hidden) note.textContent=$('status').textContent
+      if (input.value) note.textContent=$('status').textContent
     } finally { input.readOnly=false }
   }
-  del.onclick=()=>{
+  if(del)del.onclick=()=>{
+    delete submit.dataset.confirm
     if (del.textContent!=='确认删除') {
       del.textContent='确认删除'
       note.textContent='分支及子节点将移入回收区，未处理的相关提案会过期。'
@@ -125,6 +125,7 @@ async function call(name, args = {}, options) {
 let watch
 function stopWatching() {
   if (!watch) return
+  watch.dispose?.()
   clearTimeout(watch.timer)
   watch.controller.abort()
   watch = undefined
@@ -135,6 +136,7 @@ function watchReply() {
   if (branch?.status !== 'waiting' || dirty().length) return
   const session = { controller:new AbortController(), deadline:Date.now() + 90000 }
   watch = session
+  if(!local && !board.cards?.[branch.request])session.dispose=graph.pending(branch)
   const waiting = local ? '请将下方追问文本粘贴到原聊天，提案返回后将自动显示' : '等待 ChatGPT 回复，提案将自动显示'
   status(waiting)
   let delay = 1500
@@ -176,10 +178,12 @@ window.addEventListener('pageshow', event => {
 function render(next) {
   const previous=board
   board = next
+  if(previous?.workspace!==board.workspace){
+    for(const input of document.querySelectorAll('.compose textarea'))input.value=''
+  }
   $('branch').append($('review'))
   for (const id of [...nodes]) {
     if (root(id) || board.cards?.[id]) continue
-    if (selection?.card===id) selection=undefined
     fields[id].destroy()
     delete fields[id]
     nodes.splice(nodes.indexOf(id),1)
@@ -193,15 +197,13 @@ function render(next) {
   for (const [id,card] of Object.entries(board.cards || {})) {
     if (!fields[id]) {
       addField(id,card.parent,card.title)
-      branchTools(id)
     }
-    const panel=$(id).closest('.body').querySelector('.branch-tools')
-    panel.querySelector('output').textContent=''
-    panel.querySelector('.delete').textContent='删除分支'
+    $(id).closest('.body').querySelector('.delete').textContent='删除分支'
   }
   for (const n of nodes) {
+    $(n).closest('.body').querySelector('.branch-tools output').textContent=''
     fields[n].load(content(n))
-    fields[n].anchor(board.branches.filter(b=>board.cards?.[b.request] && (b.card || b.node)===n))
+    fields[n].anchor(board.branches.filter(b=>(board.cards?.[b.request] || (!local && b.status==='waiting')) && (b.card || b.node)===n))
   }
   const b = last()
   const linked = !!b?.linkedTo || (b?.node === 'answer' && b.prompt === solvePrompt && b.start === 0 && b.quote === board.answer)
@@ -210,7 +212,7 @@ function render(next) {
   $('accept').textContent = linked ? '采用新解答' : '采纳修改'
   $('reject').textContent = linked ? '保留原解答' : '拒绝'
   $('hint').textContent = linked ? '只更新解答，题目保持不变。' : b?.linkedAnswer ? '替换题目选区后，可单独审阅新解答。' : ''
-  $('ask').textContent = askLabel
+  resetAsk()
   if (local) {
     const draft = $('draft')
     draft.hidden = b?.status !== 'waiting'
@@ -250,58 +252,39 @@ function render(next) {
     $('before').textContent = b.quote
     $('after').textContent = b.replacement || ''
   }
-  if (selection?.revision !== board.revision) selection = undefined
   graph.render(board.layout)
   if (previous?.workspace===board.workspace && b && board.cards?.[b.request] && !previous.cards?.[b.request]) {
-    graph.focus(b.request)
-    if (!local && document.querySelector('.branch-tools .continue') && document.querySelector('#lines [data-child="'+b.request+'"]')) {
+    graph.reveal(b.request)
+    if (!local && $(b.request).closest('.body').querySelector('.branch-tools .send') && document.querySelector('#lines [data-child="'+b.request+'"]')) {
       const rendered=['branch','controls']
       if (b.card && board.cards[b.request].parent===b.card) rendered.push('child')
       call('get_workspace',{rendered}).catch(()=>{})
     }
   }
-  if (!selection && previous?.workspace===board.workspace && b && !linked && b.revision === board.revision && !board.trash?.[b.card]) {
-    selection = { ...address(b.card || b.node), revision:b.revision, start:b.start, quote:b.quote }
-  }
-  $('composer').hidden=!selection && !(local && b?.status==='waiting')
-  $('quote').textContent = selection?.quote || '请先划选条件'
+  closePrompt()
   status('已同步')
 }
 
 function addField(n,parent,title) {
   nodes.push(n)
   graph.add(n,parent,title)
-  if(root(n)){
-    const dock=document.createElement('button')
-    dock.className='dock'
-    dock.textContent='针对整段'+title+'追问…'
-    dock.onclick=()=>{
-      if(!board || busy || dirty().length)return status('请先保存编辑')
-      if(!content(n).trim())return status('请先填写正文')
-      selection={...address(n),revision:board.revision,start:0,quote:content(n)}
-      $('quote').textContent=selection.quote
-      $('composer').hidden=false
-      $('prompt').focus()
-      status('已选中完整'+title+'，也可以划选部分文字')
-    }
-    $(n).closest('.body').append(dock)
-  }
+  nodeTools(n)
   fields[n] = manuscript(n, () => {
     if (!board || busy) return
     stopWatching()
     graph.schedule()
     $('discard').hidden = !dirty().length
-    selection = undefined
-    $('composer').hidden=true
+    closePrompt()
     if (dirty().length) status('尚未保存，保存会使待处理提案过期')
     else {
       status('已同步')
       watchReply()
     }
-  }, (quote,offset) => {
+  }, (quote,offset,anchor) => {
     if (!board || busy || dirty().length) return
     selection = { ...address(n), revision:board.revision, offset, quote }
-    $('composer').hidden=false
+    positionPrompt(anchor)
+    resetAsk()
     $('quote').textContent = quote
     status('已选中「'+(root(n)?(n==='question'?'原题':'解答'):board.cards[n].title)+'」中的文字')
   })
@@ -312,8 +295,7 @@ addField('question',null,'原题')
 addField('answer','question','解答')
 $('toggle').onclick = () => {
   const show = $('toggle').getAttribute('aria-pressed') !== 'true'
-  selection = undefined
-  $('composer').hidden=true
+  closePrompt()
   for (const n of nodes) fields[n].showSource(show)
   graph.schedule()
   $('toggle').setAttribute('aria-pressed',String(show))
@@ -354,18 +336,47 @@ $('save').onclick = () => perform(async () => {
   }
   render(board)
 }, true)
+function resetAsk(){
+  delete $('ask').dataset.confirm
+  $('ask').title=$('ask').ariaLabel=askLabel
+}
+function closePrompt(){
+  selection=undefined
+  positionPrompt(null)
+  resetAsk()
+}
+$('closePrompt').onclick=closePrompt
+document.addEventListener('pointerdown',e=>{
+  if(!$('composer').hidden && !$('composer').contains(e.target))closePrompt()
+})
+document.addEventListener('keydown',e=>{
+  if($('composer').hidden || e.isComposing)return
+  if(e.key==='Escape')closePrompt()
+  if(e.key==='Tab' && !$('composer').contains(e.target)){
+    e.preventDefault()
+    $('prompt').focus({preventScroll:true})
+  }
+},true)
+$('prompt').oninput=resetAsk
 $('prompt').onkeydown=e=>{
-  if(e.key==='Enter' && !e.repeat && !e.isComposing && e.keyCode!==229) $('ask').click()
+  if(e.key==='Enter' && !e.shiftKey && !e.repeat && !e.isComposing && e.keyCode!==229){
+    e.preventDefault()
+    $('ask').click()
+  }
 }
 $('ask').onclick = () => {
   if (!board || busy) return
   const prompt = $('prompt').value.trim()
-  if (!selection || !prompt) return status('请划选正文并填写追问')
-  if (['waiting','review'].includes(last()?.status) && $('ask').textContent !== '确认替换当前分支') {
-    $('ask').textContent = '确认替换当前分支'
+  if (!selection || !prompt) { $('prompt').focus();return status('请划选正文并填写追问') }
+  if (['waiting','review'].includes(last()?.status) && $('ask').dataset.confirm!==last().request) {
+    $('ask').dataset.confirm=last().request
+    $('ask').title=$('ask').ariaLabel='确认替换当前分支'
     return status('再次点击会使当前提案过期')
   }
-  return perform(() => sendFollowup(prompt))
+  return perform(async()=>{
+    await sendFollowup(prompt)
+    $('prompt').value=''
+  })
 }
 const contextFor = b => ({ workspace:board.workspace, ...target(b), question:board.question, quote:b.quote, prompt:b.prompt })
 const instruction = '仅用于本次 GitBrain 划词追问。请调用 stage_proposal，照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换 quote。若修改 question 影响解答，另用 linkedAnswer 给出按新题目重新求解的完整解答，供单独审阅。不要在回复中展示定位参数或要求手动刷新。'
@@ -374,7 +385,7 @@ $('solve').onclick = () => perform(() => sendFollowup(solvePrompt, {
   node:'answer',revision:board.revision,start:0,quote:board.answer
 }))
 async function sendFollowup(prompt, range = selection) {
-  $('ask').textContent = askLabel
+  resetAsk()
   const {offset,...args} = range
   if (offset) args.start = offset()
   render(await call('begin_branch', { ...args, prompt }))
@@ -415,6 +426,7 @@ let returnHome
 app.ontoolresult = result => {
   if (returnHome) return
   if (result._meta?.home?.token) {
+    closePrompt()
     $('workspace').hidden=true
     $('toHome').hidden=false
     returnHome=mountHome({
@@ -458,7 +470,7 @@ if (local) {
   draft.rows = 6
   draft.setAttribute('aria-label','复制到原聊天的追问文本')
   draft.onclick = () => draft.select()
-  $('ask').after(draft)
+  $('actions').after(draft)
   call('get_workspace').then(next => {
     render(next)
     for (const n of nodes) fields[n].lock(false)

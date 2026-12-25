@@ -2,6 +2,7 @@ import {createElement} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Icon} from '../../web/src/icons.tsx'
+import {progress} from './interactions.jsx'
 import { arrange, measurePaper } from '../../web/src/nodeLayout.ts'
 
 const $ = id => document.getElementById(id)
@@ -20,7 +21,7 @@ export function canvas(saveLayout) {
   // Render the shared icon set once. Graph redraws only move existing DOM.
   const templates=document.createElement('div')
   const root=createRoot(templates)
-  const names=['board','branch','home','focus','down','find','history','save','spark','close','plus','undo']
+  const names=['board','branch','home','focus','down','find','history','save','spark','close','plus','undo','arrow']
   flushSync(()=>root.render(names.map(name=>createElement(Icon,{name,key:name}))))
   function icons(container) {
     for(const slot of container.querySelectorAll('[data-icon]')){
@@ -40,6 +41,7 @@ export function canvas(saveLayout) {
     $('list').replaceChildren()
     const query=$('search').value.trim().toLowerCase()
     for(const [id,p] of papers){
+      if(p.el.classList.contains('pending'))continue
       const text=p.head.title+' · '+p.body.querySelector('.tiptap').textContent
       if(!text.toLowerCase().includes(query))continue
       const item=document.createElement('button')
@@ -159,6 +161,7 @@ export function canvas(saveLayout) {
     $('space').style.width=px(Math.ceil(w*zoom))
     $('space').style.height=px(Math.ceil(h*zoom))
     $('scale').textContent=Math.round(zoom*100)+'%'
+    window.dispatchEvent(new Event('gitbrain:camera'))
     $('count').textContent=papers.size+' 个节点 · '+edges.length+' 条连线'
   }
   function focus(id) {
@@ -167,6 +170,38 @@ export function canvas(saveLayout) {
     const g=geometry.get(id)
     if (!g) return
     viewport.scrollTo({left:g.x*zoom-viewport.clientWidth/2,top:(g.y-pad)*zoom})
+  }
+  // Board.tsx pendingReveal keeps the parent visible on wide canvases.
+  function reveal(id){
+    if(board.classList.contains('titles')){titles(false);draw()}
+    const child=geometry.get(id)
+    if(!child)return
+    drawer(false)
+    const parent=geometry.get(child.parent)
+    const width=viewport.clientWidth, height=viewport.clientHeight
+    let x=child.x,top=child.y
+    if(parent && width>=1080 && child.x>parent.x && child.y-parent.y-child.source<height*.4){
+      const left=parent.x-parent.width/2,right=child.x+child.width/2
+      zoom=Math.min(1,(width-48)/(right-left))
+      x=(left+right)/2
+      top=(child.y-parent.y+Math.min(240,child.height))*zoom<height-104 ? Math.min(parent.y,child.y) : Math.max(parent.y,child.y-72)
+    }else zoom=Math.min(1,(width-48)/child.width)
+    draw()
+    highlight(id)
+    viewport.scrollTo({left:x*zoom-width/2,top:top*zoom-pad,
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  }
+  function pending(branch){
+    const id=branch.request
+    add(id,branch.card || branch.node,branch.prompt)
+    const p=papers.get(id)
+    p.el.classList.add('pending')
+    p.el.inert=true
+    p.el.setAttribute('aria-busy','true')
+    const dispose=progress(p.body.querySelector('.prose'))
+    draw()
+    reveal(id)
+    return ()=>{dispose();remove(id);schedule()}
   }
   function add(id,parent,title) {
     const el=document.createElement('section')
@@ -243,7 +278,7 @@ export function canvas(saveLayout) {
     p.el.remove()
     papers.delete(id)
   }
-  return {add,remove,focus,schedule,
+  return {add,remove,focus,schedule,reveal,pending,icons,
     reset(){
       first=true
       active=undefined

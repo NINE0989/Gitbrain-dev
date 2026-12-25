@@ -45,9 +45,16 @@ try {
       for (let i=0;i<5;i++) await field.press('Shift+ArrowLeft')
     }
     await ui.locator('#quote').getByText('x > 0',{exact:true}).waitFor()
+    await ui.locator('#composer[data-side]').waitFor()
+    assert.ok(await ui.locator('#composer').evaluate(box=>{
+      const r=box.getBoundingClientRect()
+      return getComputedStyle(box).position==='fixed' && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight
+    }))
     await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
     await ui.locator('#ask').click()
     await ui.getByText('等待 ChatGPT 回复，提案将自动显示').waitFor()
+    await ui.locator('.pending .skeleton').waitFor()
+    assert.ok(await ui.locator('#composer').isHidden())
     assert.equal(await page.locator('output').innerText(),'关于「x > 0」，改成 x ≥ 0 呢')
     const [context,message] = messages.slice(-2)
     assert.equal(context.method,'ui/update-model-context')
@@ -112,18 +119,32 @@ try {
     const parent=ui.locator('.paper.branch').first()
     const parentId=await parent.getAttribute('data-id')
     const before=messages.filter(m=>m.method==='ui/message').length
-    await parent.locator('.continue').click()
-    const input=parent.locator('.followup input')
+    const input=parent.locator('.followup textarea')
     await input.fill('为什么包含零？')
+    await input.press('Shift+Enter')
+    assert.equal(await input.inputValue(),'为什么包含零？\n')
     await input.dispatchEvent('keydown',{key:'Enter',isComposing:true})
     assert.equal(messages.filter(m=>m.method==='ui/message').length,before)
     await parent.locator('.followup button').click()
+    await ui.locator('.pending .skeleton').waitFor()
     await ui.getByText('4 个节点 · 3 条连线').waitFor()
+    await ui.locator('.pending').waitFor({state:'detached'})
+    await ui.locator('.branch').nth(1).waitFor()
     assert.equal(messages.filter(m=>m.method==='ui/message').length,before+1)
     const child=ui.locator('.paper.branch').last()
     assert.equal(await child.locator('.tiptap').innerText(),'零满足非负条件，代入方程也成立。')
     assert.equal(await parent.locator('[data-branch]').getAttribute('data-branch'),await child.getAttribute('data-id'))
     assert.equal(await parent.getAttribute('data-id'),parentId)
+    await child.locator('header').evaluate(el=>new Promise((resolve,reject)=>{
+      const end=Date.now()+3000
+      const visible=()=>{
+        const r=el.getBoundingClientRect(),v=document.getElementById('viewport').getBoundingClientRect()
+        if(r.left>=v.left-1 && r.right<=v.right+1 && r.top<v.bottom && r.bottom>v.top)return resolve(true)
+        if(Date.now()>end)return reject(Error('子节点未自动定位'))
+        requestAnimationFrame(visible)
+      }
+      visible()
+    }))
     await child.locator('#reject').click()
     await page.reload()
     await page.click('#reopen')
@@ -155,6 +176,10 @@ try {
     await ui.locator('#state').getByText(/^已拒绝/).waitFor()
     const sent = messages.filter(m=>m.method==='ui/message').length
     await page.evaluate(() => { window.rejectContext = true })
+    await field.focus()
+    await field.press('Control+End')
+    await field.press('Shift+ArrowLeft')
+    await ui.locator('#prompt').fill('补充说明')
     await ui.locator('#ask').click()
     await ui.getByText(/宿主未接收画布上下文/).waitFor()
     assert.equal(messages.filter(m=>m.method==='ui/message').length,sent)

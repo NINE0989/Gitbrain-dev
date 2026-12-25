@@ -73,12 +73,17 @@ export function manuscript(id, change, select) {
       change()
     },
     onSelectionUpdate({editor}) {
-      const {doc,selection:{from,to,empty}} = editor.state
+      const {doc,selection:{from,to,head,empty}} = editor.state
       if (empty || !source.hidden) return
       const quote = doc.textBetween(from,to,'\n')
-      if (quote.trim()) select(quote,()=>sourceOffset(editor,value,from,quote))
+      if (quote.trim()) selected(from,to,head,quote)
     }
   })
+  function selected(from,to,head,quote) {
+    select(quote,()=>sourceOffset(editor,value,from,quote),{
+      editor,scope:{from,to,head,snapshot:editor.state.doc}
+    })
+  }
   // The host can move focus before ProseMirror handles selectionchange.
   // Capture plain text in this editor only, leaving formula widgets to mathRange.
   function captureRange() {
@@ -93,7 +98,7 @@ export function manuscript(id, change, select) {
     if (from < 0 || to <= from || to > state.doc.content.size) return
     if (state.selection.from === from && state.selection.to === to) return
     const quote = state.doc.textBetween(from,to,'\n')
-    if (quote.trim() && quote === range.toString()) select(quote,()=>sourceOffset(editor,value,from,quote))
+    if (quote.trim() && quote === range.toString()) selected(from,to,selection.focusNode===range.startContainer && selection.focusOffset===range.startOffset ? from : to,quote)
   }
   document.addEventListener('selectionchange',captureRange)
   root.addEventListener('mousedown',e=>{drag=beginDrag(editor,e)})
@@ -109,7 +114,7 @@ export function manuscript(id, change, select) {
   source.onselect = () => {
     const start = source.selectionStart
     const quote = source.value.slice(start,source.selectionEnd)
-    if (quote.trim()) select(quote,()=>start)
+    if (quote.trim()) select(quote,()=>start,{source})
   }
   function display() {
     editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})

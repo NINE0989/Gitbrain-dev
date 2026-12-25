@@ -28,12 +28,10 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 .md-delimiter::before{content:attr(data-token);color:#8a7cc8;user-select:none}
 #space{position:relative;overflow:hidden}#stage{position:absolute;transform-origin:0 0;inset:0 auto auto 0}
 #lines{position:absolute;inset:0;pointer-events:none;overflow:visible}
- .branch-tools{border-top:1px solid #eceee8;padding:10px 12px}
 .branch-tools button{padding:6px 9px}.branch-tools footer{gap:6px}
 .branch-tools .delete{color:#994635;margin-left:auto}
 .branch-tools #review{padding:4px 0 10px;overflow-wrap:anywhere}
 .branch-tools #review p{max-height:180px;overflow:auto}
-.branch-tools .followup{margin-top:8px}.branch-tools input{font-size:14px}
 .branch-tools output{display:block;white-space:normal}
 #trash{margin:8px 0}#trash button{margin:4px;max-width:100%;overflow-wrap:anywhere}
 @scope (#workspace) { /*canvas*/ }
@@ -56,10 +54,12 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 </div>
 <footer id="actions"><small id="count"></small><output id="status" role="status">正在连接画布…</output><button id="discard" hidden>放弃本地编辑并刷新</button>
 <div id="regenerate" hidden><button id="solve" title="将题目和现有解答交给 AI，结果需确认"><i data-icon="spark"></i>重新生成解答</button></div></footer>
-<div id="composer" role="group" aria-label="划词追问" hidden>
-<div class="selection"><mark id="quote">请先划选条件</mark><label for="prompt">将原题、选区和追问发送给 ChatGPT</label></div>
-<div id="follow"><input id="prompt" placeholder="针对选中的文字追问…">
-<button class="primary" id="ask">发送追问</button></div></div>
+<div id="composer" class="assist" role="dialog" aria-label="划词追问" aria-modal="false" hidden>
+<div class="assist-inner">
+<div class="assist-head"><i data-icon="spark"></i><blockquote id="quote"></blockquote><button id="closePrompt" data-icon="close" title="关闭"></button></div>
+<textarea id="prompt" rows="1" maxlength="32000" aria-label="指令" placeholder="按 Tab 提问，或直接输入追问…"></textarea>
+<div class="bottom"><label for="prompt">将原题、选区和追问发送给 ChatGPT</label>
+<button class="primary" id="ask" data-icon="arrow" title="发送追问"></button></div></div></div>
 <div id="branch" hidden><p id="state"></p><p id="reply"></p>
 <div id="review" hidden><small id="hint"></small><p><del id="before"></del><span id="diff"> → </span><ins id="after"></ins></p>
 <footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
