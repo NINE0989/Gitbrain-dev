@@ -20,7 +20,7 @@ export function resolvePoint(point:KnowledgePoint,pages:KnowledgePage[]):Resolve
   const page=pages.find(p=>p.node===point.node && p.topic===point.topic)
   if (!page || !point.quote) return
   const {text}=page
-  let best:ResolvedPoint|undefined, score=-1
+  let best:ResolvedPoint|undefined, score=-1,context=false
   for(let start=text.indexOf(point.quote);start!==-1;start=text.indexOf(point.quote,start+1)){
     const end=start+point.quote.length
     let left=0,right=0
@@ -28,11 +28,16 @@ export function resolvePoint(point:KnowledgePoint,pages:KnowledgePage[]):Resolve
     while(right<point.after.length && point.after[right]===text[end+right]) right++
     const rank=left+right
     if(rank===score) best=undefined
-    if(rank>score) {score=rank;best={page,start,end}}
+    if(rank>score) {
+      score=rank
+      best={page,start,end}
+      context=(left>0 && left>=Math.min(4,point.before.length)) ||
+        (right>0 && right>=Math.min(4,point.after.length))
+    }
   }
   // If the only text that remains is another occurrence of a common word,
   // require at least one of its neighbours to agree with the saved context.
-  if(score===0 && point.quote.length<8 && (point.before||point.after)) return
+  if(!context && point.quote.length<8 && (point.before||point.after)) return
   return best
 }
 export function samePoint(a:KnowledgePoint,b:KnowledgePoint) {

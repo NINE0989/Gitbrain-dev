@@ -11,6 +11,8 @@ export function GraphPanel({entries,initial,close,browse}:{
 }) {
   const [selected,select]=useState(initial??'')
   const [chosen,choose]=useState('')
+  const [showPoints,toggle]=useState(false)
+  const [activePoint,focus]=useState('')
   const [revision,update]=useState(0)
   const [error,warn]=useState('')
   const {nodes,edges,pages,byId}=useMemo(()=>{
@@ -36,9 +38,30 @@ export function GraphPanel({entries,initial,close,browse}:{
     }
     return {nodes,edges,pages,byId}
   },[entries,revision])
-  const links=edges.filter(e=>e.from===selected || e.to===selected)
+  const points=useMemo(()=>{
+    const index=new Map<string,{id:string;title:string;topic:string}>()
+    function identify(point:KnowledgePoint,key:string) {
+      const range=resolvePoint(point,pages)
+      const id=range?[point.node,range.start,range.end].join('-'):key
+      index.set(id,{id,topic:point.topic,title:range?point.quote.replace(/\s+/g,' '):'原文已变动'})
+      return id
+    }
+    const lines=edges.flatMap(e=>e.point?[{...e,from:identify(e.point.from,e.id+'-a'),to:identify(e.point.to,e.id+'-b')}]:[])
+    return {nodes:[...index.values()],edges:lines,index}
+  },[edges,pages])
+  const detail=showPoints && points.nodes.length>0
+  const plot=detail?points:{nodes,edges}
+  const focused=detail?(points.index.get(activePoint)??points.nodes.find(n=>n.topic===selected)??points.nodes[0]):undefined
+  const active=focused?.id??selected
+  const topic=focused?.topic??selected
+  const links=plot.edges.filter(e=>e.from===active || e.to===active)
   const edge=links.find(e=>e.id===chosen)??links[0]
-  const title=(id:string)=>byId.get(id)?.title
+  const title=(id:string)=>points.index.get(id)?.title??byId.get(id)?.title
+  function selectNode(id:string) {
+    if(detail){focus(id);select(points.index.get(id)!.topic)}
+    else {select(id);focus('')}
+    choose('')
+  }
   function pointLink(p:KnowledgePoint) {
     const live=resolvePoint(p,pages)
     if(!live) return <p>原文已变动，无法定位。</p>
@@ -56,19 +79,27 @@ export function GraphPanel({entries,initial,close,browse}:{
   }
   return <div className="kg-panel">
     <div className="kg-plot">
-      <KnowledgeGraph nodes={nodes} edges={edges} selected={selected}
-        onNode={id=>{select(id);choose('')}}
-        onEdge={id=>{const item=edges.find(e=>e.id===id);if(item){select(item.from);choose(id)}}}/>
-      <small>{nodes.length} 个话题 · {edges.length} 条关联</small>
+      <KnowledgeGraph key={detail?'points':'topics'} nodes={plot.nodes} edges={plot.edges} selected={active}
+        onNode={selectNode}
+        onEdge={id=>{const item=plot.edges.find(e=>e.id===id);if(item){selectNode(item.from);choose(id)}}}/>
+      <small>{plot.nodes.length} 个{detail?'知识点':'话题'} · {plot.edges.length} 条关联</small>
+      {points.nodes.length>0 && <div className="kg-mode">
+        <button aria-pressed={!detail} onClick={()=>toggle(false)}>话题</button>
+        <button aria-pressed={detail} onClick={()=>{
+          const line=points.edges.find(p=>p.id===edge?.id)
+          if(line) focus(points.index.get(line.from)?.topic===topic?line.from:line.to)
+          toggle(true)
+        }}>知识点</button>
+      </div>}
     </div>
     <div className="kg-inspector">
-      {selected?<><strong>{title(selected)}</strong>
+      {topic?<><strong>{title(topic)}</strong>
         <div className="kg-actions">
-          <a href={'#'+selected} onClick={close}>打开话题 ↗</a>
-          <button onClick={()=>browse(selected)}>查找关联</button>
+          <a href={'#'+topic} onClick={close}>打开话题 ↗</a>
+          <button onClick={()=>browse(topic)}>查找关联</button>
         </div>
         {edge?<>{links.length>1 && <select aria-label="查看其他关联" value={edge.id} onChange={e=>choose(e.target.value)}>
-          {links.map((l,i)=><option key={l.id} value={l.id}>{i+1} · {title(l.from===selected?l.to:l.from)} · {l.label}</option>)}
+          {links.map((l,i)=><option key={l.id} value={l.id}>{i+1} · {title(l.from===active?l.to:l.from)} · {l.label}</option>)}
         </select>}
           <b>{edge.label}{edge.stale?' · 待核对':''}</b>
           {!edge.stale && edge.reason && <p>{edge.reason}</p>}

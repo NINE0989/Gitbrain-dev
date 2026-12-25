@@ -34,11 +34,12 @@ export function TopicIndex({initial,graph,close}:Props) {
     }
   },[revision])
   const base=rows?.find(row=>row.id===id)??rows?.[0]
-  return createPortal(<Overlay name={map?'知识图谱':'话题索引'} close={close}>
+  return createPortal(<Overlay name={map?'知识图谱':'话题索引'} close={close} heading={
     <div className="graph-tabs">
       <button aria-pressed={map} onClick={()=>setMap(true)}>知识图谱</button>
       <button aria-pressed={!map} onClick={()=>setMap(false)}>话题索引</button>
     </div>
+  }>
     {failure?<p role="alert">无法读取本机话题，请检查浏览器存储。</p>:!rows?<p role="status">正在读取本机话题…</p>:
       map?<GraphPanel entries={rows} initial={base?.id} close={close} browse={id=>{select(id);setMap(false)}}/>:
       !base?<p>打开或写下两个话题后，就可以在这里探索它们的联系。</p>:<>

@@ -1,4 +1,4 @@
-import {commonPhrase,pointAt,resolvePoint,samePoint,segmentPoint,segments,topicMatches,
+import {commonPhrase,resolvePoint,samePoint,segmentPoint,segments,topicMatches,
   semanticTopics,topicVerdict,overlaps,type KnowledgePage,type KnowledgePoint,type TopicVerdict,
   type PointMatch,type Segment} from '@gitbrain/runtime'
 import {readLink,readTopic,type IndexedTopic} from './topics.ts'
@@ -93,15 +93,30 @@ export async function discover(base:IndexedTopic,entries:IndexedTopic[],signal:A
     for(const match of rows) {
       if(hints.length>=5 || !match.score) break
       const [a,b]=match.excerpts
-      const left=byTopic.get(base.id)?.find(s=>s.text===a)
-      const right=byTopic.get(match.topic.id)?.find(s=>s.text===b)
+      let left=byTopic.get(base.id)?.find(s=>s.text===a)
+      let right=byTopic.get(match.topic.id)?.find(s=>s.text===b)
       if(!left || !right) continue
       const explicit=a.includes('[['+match.topic.title+']]')
-      const word=commonPhrase(a,b)
-      if(!match.reference && word.length<3 && !(match.semantic && match.score>=.75)) continue
+      let word=commonPhrase(a,b)
+      // A wiki reference identifies a document only. Do not attach it to an
+      // arbitrary opening paragraph when no corresponding passage is found.
+      if(match.reference) {
+        for(const s of byTopic.get(explicit?match.topic.id:base.id)??[]) {
+          const phrase=commonPhrase(explicit?a:b,s.text)
+          if(phrase.length<=word.length) continue
+          word=phrase
+          if(explicit) right=s
+          else left=s
+        }
+      }
+      if(word.length<3 && !(match.semantic && match.score>=.75)) continue
       const from=segmentPoint(left,explicit?match.topic.title:word)
       const to=segmentPoint(right,b.includes('[['+base.title+']]')?base.title:word)
-      if([...found,...hints].some(h=>samePoint(h.from,from) && h.to.topic===to.topic)) continue
+      const start=resolvePoint(from,[left.page])
+      if(!start || !resolvePoint(to,[right.page]) || [...found,...hints].some(h=>{
+        const existing=resolvePoint(h.from,[left!.page])
+        return (samePoint(h.from,from) || (existing && overlaps(start,existing))) && h.to.topic===to.topic
+      })) continue
       hints.push({from,to,via:match.reference?'引用':match.semantic?'语义相近':'共同词'})
     }
     publish([...found,...hints])

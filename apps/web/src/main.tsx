@@ -25,6 +25,7 @@ import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
 import { Sidebar } from './features/home/Sidebar.tsx'
+import {useKnowledgePoints} from './features/intelligence/useKnowledgePoints.ts'
 import '@fontsource-variable/google-sans-flex/standard.css'
 import '@fontsource-variable/noto-sans-sc'
 import './style.css'
@@ -119,6 +120,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     if (locked || picking) setView(undefined)
   },[editor,locked,picking])
   const branches = useBranches(editor,id)
+  useKnowledgePoints(editor,id,draft.body,locked || picking || source!==null || stale)
   useEffect(()=>{recoverTables(editor)},[editor])
   const currentFork=useRef(fork)
   currentFork.current=fork
@@ -300,7 +302,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
           text:b.turns.map(t=>t.question+'\n'+t.answer).join('\n')}))
       ]
     },
-    locate(hit) {
+    locate(hit,offset=0) {
       if(hit.id==='title') return
       setSource(null)
       expand()
@@ -312,7 +314,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       let i=0,position=-1
       editor.state.doc.descendants((n,pos)=>{
         if(!n.isTextblock) return
-        if(i++===Number(hit.id)) position=pos+1
+        if(i++===Number(hit.id)) position=pos+1+Math.min(n.content.size,offset)
         return false
       })
       requestAnimationFrame(()=>{

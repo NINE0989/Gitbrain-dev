@@ -6,6 +6,7 @@ import { Overlay } from './features/document/Panels.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 import { seed, unsaved } from './features/document/workspace.ts'
 import { recent } from './features/home/recent.ts'
+import {cancelJump} from './features/intelligence/points.ts'
 export { remember } from './features/home/recent.ts'
 import { HomeView } from './features/home/Home.tsx'
 import { HomeHandoff, type HandoffPhase } from './features/home/HomeHandoff.tsx'
@@ -147,7 +148,7 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
     location.hash = nextId
   }
 
-  const stay=()=>setDestination(undefined)
+  const stay=()=>{cancelJump();setDestination(undefined)}
   let view: ReactNode = null
   if (!id) view = <HomeView open={open} recents={recent()} />
   else if (error) view = <p role="alert">无法打开本地文稿。<a href="#">返回首页</a></p>
@@ -160,7 +161,7 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
           history.replaceState(null,'','#'+destination)
           setId(destination)
           unsaved.clear()
-          stay()
+          setDestination(undefined)
         }}>保留草稿离开</button>
         <button className="primary" onClick={stay}>继续编辑</button>
       </div>

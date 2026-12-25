@@ -1,0 +1,49 @@
+/* Discovery decorations never contribute to text metrics, selection or export. */
+.prose .knowledge-point:not(.branch-mark) {
+  text-decoration:underline dotted #77918e 1.5px;
+  text-underline-offset:.21em; text-decoration-skip-ink:auto;
+}
+.prose .knowledge-point.is-linked:not(.branch-mark) {
+  text-decoration:underline solid #478179 1.5px; color:#226957;
+}
+.prose .knowledge-point:not(.branch-mark):hover { background:#e4f1ed; border-radius:3px }
+.point-preview,.point-pin,.point-confirmation { position:fixed; z-index:46; background:white; color:#282828; box-shadow:0 4px 30px #0002 }
+.point-pin,.point-confirmation {
+  display:flex; align-items:center; gap:8px; left:50%; transform:translateX(-50%); max-width:94vw;
+  padding:6px 9px 6px 15px; font-size:var(--small-size); border-radius:28px; width:max-content;
+}
+.point-pin { top:74px }
+.point-confirmation { bottom:96px; background:#252525; color:white; padding:8px 16px }
+.point-pin span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.point-preview { width:min(348px,95vw); padding:12px 16px; border-radius:18px; font-size:var(--label-size) }
+.point-preview small { color:#526e66; flex:1; font-size:var(--small-size) }
+.point-preview .line button { padding:4px 6px }
+.point-preview .point-target {
+  width:100%; text-align:left; white-space:normal; display:block; overflow-wrap:anywhere; padding:10px 4px; margin-block:4px;
+}
+.point-target span,.point-target strong {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; line-height:1.65;
+}
+.point-target strong { font-weight:550; -webkit-line-clamp:1 }
+.point-target span { color:#565656; margin-top:4px }
+dialog[aria-label="关联知识点"] { width:min(700px,95vw); max-height:92dvh; border:0 }
+.point-source,.point-option { overflow-wrap:anywhere; font-size:var(--label-size); white-space:pre-wrap; line-height:1.65 }
+.point-source { padding:10px 15px; background:#eff5f3; border-radius:12px; margin:12px 0; max-height:15dvh; overflow-y:auto }
+.point-source small,.point-option small { display:block; font-size:var(--small-size); color:#537168; margin-bottom:3px }
+.point-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px }
+.point-actions input { min-width:0; flex:1; border:0; border-radius:12px; background:#f5f5f5; padding:9px 14px }
+.point-actions button,.point-option button { padding:6px 12px; background:#f2f2f2; font-size:var(--small-size); border-radius:22px }
+.point-actions .point-primary:not(:disabled) { background:#252525; color:white }
+.point-actions .point-primary:hover:not(:disabled) { background:#444; color:white }
+.point-options { margin-block:12px; max-height:31dvh; overflow:auto; scrollbar-width:thin }
+.point-option { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:14px }
+.point-option[data-picked=true] { background:#f3f7f5 }
+.point-option>div { flex:1; min-width:0 }
+.point-option span { user-select:text; cursor:text }
+.point-option span::selection { background:#c5e5db }
+.point-option button { flex:none }
+.window>.point-answer { color:#23483c }
+@media(max-width:540px) {
+  dialog[aria-label="关联知识点"] .window { padding:14px }
+  .point-actions button,.point-option button { padding:6px 9px }
+}

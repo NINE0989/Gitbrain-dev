@@ -1,10 +1,14 @@
 dialog[aria-label="知识图谱"] { width:min(1110px,95vw);max-height:94dvh;border:0;color:#252525;background:#fff }
-.graph-tabs { display:flex; gap:3px; margin:10px 0 18px; padding:4px; background:#f4f4f4; border-radius:24px; width:max-content }
-.graph-tabs button { border-radius:20px; padding:4px 14px; color:#626262; font-size:var(--small-size) }
-.graph-tabs button[aria-pressed=true] { background:white; color:#222; box-shadow:0 1px 4px #0001 }
+.graph-tabs,.kg-mode { display:flex; gap:3px; padding:4px; background:#f4f4f4; border-radius:24px; width:max-content }
+.graph-tabs { margin-right:auto }
+.kg-mode { position:absolute; right:10px; top:8px; background:#eaeae8 }
+.window:has(.graph-tabs)>.line {margin-bottom:16px}
+.graph-tabs button,.kg-mode button { border-radius:20px; padding:4px 14px; color:#626262; font-size:var(--label-size) }
+.kg-mode button { font-size:13px; padding:2px 10px }
+.graph-tabs button[aria-pressed=true],.kg-mode button[aria-pressed=true] { background:white; color:#222; box-shadow:0 1px 4px #0001 }
 .kg-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,28%); gap:20px; height:min(560px,65dvh) }
 .kg-plot { position:relative; min-width:0; min-height:0 }
-.kg-plot>small { position:absolute; left:15px; top:12px; color:#727272; pointer-events:none }
+.kg-plot>small { position:absolute; left:15px; top:14px; color:#727272; pointer-events:none }
 .kg-inspector { display:flex; flex-direction:column; gap:12px; align-items:stretch; overflow:auto; padding:10px 6px; font-size:var(--label-size); min-width:0 }
 .kg-inspector>* { flex:none }
 .kg-inspector strong { font-size:calc(var(--ui-size) + 3px); font-weight:560; line-height:1.45 }
@@ -21,6 +25,8 @@ dialog[aria-label="知识图谱"] { width:min(1110px,95vw);max-height:94dvh;bord
 @media(max-width:760px) {
   .kg-panel { grid-template-columns:minmax(0,1fr);height:auto;gap:8px }
   .kg-plot {height:clamp(230px,39dvh,370px)}
+  .kg-plot>small {font-size:12px;left:8px;top:15px}
+  .kg-mode button {padding-inline:7px}
   .kg-inspector {gap:7px}
   dialog[aria-label="知识图谱"] .window {padding:14px}
 }

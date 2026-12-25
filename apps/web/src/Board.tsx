@@ -14,6 +14,7 @@ import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
 import {TopicIndex} from './features/intelligence/TopicIndex.tsx'
+import {PointLayer} from './features/intelligence/PointLayer.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
 import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
@@ -146,7 +147,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     function escape(e:KeyboardEvent){
       if(e.key==='Escape' && !e.isComposing && !document.querySelector('dialog[open]')) closeMap()
     }
-    function header(e:Event){if((e.target as Element).closest('header')) closeMap()}
+    function header(e:Event){if((e.target as Element).closest('header') && !(e.target as Element).closest('.gb-sidebar-trigger')) closeMap()}
     document.addEventListener('keydown',escape)
     document.addEventListener('click',header,true)
     return ()=>{
@@ -520,6 +521,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       <button title="适应全部节点" onClick={()=>route?fitMap(routeSize.current.width,routeSize.current.height):frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
     {showIndex && <TopicIndex initial={root.id} close={()=>setShowIndex(false)}/>}
+    <PointLayer hidden={!!route || !!task || !!choices} exitMap={()=>setRoute(undefined)}/>
     {!route && !!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
