@@ -1,6 +1,7 @@
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {resolvePoint,type KnowledgePoint} from '@gitbrain/runtime'
+import {resolvePoint,type KnowledgePage,type KnowledgePoint} from '@gitbrain/runtime'
+import {QuotePreview,ReadingQuote} from '../document/QuotePreview.tsx'
 import {Icon} from '../../icons.tsx'
 import {Surfaces} from '../convergence/surfaces.ts'
 import {TopicContext} from './client.ts'
@@ -22,7 +23,7 @@ export function PointLayer({hidden,exitMap}:{hidden:boolean;exitMap:()=>void}) {
   const [preview,peek]=useState<PointRequest>()
   const [graph,map]=useState(false)
   const [notice,report]=useState('')
-  const [labels,setLabels]=useState(new Map<string,string>())
+  const [pages,setPages]=useState<KnowledgePage[]>([])
   const exit=useRef(exitMap)
   exit.current=exitMap
   function save(p?:KnowledgePoint) {saved=p;remember(p)}
@@ -50,7 +51,7 @@ export function PointLayer({hidden,exitMap}:{hidden:boolean;exitMap:()=>void}) {
           others=topics.filter(t=>t.id!==id)
           const base=topics.find(t=>t.id===id)
           if(!base) {refresh([]);return}
-          setLabels(new Map(topics.flatMap(t=>t.pages.map(p=>[p.node,p.title]))))
+          setPages(topics.flatMap(t=>t.pages))
           await discover(base,topics,signal,hints=>{if(!signal.aborted) refresh(hints)})
         } catch { /* Optional local suggestions never interrupt writing. */ }
       },e?.type===pointChange?20:720)
@@ -115,11 +116,11 @@ export function PointLayer({hidden,exitMap}:{hidden:boolean;exitMap:()=>void}) {
   function done(){save();close();pick(undefined);report('已建立双链')}
   return <>
     {anchor && !hidden && !picker && <div className="point-pin">
-      <Icon name="links" size={17}/><span>已选「{anchor.quote.slice(0,14)}」 · 划选另一处后点关联</span>
+      <Icon name="links" size={17}/><span>已选「<QuotePreview text={anchor.quote}/>」 · 划选另一处后点关联</span>
       <button aria-label="取消关联起点" onClick={()=>save()}><Icon name="close" size={16}/></button>
     </div>}
     {preview?.rect && preview.matches?.length && !hidden?
-      <PointPreview rect={preview.rect} matches={preview.matches} labels={labels} close={close} done={done}
+      <PointPreview rect={preview.rect} matches={preview.matches} pages={pages} close={close} done={done}
         edit={target=>{close();pick({source:target.from,target})}} graph={()=>{close();map(true)}}/>:null}
     {picker && <PointPicker {...picker} pin={()=>{save(picker.source);pick(undefined)}} close={()=>pick(undefined)} done={done}/>}
     {graph && <TopicIndex graph initial={id} close={()=>map(false)}/>}
@@ -128,11 +129,12 @@ export function PointLayer({hidden,exitMap}:{hidden:boolean;exitMap:()=>void}) {
   </>
 }
 
-function PointPreview({matches,rect,labels,close,done,edit,graph}:{
-  matches:Hint[];rect:DOMRect;labels:Map<string,string>;close:()=>void;done:()=>void;edit:(item:Hint)=>void;graph:()=>void
+function PointPreview({matches,rect,pages,close,done,edit,graph}:{
+  matches:Hint[];rect:DOMRect;pages:KnowledgePage[];close:()=>void;done:()=>void;edit:(item:Hint)=>void;graph:()=>void
 }) {
   const [i,step]=useState(0)
   const item=matches[i]??matches[0]!
+  const target=resolvePoint(item.to,pages)
   const el=useRef<HTMLDivElement>(null)
   const [error,warn]=useState('')
   const task=useRef<AbortController|null>(null)
@@ -180,7 +182,8 @@ function PointPreview({matches,rect,labels,close,done,edit,graph}:{
       {matches.length>1 && <button onClick={()=>step((i+1)%matches.length)}>{i+1}/{matches.length} ›</button>}
       <button aria-label="关闭知识关联" onClick={close}><Icon name="close" size={14}/></button></div>
     <button className="point-target" onClick={()=>{close();jump(item.to)}}>
-      <strong>{labels.get(item.to.node)} ↗</strong><span>{item.to.quote}</span>
+      <strong><QuotePreview text={target?.page.title??''}/> ↗</strong>
+      <span><ReadingQuote text={item.to.quote} start={target?.start} runs={target?.page.runs}/></span>
     </button>
     {error && <p role="alert">{error}</p>}
     <div className="point-actions">

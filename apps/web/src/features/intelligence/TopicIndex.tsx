@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {completedAnswer,requestAssist,semanticTopics,topicMatches,topicVerdict,type TopicMatch,type TopicVerdict} from '@gitbrain/runtime'
 import {Overlay} from '../document/Panels.tsx'
+import {ReadingQuote} from '../document/QuotePreview.tsx'
 import {topicEncoder} from './client.ts'
 import {preferenceEvent} from './preferences.ts'
 import {library,linkPrefix,pair,readLink,readTopic,type IndexedTopic,type Link} from './topics.ts'
@@ -157,7 +158,7 @@ function Evidence({base,other,link,match,changed,close}:{
   return <section className="topic-evidence">
     <div className="topic-target"><strong>{other.title}</strong><a href={'#'+other.id} onClick={close}>打开话题 ↗</a></div>
     <p>{why.join('  /  ') || (linked?'已确认的双链':'手动选择的话题')}</p>
-    {match.excerpts.map((text,i)=><div className="topic-quote" key={i}><small>{i?'对方原文':'起点原文'}</small>{text}</div>)}
+    {match.excerpts.map((text,i)=><div className="topic-quote" key={i}><small>{i?'对方原文':'起点原文'}</small><ReadingQuote text={text}/></div>)}
     {outdated && <p>原文已更新。双链仍保留，旧判断已隐藏。</p>}
     {verdict && <p className="topic-verdict"><b>{verdict.relation}</b>　{verdict.reason}</p>}
     {error && <p role="alert">{error}</p>}

@@ -1,6 +1,9 @@
 import {terms} from '@gitbrain/retrieval'
+import {formulas} from './formulas.ts'
 
-export type KnowledgePage={topic:string;node:string;title:string;text:string}
+// Offsets follow reading text, without Markdown tokens, URLs or editor attributes.
+export type ReadingRun={start:number;end:number;marks:string[]}
+export type KnowledgePage={topic:string;node:string;title:string;text:string;runs?:ReadingRun[]}
 export type KnowledgePoint={topic:string;node:string;quote:string;before:string;after:string}
 export type ResolvedPoint={page:KnowledgePage;start:number;end:number}
 export type PointMatch={from:KnowledgePoint;to:KnowledgePoint;via:'引用'|'共同词'|'语义相近'|'手动'|'模型判断'}
@@ -47,28 +50,53 @@ export function overlaps(a:ResolvedPoint,b:ResolvedPoint) {
   return a.page.node===b.page.node && a.start<b.end && b.start<a.end
 }
 export type Segment={page:KnowledgePage;start:number;text:string}
+function mathSpans(page:KnowledgePage) {
+  const runs=page.runs??[{start:0,end:page.text.length,marks:[] as string[]}]
+  return runs.flatMap(({start,end,marks})=>marks.includes('code')?[]:
+    formulas(page.text.slice(start,end)).map(({index,raw})=>({start:start+index,end:start+index+raw.length})))
+}
+
 export function segments(page:KnowledgePage) {
   const rows:Segment[]=[]
-  for (const line of page.text.matchAll(/[^\n]+/g)) {
-    const value=line[0]
-    let start=0
-    while (start<value.length) {
-      let end=Math.min(value.length,start+320)
-      if (end<value.length) {
-        const stop=value.lastIndexOf('。',end-1)
-        if (stop>start+100) end=stop+1
-        if (/[\uD800-\uDBFF]/.test(value[end-1]!)) end--
-      }
-      const raw=value.slice(start,end)
-      if (raw.trim()) rows.push({page,start:line.index!+start+raw.length-raw.trimStart().length,text:raw.trim()})
-      start=end
+  const {text}=page
+  const spans=mathSpans(page)
+  let next=0
+  // Break at real paragraph boundaries. A display equation may contain
+  // newlines, and an inline equation may cross the usual 320-character cut.
+  for(let start=0;start<text.length;) {
+    while (next<spans.length && spans[next]!.end<=start) next++
+    let end=Math.min(text.length,start+320)
+    const newline=text.slice(start,end).indexOf('\n')
+    if (newline>=0) end=start+newline
+    else if (end<text.length) {
+      const stop=start+text.slice(start,end).lastIndexOf('。')
+      if (stop>start+100) end=stop+1
+      if (/[\uD800-\uDBFF]/.test(text[end-1]!)) end--
     }
+    while (next<spans.length && spans[next]!.end<=end) next++
+    const span=spans[next]
+    if (span && span.start<end) {
+      if (span.end-start<=500) end=span.end
+      else if (span.start>start) end=span.start
+      // An individual formula longer than the point limit cannot be linked.
+      else {start=span.end;continue}
+    }
+    const raw=text.slice(start,end)
+    if (raw.trim()) rows.push({page,start:start+raw.length-raw.trimStart().length,text:raw.trim()})
+    start=end+(text[end]==='\n'?1:0)
   }
   return rows
 }
 export function segmentPoint(s:Segment,keyword?:string) {
   const offset=keyword?s.text.toLowerCase().indexOf(keyword.toLowerCase()):-1
-  if (keyword && offset>=0) return pointAt(s.page,s.start+offset,s.start+offset+keyword.length)
+  if (keyword && offset>=0) {
+    let start=s.start+offset,end=start+keyword.length
+    for(const span of mathSpans(s.page)) {
+      if (span.start<start && span.end>start) start=span.start
+      if (span.start<end && span.end>end) end=span.end
+    }
+    return pointAt(s.page,start,end)
+  }
   return pointAt(s.page,s.start,s.start+s.text.length)
 }
 

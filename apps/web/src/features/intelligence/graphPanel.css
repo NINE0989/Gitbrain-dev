@@ -19,7 +19,7 @@ dialog[aria-label="知识图谱"] { width:min(1110px,95vw);max-height:94dvh;bord
 .kg-actions button,.kg-inspector select { padding:6px 11px; border-radius:14px; background:#efefef; color:#333; border:0 }
 .kg-excerpt { display:block; background:#f6f6f6; padding:12px 14px; border-radius:15px; text-align:left; line-height:1.6; white-space:normal; overflow-wrap:anywhere }
 .kg-excerpt small { display:block; color:#636363; margin-bottom:5px }
-.kg-excerpt span { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
+.kg-excerpt > span { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
 .kg-excerpt:hover { background:#eee }
 .kg-remove { align-self:flex-end; font-size:var(--small-size) }
 @media(max-width:760px) {

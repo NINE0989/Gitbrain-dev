@@ -1,5 +1,6 @@
 import {useMemo,useState} from 'react'
 import {resolvePoint,type KnowledgePoint} from '@gitbrain/runtime'
+import {QuotePreview,ReadingQuote} from '../document/QuotePreview.tsx'
 import {KnowledgeGraph,type GraphEdge} from './KnowledgeGraph.tsx'
 import {connections,jump,notify,unlink,type Connection} from './points.ts'
 import {linkPrefix,pair,readLink,type IndexedTopic} from './topics.ts'
@@ -66,8 +67,8 @@ export function GraphPanel({entries,initial,close,browse}:{
     const live=resolvePoint(p,pages)
     if(!live) return <p>原文已变动，无法定位。</p>
     return <button className="kg-excerpt" onClick={()=>{close();jump(p)}}>
-      <small>{title(p.topic)}{live.page.title!==title(p.topic)?' / '+live.page.title:''} ↗</small>
-      <span>{p.quote}</span>
+      <small><QuotePreview text={title(p.topic)??''}/>{live.page.title!==title(p.topic) && <> / <QuotePreview text={live.page.title}/></>} ↗</small>
+      <span><ReadingQuote text={p.quote} start={live.start} runs={live.page.runs}/></span>
     </button>
   }
   function remove(item:Edge) {
@@ -105,7 +106,7 @@ export function GraphPanel({entries,initial,close,browse}:{
           {!edge.stale && edge.reason && <p>{edge.reason}</p>}
           {edge.point?<>{pointLink(edge.point.from)}{pointLink(edge.point.to)}</>:
             [edge.from,edge.to].map((id,i)=><a key={id} className="kg-excerpt" href={'#'+id} onClick={close}>
-              <small>{title(id)} ↗</small><span>{edge.quotes?.[i]}</span></a>)}
+              <small><QuotePreview text={title(id)??''}/> ↗</small><span><ReadingQuote text={edge.quotes?.[i]??''}/></span></a>)}
           <button className="kg-remove" onClick={()=>remove(edge)}>解除关联</button>
         </>:<p>选中正文，点击「关联」，即可连接另一处知识点。也可以在话题索引里确认整篇文稿的关联。</p>}
       </>:<p>从首页开启话题，写下第一个知识点。</p>}

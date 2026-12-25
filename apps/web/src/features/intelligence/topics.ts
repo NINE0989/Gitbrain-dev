@@ -1,6 +1,6 @@
 import type {JSONContent} from '@tiptap/react'
 import {chunks} from '@gitbrain/retrieval'
-import {topicVerdict,type TopicEntry,type TopicVerdict,type KnowledgePage} from '@gitbrain/runtime'
+import {topicVerdict,type TopicEntry,type TopicVerdict,type KnowledgePage,type ReadingRun} from '@gitbrain/runtime'
 import {latestVersion} from '../../store.ts'
 import {cleanTitle,draftKey,fromHead,loadDraft} from '../document/workspace.ts'
 import {recent} from '../home/recent.ts'
@@ -25,14 +25,29 @@ export function readLink(a:IndexedTopic,b:IndexedTopic):Link|undefined {
   } catch {}
 }
 
-function inline(node:JSONContent):string {
-  if (node.type==='text') return node.text??''
-  if (node.type==='hardBreak') return '\n'
-  return (node.content??[]).map(inline).join('')
-}
-function blocks(node:JSONContent):string[] {
-  if (['paragraph','heading','codeBlock'].includes(node.type??'')) return [inline(node)]
-  return (node.content??[]).flatMap(blocks)
+function readingPage(body:JSONContent) {
+  let text='',first=true
+  const runs:ReadingRun[]=[]
+  function visit(node:JSONContent) {
+    if (!['paragraph','heading','codeBlock'].includes(node.type??'')) {
+      node.content?.forEach(visit)
+      return
+    }
+    if (!first) text+='\n'
+    first=false
+    for (const child of node.content??[]) {
+      if (child.type==='hardBreak') text+='\n'
+      if (child.type!=='text' || !child.text) continue
+      const start=text.length
+      text+=child.text.replace(/data:[^\s)]+/gi,'')
+      const marks=(child.marks??[]).map(mark=>mark.type).filter(name=>['bold','italic','strike','code','link'].includes(name))
+      if (node.type==='codeBlock') marks.push('code')
+      if (node.type==='heading') marks.push('heading')
+      if (text.length>start) runs.push({start,end:text.length,marks})
+    }
+  }
+  visit(body)
+  return {text,runs}
 }
 async function readNode(id:string) {
   const head=await latestVersion(id)
@@ -42,7 +57,7 @@ async function readNode(id:string) {
   const title=cleanTitle(live.title.replace(/data:[^\s)]+/gi,''))
   // Read editor text only. No attachment URLs, hidden marks, prompts, past
   // revisions, branch answers or model instructions enter the topic index.
-  const text=blocks(live.body).join('\n').replace(/data:[^\s)]+/gi,'')
+  const {text,runs}=readingPage(live.body)
   const body=text.trim()
   if (!body && title==='未命名文稿') return
   const header=Array.from(title).slice(0,59).join('')
@@ -53,7 +68,7 @@ async function readNode(id:string) {
     const points=Array.from(part)
     return [header+'\n'+points.slice(0,190).join(''),header+'\n'+points.slice(170).join('')]
   }):[header]
-  return {title,passages,text}
+  return {title,passages,text,runs}
 }
 
 const canvas='gitbrain:canvas:'
@@ -76,7 +91,7 @@ export async function readTopic(id:string,signal:AbortSignal,keys=Object.keys(lo
     const page=await readNode(node).catch(()=>undefined)
     if (!page) continue
     title ||= page.title
-    documents.push({topic:id,node,title:page.title,text:page.text})
+    documents.push({topic:id,node,title:page.title,text:page.text,runs:page.runs})
     pages.push(page.passages)
   }
   if (!pages.length) return

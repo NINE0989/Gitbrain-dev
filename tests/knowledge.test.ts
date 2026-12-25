@@ -32,3 +32,18 @@ test('discovery preserves paragraph and Unicode boundaries, and highlights a con
   assert.equal(phrase,'参数估计')
   assert.equal(segmentPoint(rows.at(-1)!,phrase).quote,phrase)
 })
+
+test('knowledge segments keep display equations and long inline formulas atomic at their original offsets',()=>{
+  const block='$$\n1-\\phi_1 z-\\phi_2 z^2-\\cdots-\\phi_p z^p=0.\n$$'
+  const formula='$\\phi_1\\neq 0$'
+  const text='  第一项\n  '+block+'\n'+'段'.repeat(316)+formula+'结论\n末尾'
+  const rows=segments({...page,text})
+  assert.equal(rows[1]!.text,block)
+  assert.equal(rows[2]!.text,'段'.repeat(316)+formula)
+  assert.equal(segmentPoint(rows[2]!,'phi').quote,formula)
+  for (const row of rows) assert.equal(row.text,text.slice(row.start,row.start+row.text.length))
+  const literal=segments({...page,text:block,runs:[{start:0,end:block.length,marks:['code']}]})
+  assert.equal(literal.length,3)
+  const tooLong='$$'+'x'.repeat(500)+'$$'
+  assert.deepEqual(segments({...page,text:'前'+tooLong+'后'}).map(s=>s.text),['前','后'])
+})

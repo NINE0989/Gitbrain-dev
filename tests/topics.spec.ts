@@ -22,7 +22,7 @@ async function graph(page:Page) {
   await expect(page.locator('.knowledge-graph')).toBeVisible()
 }
 async function selectOpening(page:Page,count:number) {
-  await page.getByLabel('文稿正文').focus()
+  await page.getByLabel('文稿正文').locator('p').first().click({position:{x:5,y:10}})
   await page.keyboard.press('Control+Home')
   await page.keyboard.down('Shift')
   for(let i=0;i<count;i++) await page.keyboard.press('ArrowRight')
@@ -30,6 +30,76 @@ async function selectOpening(page:Page,count:number) {
   await page.getByRole('button',{name:'关联知识点'}).click()
 }
 const verdict={relation:'举例说明',reason:'班级抽样说明如何估计参数。'}
+test('point previews preserve editor formatting and map selections across rendered math back to source',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('gitbrain:semantic','off'))
+  const sent:unknown[]=[]
+  await page.route('**/api/assist',r=>{
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({json:{answer:JSON.stringify(verdict)}})
+  })
+  const math='$\\phi_1\\neq 0$'
+  const block='$$\n1-\\phi_1 z-\\phi_2 z^2-\\cdots-\\phi_p z^p=0.\n$$'
+  const literal='`'
+  await write(page,a,'自回归模型',[
+    '以 $\\mathrm{AR}(1)$ 为例，当 '+math+' 时，**稳态条件**成立。',block,
+    '保留源码 '+literal+math+literal+'。'
+  ].join('\n\n'))
+  await write(page,b,'模型条件','检验假设 '+math+'。')
+  await selectOpening(page,4)
+  const picker=page.getByRole('dialog',{name:'关联知识点'})
+  const options=picker.locator('.point-option')
+  const row=options.filter({hasText:'稳态条件'})
+  await expect(row.locator('.katex')).toHaveCount(2)
+  await expect(row.locator('.point-text')).toHaveCSS('font-size',await page.getByLabel('文稿正文').evaluate(el=>getComputedStyle(el).fontSize))
+  await expect(row.locator('strong')).toHaveText('稳态条件')
+  await expect(options.locator('.math-block .katex-display')).toHaveCount(1)
+  await expect(options.locator('code')).toHaveText(math)
+  await expect(options.locator('code .katex')).toHaveCount(0)
+  await expect(picker.locator('.point-option .math-invalid')).toHaveCount(0)
+
+  const preview=picker.locator('.point-source').nth(1)
+  // Chromium starts a native drag instead of firing mouseup if user-select:all
+  // has already selected the entire formula on pointerdown.
+  const equation=options.locator('.katex-display')
+  await page.evaluate(()=>document.fonts.ready.then(()=>true))
+  await equation.hover()
+  const box=(await equation.boundingBox())!
+  await page.mouse.move(box.x+box.width*.36,box.y+box.height/2)
+  await page.mouse.down()
+  await page.mouse.move(box.x+box.width*.64,box.y+box.height/2,{steps:10})
+  await page.mouse.up()
+  await expect(preview.locator('.math-block')).toHaveAttribute('data-tex-source',block)
+  expect(await equation.evaluate(el=>{
+    const range=getSelection()!.getRangeAt(0)
+    const row=el.closest('.point-text')!
+    return row.contains(range.startContainer) && row.contains(range.endContainer)
+  })).toBe(true)
+  const select=async(includeFormula:boolean)=>row.locator('.point-text').evaluate((el,includeFormula)=>{
+    const range=document.createRange()
+    const bold=el.querySelector('strong')!.firstChild!
+    if (includeFormula) range.setStart(el.querySelectorAll('.katex-html')[1]!.querySelector('.base')!,0)
+    else range.setStart(bold,0)
+    range.setEnd(bold,4)
+    const selection=window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}))
+  },includeFormula)
+  await select(false)
+  await expect(preview.locator('strong')).toHaveText('稳态条件')
+  await expect(preview.locator('.katex')).toHaveCount(0)
+  await select(true)
+  await expect(preview.locator('.katex')).toHaveCount(1)
+  await expect(preview.locator('strong')).toHaveText('稳态条件')
+  await picker.getByText('模型判断',{exact:true}).click()
+  await expect(picker).toContainText(verdict.reason)
+  expect(sent).toEqual([{action:'relate',webMode:'off',excerpts:['检验假设',math+' 时，稳态条件']}])
+  await picker.getByText('建立双链').click()
+  await expect(picker).toBeHidden()
+  await graph(page)
+  await expect(page.locator('.kg-excerpt .katex')).toHaveCount(1)
+})
+
 test('topic links work in both directions, send only visible excerpts, and expire old judgments',async({page})=>{
   const requests:unknown[]=[]
   await page.addInitScript(()=>localStorage.setItem('gitbrain:semantic','off'))
