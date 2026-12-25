@@ -24,7 +24,7 @@ import { integrationTarget } from './features/convergence/integration.ts'
 import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
-import { DisplaySettings } from './DisplaySettings.tsx'
+import { Sidebar } from './features/home/Sidebar.tsx'
 import '@fontsource-variable/google-sans-flex/standard.css'
 import '@fontsource-variable/noto-sans-sc'
 import './style.css'
@@ -359,7 +359,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>
     {!focus && <header>
-      <a className="brand" title="返回首页" aria-label="返回首页" href="#"><span><Icon name="home" size={21}/></span>GitBrain</a>
+      <div className="brand"><Sidebar/>GitBrain</div>
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
@@ -375,7 +375,6 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
           <Icon name="converge"/>{synthesis.task?.review?'预览':'收束'}</button>
       </nav>
       <div className="actions">
-          <DisplaySettings/>
           {insertButton}
           <button disabled={locked} title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
             onClick={toggleSource}>&lt;/&gt;</button>
@@ -390,7 +389,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
-    {focus && <div className="focus-tools"><DisplaySettings/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
+    {focus && <div className="focus-tools"><Sidebar/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
     </>,document.body)}
     <main data-unsaved={changed}>
       {branches.failed && <div className="notice" role="alert">分支未能保存到本机，请先复制需要保留的回答。</div>}

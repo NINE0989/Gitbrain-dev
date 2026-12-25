@@ -1,13 +1,11 @@
 import type { Attachment } from '@gitbrain/runtime'
 import { defaultInstruction, useMedia } from '../media/useMedia.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DisplaySettings } from '../../DisplaySettings.tsx'
+import {Sidebar} from './Sidebar.tsx'
 import { Icon } from '../../icons.tsx'
 import { PasteBridge } from '../bridge/PasteBridge.tsx'
-import { QuotePreview } from '../document/QuotePreview.tsx'
 import {Filament, motionPaused, saveMotion} from './Filament.tsx'
 import type { RecentTopic } from './recent.ts'
-import {TopicIndex} from '../intelligence/TopicIndex.tsx'
 import './home.css'
 
 // Only the embedded build advertises a local model endpoint and parent panel.
@@ -16,12 +14,11 @@ function backToChat() {
   if (inDsh) window.parent.postMessage('gitbrain:back', location.origin)
 }
 
-const DEMO_TITLE = 'GitBrain 产品方案'
 const PROMPT_HINT = '从一句话，展开思路'
 const EMPTY_NOTICE = '先写下一句，再开始起稿。'
 
-export function Brand(){
-  return <div className="brand"><span><Icon name="branch" size={21} /></span>GitBrain</div>
+export function Brand({navigation=false}:{navigation?:boolean}){
+  return <div className="brand">{navigation && <Sidebar/>}GitBrain</div>
 }
 
 function draftPrompt(){
@@ -50,11 +47,7 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
   useEffect(()=>{
     if(inDsh)try{sessionStorage.setItem('gitbrain:dsh:prompt',value)}catch{}
   },[value])
-  const [show, setShow] = useState(false)
-  const [index,setIndex]=useState(false)
   const [notice, setNotice] = useState(false)
-  const menu = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
   const caret = useRef<number | null>(null)
@@ -62,14 +55,6 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
   const hasInput = !!(value.trim() || media.files.length)
   const canSubmit = hasInput && !media.busy
   const mine = recents.filter(row => row.id !== 'demo')
-
-  useEffect(() => {
-    const outside = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node)) setShow(false)
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [])
 
   // The refusal stays until there is something to submit (or the page is left).
   // Adding a space or deleting characters must not silently clear it.
@@ -104,51 +89,15 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
 
   const refuse = notice && !hasInput && !media.busy
 
-  return <div className="home gb-home" onKeyDown={event => {
-    if (event.key !== 'Escape' || !show) return
-    const inside = !!menu.current && menu.current.contains(document.activeElement)
-    setShow(false)
-    if (inside) { event.preventDefault(); trigger.current?.focus() }
-  }}>
+  return <div className="home gb-home">
     <PasteBridge />
-    {index && <TopicIndex close={()=>setIndex(false)}/>}
     <header>
-      <Brand/>
-      <div className="recent" ref={menu}>
-        <button ref={trigger} type="button" aria-expanded={show} aria-controls="gb-recent-panel"
-          onClick={() => setShow(open => !open)}>
-          <Icon name="history" />最近话题<Icon name="down" size={14} />
-        </button>
-        {show && <div className="topics gb-topics" id="gb-recent-panel">
-          <section aria-labelledby="gb-recent-mine">
-            <h3 className="gb-topics-label" id="gb-recent-mine">你的话题</h3>
-            {mine.length === 0
-              ? <p className="gb-topics-empty">还没有自己的话题。</p>
-              : mine.map(row => <a key={row.id} href={'#' + row.id} title={row.title}>
-                <Icon name="page" /><span className="gb-topic-title"><QuotePreview text={row.title} /></span>
-              </a>)}
-          </section>
-          <section className="gb-topics-demo" aria-labelledby="gb-recent-demo">
-            <h3 className="gb-topics-label" id="gb-recent-demo">示例文稿</h3>
-            <a href="#demo" title="示例文稿：GitBrain 产品方案（无需配置模型）"
-              aria-label="示例文稿：GitBrain 产品方案（无需配置模型）">
-              <Icon name="page" />
-              <span className="gb-demo-copy">
-                <span className="gb-demo-title">{DEMO_TITLE}</span>
-                <span className="gb-demo-sub">无需配置模型</span>
-              </span>
-            </a>
-          </section>
-          {!inDsh && <button type="button" className="topic-index-entry"
-            onClick={()=>{setShow(false);trigger.current?.focus();setIndex(true)}}><Icon name="links"/>话题索引</button>}
-        </div>}
-      </div>
+      <Brand navigation/>
       <button type="button" className="motion-toggle" title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>{saveMotion(!paused);setPaused(!paused)}}>
         <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true">
           <path d={paused?'M5 3L17 10L5 17Z':'M5 3h3v14H5zm7 0h3v14h-3z'}/>
         </svg>
       </button>
-      <DisplaySettings />
     </header>
     <main>
       <Filament quiet={hasInput || media.busy} paused={paused}/>

@@ -6,6 +6,7 @@ test('local worker indexes the current draft and typing never calls a remote mod
   await page.route('**/api/assist',route=>{sent++;return route.abort()})
   await page.goto('/#demo')
   await page.getByLabel('继续话题').fill('试用到期')
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('设置').click()
   await page.getByText('智能辅助').click()
   const installed=existsSync('apps/web/public/models/bge-zh-75c43b0/model_int8.onnx')

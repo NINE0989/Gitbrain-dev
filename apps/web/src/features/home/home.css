@@ -19,17 +19,14 @@
 .home.gb-home header .brand,.gb-handoff .brand {
   display:flex;color:var(--gb-ink);font-size:calc(var(--ui-size) + 6px);letter-spacing:-.7px;gap:10px
 }
-.home.gb-home .brand span,.gb-handoff .brand span {
-  background:light-dark(#303030,#f0f0f0);color:light-dark(#fff,#161616);border-radius:50%
-}
-.home.gb-home .recent {margin-left:auto;position:static;color:inherit}
+.gb-handoff .brand {padding-left:46px}
 .home.gb-home header button,.home.gb-home .gb-footer :is(a,button),.home.gb-home .gb-continue {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   padding:0 12px;min-height:44px;border:0;border-radius:11px;
   background:transparent;color:light-dark(#505050,#c7c7c7);font-size:var(--gb-small-size);font-weight:480;text-decoration:none
 }
-.home.gb-home header .settings-button,.home.gb-home header .motion-toggle{width:40px;padding:0}
-.home.gb-home header button:hover,.home.gb-home .recent>button[aria-expanded=true],
+.home.gb-home header .motion-toggle{width:40px;padding:0;margin-left:auto}
+.home.gb-home header button:hover,
 .home.gb-home .gb-footer :is(a,button):hover,.home.gb-home .gb-continue:hover{color:var(--gb-ink);background:var(--gb-wash)}
 .home.gb-home :is(button,a):focus-visible {outline:2px solid var(--gb-focus);outline-offset:2px}
 
@@ -116,105 +113,6 @@
 .home.gb-home .gb-continue {margin:16px auto 0;max-width:100%;color:var(--gb-ink-muted);white-space:nowrap}
 .gb-continue span {max-width:min(380px,45vw);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--gb-ink)}
 
-.home.gb-home .gb-topics {
-  position: absolute;
-  top: 64px;
-  right: calc(clamp(18px, 3vw, 44px) + 58px);
-  z-index: 30;
-  display: block;
-  width: min(320px, calc(100vw - 16px));
-  max-height: min(70dvh, 540px);
-  margin: 0;
-  padding: 10px;
-  overflow: auto;
-  scrollbar-width: thin;
-  border: 1px solid var(--gb-rule);
-  border-radius: 14px;
-  background: var(--gb-paper-raised);
-  box-shadow: 0 18px 44px rgba(35, 33, 31, 0.10), 0 2px 8px rgba(35, 33, 31, 0.05);
-  color: var(--gb-ink);
-  text-align: left;
-}
-
-.home.gb-home .gb-topics section + section {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--gb-rule);
-}
-.home.gb-home .gb-topics .topic-index-entry {
-  justify-content:flex-start; width:100%; margin-top:8px; padding:9px 12px;
-  background:var(--home-control); color:inherit; border-radius:12px;
-}
-
-.home.gb-home .gb-topics-label {
-  margin: 4px 10px;
-  color: var(--gb-ink-muted);
-  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.4);
-  font-weight: 600;
-  line-height: 1.7;
-  letter-spacing: 0.06em;
-}
-
-.home.gb-home .gb-topics-empty {
-  margin: 0 10px;
-  padding: 4px 0 8px;
-  color: var(--gb-ink-muted);
-  font-size: calc(14px + (var(--ui-size, 16px) - 16px) * 0.5);
-  line-height: 1.6;
-}
-
-.home.gb-home .gb-topics a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  color: var(--gb-ink);
-  font-size: calc(15.5px + (var(--ui-size, 16px) - 16px) * 0.55);
-  line-height: 1.5;
-  text-decoration: none;
-}
-
-.home.gb-home .gb-topics a:hover {
-  background: var(--gb-wash);
-  color: var(--gb-ink);
-}
-
-.home.gb-home .gb-topics a:focus-visible {
-  outline: 2px solid var(--gb-focus);
-  outline-offset: -2px;
-}
-
-.home.gb-home .gb-topic-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.home.gb-home .gb-topics a > .gb-demo-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  flex: 1;
-  min-width: 0;
-  gap: 1px;
-  white-space: normal;
-}
-
-.home.gb-home .gb-demo-title {
-  font-weight: 500;
-}
-
-.home.gb-home .gb-demo-sub {
-  color: var(--gb-ink-muted);
-  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.35);
-  line-height: 1.55;
-}
-
-
 .gb-handoff{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;user-select:none;transition:opacity .18s ease-out}
 .gb-handoff.is-leaving{opacity:0}
 .gb-handoff-visual{display:flex;flex-direction:column;align-items:center}
@@ -226,8 +124,7 @@
     --gb-prompt-size:calc(22px + (var(--ui-size) - 16px)*1.05)}
   .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 14px;gap:1px}
   .home.gb-home header .brand,.gb-handoff .brand {font-size:18px;gap:7px}
-  .home.gb-home .brand span,.gb-handoff .brand span{width:28px;height:28px;border-radius:9px}
-  .home.gb-home .gb-topics{right:10px;top:52px}
+  .gb-handoff .brand{padding-left:43px}
   .home.gb-home header button {padding:0 8px;gap:5px}
   .home.gb-home .gb-controls{gap:8px;margin-top:27px}
   .home.gb-home .gb-footer{gap:0 6px}
@@ -238,8 +135,7 @@
   .home.gb-home .gb-controls .gb-key-send,.home.gb-home .gb-button-secondary span{display:none}
   .home.gb-home .gb-controls{gap:16px}
   .home.gb-home .media-shelf .attachment span{max-width:min(14em,50vw)}
-  .home.gb-home header .settings-button,.home.gb-home header .motion-toggle{width:34px}
-  .home.gb-home .recent>button svg:last-child{display:none}
+  .home.gb-home header .motion-toggle{width:34px}
 }
 @media(max-width:370px){
   .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 8px}

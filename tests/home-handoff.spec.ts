@@ -230,6 +230,7 @@ test('returning home allows a fresh submit and starts a new handoff (no replay o
   await field.press('Enter')
   await expect(page.locator('.paper.root input.title')).toHaveValue('第一个话题')
   await expect(page.locator('.gb-handoff')).toHaveCount(0)
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('返回首页').click()
   await page.getByText('保留草稿离开').click()
   await expect(page.getByLabel('开启话题')).toBeFocused()

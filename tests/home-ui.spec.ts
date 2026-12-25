@@ -257,15 +257,16 @@ test('the recent-topics panel separates real entries from the example and keeps 
     localStorage.setItem('gitbrain:recent:' + b.id, JSON.stringify(b))
   }, { a: older, b: newer })
   await page.goto('/')
-  const trigger = page.getByRole('button', { name: '最近话题' })
+  const trigger = page.locator('.gb-sidebar-trigger')
+  await expect(trigger).toHaveAccessibleName('打开侧边栏')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-  const panel = page.locator('#gb-recent-panel')
+  const panel = page.locator('#gb-sidebar')
   await expect(panel).toBeVisible()
 
   const mineSection = panel.locator('section').first()
-  await expect(mineSection.locator('h3')).toHaveText('你的话题')
+  await expect(mineSection.locator('h3')).toHaveText('最近话题')
   const rows = mineSection.locator('a')
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toHaveAttribute('href', '#' + newer.id)
@@ -289,22 +290,22 @@ test('the recent-topics panel separates real entries from the example and keeps 
   await expect(demo).toBeVisible()
   await expect(demo).toHaveAttribute('href', '#demo')
 
-  // Tabbing from the trigger enters the open panel, in time order.
-  await trigger.focus()
+  // Tab from the search box enters the history list in time order.
+  await panel.getByLabel('搜索历史话题').focus()
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => document.activeElement?.getAttribute('href'))).toBe('#' + newer.id)
 
   // Escape closes and returns focus to the trigger when focus was inside the panel.
   await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
+  await expect(panel).toBeHidden()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(trigger).toBeFocused()
 
-  // A pointerdown outside closes too.
+  // Clicking the backdrop dismisses the drawer.
   await trigger.click()
   await expect(panel).toBeVisible()
-  await page.getByLabel('开启话题').click()
-  await expect(panel).toHaveCount(0)
+  await page.mouse.click(600,260)
+  await expect(panel).toBeHidden()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
   // The checkable example title still answers getByText, opens #demo, and never fakes a handoff.
@@ -316,6 +317,39 @@ test('the recent-topics panel separates real entries from the example and keeps 
   expect(assists).toHaveLength(0)
 })
 
+test('sidebar searches across canvases, preserves drafts and supports direct navigation', async ({page}) => {
+  const old='11111111-1111-4111-8111-111111111111'
+  const next='22222222-2222-4222-8222-222222222222'
+  await page.setViewportSize({width:390,height:760})
+  await page.goto('/#'+old)
+  const title=page.getByLabel('文稿标题')
+  await title.fill('向量索引')
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await expect(page.locator('.save-state')).toHaveText('已保存')
+  await page.goto('/#'+next)
+  await title.fill('文稿改写')
+  const side=page.getByRole('button',{name:'打开侧边栏'})
+  const drawer=page.getByRole('dialog',{name:'侧边栏'})
+  await expect(drawer).toHaveCount(0)
+  await side.click()
+  await expect(drawer.locator('[aria-current="page"]')).toHaveText('文稿改写')
+  await expect(drawer.getByRole('button',{name:'设置'})).toBeInViewport()
+  await expect(drawer.getByRole('button',{name:'知识图谱'})).toBeVisible()
+  await drawer.getByLabel('搜索历史话题').fill('向量')
+  await expect(drawer.locator('.gb-history a')).toHaveCount(1)
+  await drawer.getByRole('link',{name:'向量索引'}).click()
+  await page.getByText('继续编辑').click()
+  await expect(title).toHaveValue('文稿改写')
+  await side.click()
+  await drawer.getByRole('link',{name:'向量索引'}).click()
+  await page.getByText('保留草稿离开').click()
+  await expect(title).toHaveValue('向量索引')
+  await side.click()
+  await drawer.getByRole('link',{name:'文稿改写'}).click()
+  await expect(title).toHaveValue('文稿改写')
+  await expect(page.locator('.save-state')).toHaveText('未保存')
+})
+
 test('an empty history says so, and the footer example link opens #demo without a handoff', async ({ page }) => {
   const assists: string[] = []
   await page.route('**/api/assist', route => { assists.push(route.request().url()); return route.abort() })
@@ -325,8 +359,8 @@ test('an empty history says so, and the footer example link opens #demo without 
   await expect(link).toHaveAttribute('href', '#demo')
   await expect(page.locator('.home main a')).toHaveCount(1)
 
-  await page.getByRole('button', { name: '最近话题' }).click()
-  const mine = page.locator('#gb-recent-panel section').first()
+  await page.getByRole('button', { name: '打开侧边栏' }).click()
+  const mine = page.locator('#gb-sidebar section').first()
   await expect(mine).toContainText('还没有自己的话题。')
   await expect(mine.locator('a')).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -471,6 +505,7 @@ test('UI size 20 grows the prompt, help and buttons on desktop and at 390', asyn
   await page.getByLabel('开启话题').fill('先做 Web 原型')
   const small = await fonts()
   await page.getByLabel('开启话题').fill('')
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('设置').click()
   const bigger = page.getByRole('button', { name: '增大界面字号' })
   for (let i = 0; i < 4; i++) await bigger.click()
@@ -582,6 +617,7 @@ test('dark Web settings remain legible at 390 px with a 20 px UI', async ({page}
   await page.emulateMedia({colorScheme:'dark'})
   await page.addInitScript(() => localStorage.setItem('gitbrain:display:1', JSON.stringify({reading:20,ui:20})))
   await page.goto('/')
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('设置').click()
   const settings = page.getByRole('dialog', {name:'设置'})
   await expect(settings).toHaveCSS('color','rgb(238, 238, 238)')

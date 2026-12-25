@@ -227,6 +227,7 @@ test('hovering KaTeX glyphs keeps both axes of canvas movement',async({page})=>{
 test('font sizes are independent of zoom, locally persisted and resettable',async({page})=>{
   await page.goto('/')
   const settings=page.getByRole('button',{name:'设置',exact:true})
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await settings.click()
   const slider=page.getByRole('slider',{name:'正文字号'})
   await expect(slider).toHaveValue('20')
@@ -245,6 +246,7 @@ test('font sizes are independent of zoom, locally persisted and resettable',asyn
   const loaded=await page.evaluate(()=>Array.from(document.fonts).filter(f=>f.status==='loaded').map(f=>f.family))
   expect(loaded.join(' ')).toContain('Google Sans Flex')
   expect(loaded.join(' ')).toContain('Noto Sans SC')
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await settings.click()
   await page.screenshot({path:test.info().outputPath('settings.png'),animations:'disabled'})
   await page.getByLabel('界面字号',{exact:true}).press('End')
@@ -253,6 +255,7 @@ test('font sizes are independent of zoom, locally persisted and resettable',asyn
   await page.setViewportSize({width:390,height:840})
   await page.getByText('完成',{exact:true}).click()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await settings.click()
   await page.getByText('恢复默认').click()
   await page.keyboard.press('Escape')
