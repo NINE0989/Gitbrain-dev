@@ -1,0 +1,16 @@
+.board .scene[inert] {visibility:hidden;pointer-events:none}
+.route-tree,.route-children {display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.route-tree {position:relative;width:max-content;cursor:grab}
+.route-row {display:flex;align-items:center;gap:72px}
+.route-tree svg {position:absolute;overflow:visible;inset:0;width:1px;height:1px;pointer-events:none}
+.route-tree path {stroke:#aaa;stroke-width:1.8;fill:none}
+.route-tree path[data-active=true] {stroke:#305bea;stroke-width:2.5}
+body:has(.board) .route-tree .route-title {
+  width:max-content;max-width:22em;min-width:3em;padding:10px 18px;
+  color:#333;background:#fff;border-radius:15px;font-size:var(--ui-size);
+  font-weight:480;white-space:normal;text-align:start;overflow-wrap:anywhere;
+}
+.route-title > span {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body:has(.board) .route-tree>.route-row>.route-title {background:#383838;color:white;font-size:calc(var(--ui-size) + 2px);font-weight:560}
+body:has(.board) .route-tree .route-title:hover {box-shadow:0 4px 18px #0001}
+.route-title[aria-current=true] {box-shadow:0 0 0 3px #0001}
