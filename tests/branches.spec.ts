@@ -52,7 +52,7 @@ test('hover styles only the chosen branch, survives follow-ups and does not edit
   await bar.getByLabel('背景高亮').click()
   await page.mouse.move(0,0)
   await expect(bar).toBeHidden()
-  await expect(mark).toHaveCSS('background-color','rgb(214, 234, 255)')
+  await expect(mark).toHaveCSS('background-image',/linear-gradient\(rgb\(214, 234, 255\)/)
 })
 
 test('a selection retains Markdown and math, supports multiple turns, reopens without calling a model and can be deleted',async({page})=>{
@@ -66,7 +66,7 @@ test('a selection retains Markdown and math, supports multiple turns, reopens wi
   await page.screenshot({path:test.info().outputPath('branch.png'),animations:'disabled'})
   await expect(mark).toHaveText('用户')
   await page.mouse.move(5,5)
-  await expect(mark).toHaveCSS('background-color','rgb(255, 243, 181)')
+  await expect(mark).toHaveCSS('background-image',/linear-gradient\(rgb\(255, 243, 181\)/)
   await page.keyboard.press('Escape')
   await mark.click()
   await expect(input).toBeFocused()

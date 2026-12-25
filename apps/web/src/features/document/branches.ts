@@ -25,6 +25,7 @@ export const BranchMarks=Extension.create({
           return DecorationSet.create(tr.doc,rows.filter(b=>isActive(tr.doc,b)).map(b=>
             Decoration.inline(b.from,b.to,{class:'branch-mark'+(b.status?' branch-'+b.status:''),'data-branch':b.id,
               'data-tone':b.mark?.tone??'yellow','data-mark':b.mark?.style??'fill',
+              'data-script':/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(b.text)?'cjk':'other',
               'aria-description':b.status==='pending'?'正在生成，点击查看':b.status==='failed'?'生成失败，点击重试':'打开局部分支'})))
         }
       },
