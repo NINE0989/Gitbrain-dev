@@ -678,3 +678,35 @@ test('one sidebar toggle has identical geometry and the workspace reflows beside
     }
   }
 })
+
+test('sidebar width follows a drag and survives navigation, resize and reload', async ({page})=>{
+  await page.setViewportSize({width:1280,height:830})
+  await page.goto('/')
+  const toggle=page.locator('.gb-sidebar-trigger')
+  await toggle.click()
+  const grip=page.getByRole('separator',{name:'调整侧边栏宽度'})
+  const rail=page.locator('#gb-sidebar')
+  const initial=(await rail.boundingBox())!.width
+  const box=(await grip.boundingBox())!
+  await page.mouse.move(box.x+4,360)
+  await page.mouse.down()
+  await page.mouse.move(box.x+84,360,{steps:8})
+  await page.mouse.up()
+  await expect(rail).toHaveCSS('width',(initial+80)+'px')
+  await page.goto('/#demo')
+  await expect(page.locator('.board')).toBeVisible()
+  expect((await boxOf(page,'.board')).x).toBe(initial+80)
+  await grip.press('ArrowLeft')
+  await page.reload()
+  await toggle.click()
+  await expect(rail).toHaveCSS('width',(initial+70)+'px')
+  await page.setViewportSize({width:800,height:810})
+  await expect(rail).toHaveCSS('width','270px')
+  await page.setViewportSize({width:390,height:810})
+  await expect(grip).toBeHidden()
+  await expect(rail).toHaveCSS('width','390px')
+  await page.setViewportSize({width:1280,height:830})
+  await expect(rail).toHaveCSS('width',(initial+70)+'px')
+  await grip.dblclick()
+  await expect(rail).toHaveCSS('width',initial+'px')
+})

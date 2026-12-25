@@ -7,6 +7,14 @@ import {recent, type RecentTopic} from './recent.ts'
 import './sidebar.css'
 
 const inDsh=document.documentElement.dataset.dsh==='true'
+const widthKey='gitbrain:sidebar-width'
+const minWidth=220
+function savedWidth() {
+  try {
+    const value=Number(localStorage.getItem(widthKey))
+    if (value>=minWidth && value<=460) return value
+  } catch { /* Storage may be disabled. */ }
+}
 
 function History({active,close}:{active:string;close:()=>void}) {
   const [query,setQuery]=useState('')
@@ -61,6 +69,24 @@ function History({active,close}:{active:string;close:()=>void}) {
 // going through Topics so switching workspaces respects the draft guard.
 export function Sidebar({active}:{active:string}) {
   const [open,setOpen]=useState(false)
+  const [preferred,setPreferred]=useState(savedWidth)
+  const [viewport,setViewport]=useState(window.innerWidth)
+  const drag=useRef<{id:number;origin:number;start:number;previous?:number}|undefined>(undefined)
+  const maxWidth=Math.min(460,Math.max(minWidth,viewport-530))
+  const clamp=(value:number)=>Math.round(Math.min(maxWidth,Math.max(minWidth,value)))
+  const width=clamp(preferred??Math.min(294,Math.max(230,viewport*.22)))
+  function saveWidth(value?:number) {
+    setPreferred(value)
+    try {
+      if (value===undefined) localStorage.removeItem(widthKey)
+      else localStorage.setItem(widthKey,String(value))
+    } catch { /* The preference still applies until reload. */ }
+  }
+  useEffect(()=>{
+    const resize=()=>setViewport(window.innerWidth)
+    window.addEventListener('resize',resize)
+    return ()=>window.removeEventListener('resize',resize)
+  },[])
   const [graph,setGraph]=useState(false)
   const toggle=useRef<HTMLButtonElement>(null)
   const label=open?'收起侧边栏':'打开侧边栏'
@@ -86,7 +112,8 @@ export function Sidebar({active}:{active:string}) {
       </button>
       <b>GitBrain</b>
     </div>
-    <aside id="gb-sidebar" aria-label="侧边栏" className="gb-sidebar" hidden={!open}>
+    <aside id="gb-sidebar" aria-label="侧边栏" className="gb-sidebar" hidden={!open}
+      style={{width:viewport>=760?width:undefined}}>
       <div className="gb-sidebar-body">
         <a href="#" aria-label="返回首页" title="返回首页" aria-current={!active?'page':undefined} onClick={close}>
           <Icon name="home" size={19}/>首页
@@ -95,6 +122,37 @@ export function Sidebar({active}:{active:string}) {
         {open && <History active={active} close={()=>{if(matchMedia('(max-width:759px)').matches)close()}}/>}
         <DisplaySettings onOpen={close}/>
       </div>
+      {open && viewport>=760 && <div role="separator" aria-label="调整侧边栏宽度" tabIndex={0}
+        aria-orientation="vertical" aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width}
+        className="gb-sidebar-resize" title="拖动调整宽度，双击恢复默认"
+        onDoubleClick={()=>saveWidth()}
+        onKeyDown={e=>{
+          const next={ArrowLeft:width-10,ArrowRight:width+10,Home:minWidth,End:maxWidth}
+          if (!(e.key in next)) return
+          e.preventDefault()
+          saveWidth(clamp(next[e.key as keyof typeof next]))
+        }}
+        onPointerDown={e=>{
+          if(e.button!==0 || !e.isPrimary) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current={id:e.pointerId,origin:e.clientX,start:width,previous:preferred}
+        }}
+        onPointerMove={e=>{
+          const d=drag.current
+          if (d?.id===e.pointerId) setPreferred(clamp(d.start+e.clientX-d.origin))
+        }}
+        onPointerUp={e=>{
+          const d=drag.current
+          if (d?.id!==e.pointerId) return
+          drag.current=undefined
+          if (e.clientX!==d.origin) saveWidth(clamp(d.start+e.clientX-d.origin))
+          else setPreferred(d.previous)
+        }}
+        onLostPointerCapture={()=>{
+          if (drag.current) setPreferred(drag.current.previous)
+          drag.current=undefined
+        }}
+      />}
     </aside>
     {graph && <TopicIndex graph initial={active || undefined} close={()=>setGraph(false)}/>}
   </>
