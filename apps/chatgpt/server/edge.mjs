@@ -28,10 +28,22 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   const ui = page.frameLocator('iframe')
   const field = ui.locator('#question .tiptap')
+  let blurFirst=true
   const sendQuestion = async () => {
-    await field.focus()
-    await field.press('Control+End')
-    for (let i=0;i<5;i++) await field.press('Shift+ArrowLeft')
+    if(blurFirst){
+      blurFirst=false
+      await field.evaluate(el=>{
+        const text=el.querySelector('p').firstChild
+        const start=text.data.indexOf('x > 0')
+        window.getSelection().setBaseAndExtent(text,start+5,text,start)
+        el.blur()
+      })
+      assert.equal(await field.evaluate(el=>document.activeElement===el),false)
+    }else{
+      await field.focus()
+      await field.press('Control+End')
+      for (let i=0;i<5;i++) await field.press('Shift+ArrowLeft')
+    }
     await ui.locator('#quote').getByText('x > 0',{exact:true}).waitFor()
     await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
     await ui.locator('#ask').click()

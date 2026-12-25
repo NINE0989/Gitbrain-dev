@@ -38,7 +38,7 @@ node --test apps/chatgpt/server/*.test.mjs
 
 如果聊天中没有出现组件，可在安装了 stdio.mjs 的同一目录运行 `node local-view.mjs "桌面聊天实测"`，将标题换成目标文稿的完整标题。使用与 STDIO 相同的数据目录和项目配置。打开终端输出的本机地址即可编辑同名文稿中最近写入的一份，保存会修改原稿。仅限可信本机环境，预览一小时后关闭，也可按 Ctrl+C 提前结束。划词后点「生成追问文本」，核对内容后复制到已接入 GitBrain 的原聊天。该模式不会代发消息。用 `node local-edge.mjs` 在临时库验证流程。
 
-STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、home-store.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v12.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
+STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、home-store.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v13.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
 
 ## 在仓库根目录运行 HTTP 演示
 
@@ -62,7 +62,7 @@ npx.cmd --yes @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8791
 1. 点击「@GitBrain 打开例题」并展开全屏。在原题尾部准确选中「x > 0」，输入「改成 x ≥ 0 呢」，发送追问。测试宿主只为该例题提供固定回复。
 2. 检查分支得到 0 和 1，拒绝后原条件不变。再发一次并选择「采纳修改」。原题变为 x ≥ 0，原解答仍为 1。模型返回 linkedAnswer 时，画布展示原解答与建议解答。选择「采用新解答」后解答变为 0 和 1，选择「保留原解答」只保留题目修改。已确认写入可通过手动改回并保存纠正，尚无版本回滚按钮。
 
-v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，当前新开的画布使用 workspace-v12.html。
+v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，当前新开的画布使用 workspace-v13.html。
 3. 返回内联，刷新浏览器，在同一标签页点「重开原画布」。再次打开例题会建立独立工作区。演示宿主在 sessionStorage 中只保留最后一个工作区的访问凭证，关闭标签页后不会自动找回。
 
 ## 数据与宿主边界

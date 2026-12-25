@@ -79,6 +79,23 @@ export function manuscript(id, change, select) {
       if (quote.trim()) select(quote,()=>sourceOffset(editor,value,from,quote))
     }
   })
+  // The host can move focus before ProseMirror handles selectionchange.
+  // Capture plain text in this editor only, leaving formula widgets to mathRange.
+  function captureRange() {
+    if (!source.hidden || !editor.isEditable || editor.view.composing) return
+    const selection = document.getSelection()
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return
+    const range = selection.getRangeAt(0)
+    const {view,state} = editor
+    if (!view.dom.contains(range.startContainer) || !view.dom.contains(range.endContainer)) return
+    const from = view.posAtDOM(range.startContainer,range.startOffset)
+    const to = view.posAtDOM(range.endContainer,range.endOffset)
+    if (from < 0 || to <= from || to > state.doc.content.size) return
+    if (state.selection.from === from && state.selection.to === to) return
+    const quote = state.doc.textBetween(from,to,'\n')
+    if (quote.trim() && quote === range.toString()) select(quote,()=>sourceOffset(editor,value,from,quote))
+  }
+  document.addEventListener('selectionchange',captureRange)
   root.addEventListener('mousedown',e=>{drag=beginDrag(editor,e)})
   root.addEventListener('mouseup',e=>{
     const range = drag && mathRange(editor,drag,e)
@@ -100,7 +117,10 @@ export function manuscript(id, change, select) {
     original = value
   }
   return {
-    destroy:()=>editor.destroy(),
+    destroy() {
+      document.removeEventListener('selectionchange',captureRange)
+      editor.destroy()
+    },
     anchor(branches) {
       const marks = branches.map(b=>mark(editor,value,b)).filter(Boolean)
       editor.view.dispatch(editor.state.tr.setMeta(anchors,DecorationSet.create(editor.state.doc,marks)).setMeta('addToHistory',false))
