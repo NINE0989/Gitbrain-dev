@@ -1,11 +1,11 @@
 import type {JSONContent} from '@tiptap/react'
 import {chunks} from '@gitbrain/retrieval'
-import {topicVerdict,type TopicEntry,type TopicVerdict} from '@gitbrain/runtime'
+import {topicVerdict,type TopicEntry,type TopicVerdict,type KnowledgePage} from '@gitbrain/runtime'
 import {latestVersion} from '../../store.ts'
 import {cleanTitle,draftKey,fromHead,loadDraft} from '../document/workspace.ts'
 import {recent} from '../home/recent.ts'
 
-export type IndexedTopic=TopicEntry & {digest:string}
+export type IndexedTopic=TopicEntry & {digest:string;pages:KnowledgePage[]}
 export type Link={state:'linked'|'dismissed';version:string;verdict?:TopicVerdict;positions?:Record<string,number>}
 export const linkPrefix='gitbrain:topic-link:'
 export function pair(a:IndexedTopic,b:IndexedTopic) {
@@ -25,10 +25,14 @@ export function readLink(a:IndexedTopic,b:IndexedTopic):Link|undefined {
   } catch {}
 }
 
-function plain(node:JSONContent):string {
+function inline(node:JSONContent):string {
   if (node.type==='text') return node.text??''
   if (node.type==='hardBreak') return '\n'
-  return (node.content??[]).map(plain).join('')+(['paragraph','heading','codeBlock'].includes(node.type??'')?'\n':'')
+  return (node.content??[]).map(inline).join('')
+}
+function blocks(node:JSONContent):string[] {
+  if (['paragraph','heading','codeBlock'].includes(node.type??'')) return [inline(node)]
+  return (node.content??[]).flatMap(blocks)
 }
 async function readNode(id:string) {
   const head=await latestVersion(id)
@@ -38,7 +42,8 @@ async function readNode(id:string) {
   const title=cleanTitle(live.title.replace(/data:[^\s)]+/gi,''))
   // Read editor text only. No attachment URLs, hidden marks, prompts, past
   // revisions, branch answers or model instructions enter the topic index.
-  const body=plain(live.body).replace(/data:[^\s)]+/gi,'').trim()
+  const text=blocks(live.body).join('\n').replace(/data:[^\s)]+/gi,'')
+  const body=text.trim()
   if (!body && title==='未命名文稿') return
   const header=Array.from(title).slice(0,59).join('')
   const passages=body?chunks(body).flatMap(part=>{
@@ -48,7 +53,7 @@ async function readNode(id:string) {
     const points=Array.from(part)
     return [header+'\n'+points.slice(0,190).join(''),header+'\n'+points.slice(170).join('')]
   }):[header]
-  return {title,passages}
+  return {title,passages,text}
 }
 
 const canvas='gitbrain:canvas:'
@@ -64,12 +69,14 @@ export async function readTopic(id:string,signal:AbortSignal,keys=Object.keys(lo
     } catch { ids.delete(node) }
   }
   const pages:string[][]=[]
+  const documents:KnowledgePage[]=[]
   let title=''
   for (const node of ids) {
     signal.throwIfAborted()
     const page=await readNode(node).catch(()=>undefined)
     if (!page) continue
     title ||= page.title
+    documents.push({topic:id,node,title:page.title,text:page.text})
     pages.push(page.passages)
   }
   if (!pages.length) return
@@ -78,7 +85,7 @@ export async function readTopic(id:string,signal:AbortSignal,keys=Object.keys(lo
   const bytes=new TextEncoder().encode(JSON.stringify([title,passages]))
   const hash=await crypto.subtle.digest('SHA-256',bytes)
   const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
-  return {id,title,passages,digest}
+  return {id,title,passages,digest,pages:documents}
 }
 export async function library(signal:AbortSignal) {
   const entries:IndexedTopic[]=[]

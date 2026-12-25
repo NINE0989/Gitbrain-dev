@@ -6,9 +6,12 @@ import {topicEncoder} from './client.ts'
 import {preferenceEvent} from './preferences.ts'
 import {library,linkPrefix,pair,readLink,readTopic,type IndexedTopic,type Link} from './topics.ts'
 import './topics.css'
+import {GraphPanel} from './GraphPanel.tsx'
+import {notify,pointPrefix} from './points.ts'
 
-type Props={initial?:string;close:()=>void}
-export function TopicIndex({initial,close}:Props) {
+type Props={initial?:string;graph?:boolean;close:()=>void}
+export function TopicIndex({initial,graph,close}:Props) {
+  const [map,setMap]=useState(!!graph)
   const [rows,setRows]=useState<IndexedTopic[]>()
   const [id,select]=useState(initial)
   const [revision,refresh]=useState(0)
@@ -17,7 +20,7 @@ export function TopicIndex({initial,close}:Props) {
     const task=new AbortController()
     function reload(){setRows(undefined);refresh(n=>n+1)}
     function changed(e:StorageEvent) {
-      if (!e.key || ['gitbrain:recent:','gitbrain:canvas:','gitbrain:recovery:','gitbrain:semantic',linkPrefix].some(prefix=>e.key!.startsWith(prefix))) reload()
+      if (!e.key || ['gitbrain:recent:','gitbrain:canvas:','gitbrain:recovery:','gitbrain:semantic',linkPrefix,pointPrefix].some(prefix=>e.key!.startsWith(prefix))) reload()
     }
     window.addEventListener('storage',changed)
     window.addEventListener(preferenceEvent,reload)
@@ -31,8 +34,13 @@ export function TopicIndex({initial,close}:Props) {
     }
   },[revision])
   const base=rows?.find(row=>row.id===id)??rows?.[0]
-  return createPortal(<Overlay name="话题索引" close={close}>
+  return createPortal(<Overlay name={map?'知识图谱':'话题索引'} close={close}>
+    <div className="graph-tabs">
+      <button aria-pressed={map} onClick={()=>setMap(true)}>知识图谱</button>
+      <button aria-pressed={!map} onClick={()=>setMap(false)}>话题索引</button>
+    </div>
     {failure?<p role="alert">无法读取本机话题，请检查浏览器存储。</p>:!rows?<p role="status">正在读取本机话题…</p>:
+      map?<GraphPanel entries={rows} initial={base?.id} close={close} browse={id=>{select(id);setMap(false)}}/>:
       !base?<p>打开或写下两个话题后，就可以在这里探索它们的联系。</p>:<>
         <div className="topic-source"><label htmlFor="topic-base">以此为起点</label>
           <select id="topic-base" value={base.id} onChange={e=>select(e.target.value)}>
@@ -134,6 +142,7 @@ function Evidence({base,other,link,match,changed,close}:{
           localStorage.setItem(key,JSON.stringify({state:action,version,verdict,positions}))
         }
         setAnswer(undefined)
+        notify()
         changed()
       }
     } catch (err) {
