@@ -24,7 +24,6 @@ import { integrationTarget } from './features/convergence/integration.ts'
 import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
-import { Sidebar } from './features/home/Sidebar.tsx'
 import {useKnowledgePoints} from './features/intelligence/useKnowledgePoints.ts'
 import '@fontsource-variable/google-sans-flex/standard.css'
 import '@fontsource-variable/noto-sans-sc'
@@ -361,7 +360,6 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>
     {!focus && <header>
-      <div className="brand"><Sidebar/>GitBrain</div>
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
@@ -391,8 +389,8 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
-    {focus && <div className="focus-tools"><Sidebar/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
-    </>,document.body)}
+    {focus && <div className="focus-tools">{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
+    </>,document.getElementById('gb-workspace')!)}
     <main data-unsaved={changed}>
       {branches.failed && <div className="notice" role="alert">分支未能保存到本机，请先复制需要保留的回答。</div>}
       {stale && <div className="notice" role="alert">原稿已变化，草稿仍保留。请先导出备份，再核对 v{head.number}。

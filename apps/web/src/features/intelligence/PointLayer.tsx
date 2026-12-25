@@ -138,7 +138,8 @@ function PointPreview({matches,rect,labels,close,done,edit,graph}:{
   const task=useRef<AbortController|null>(null)
   useLayoutEffect(()=>{
     const box=el.current!
-    box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,rect.left+rect.width/2-box.offsetWidth/2))+'px'
+    const edge=document.querySelector('.board')?.getBoundingClientRect().left??0
+    box.style.left=Math.max(edge+8,Math.min(innerWidth-box.offsetWidth-8,rect.left+rect.width/2-box.offsetWidth/2))+'px'
     box.style.top=Math.max(8,rect.top-box.offsetHeight>70?rect.top-box.offsetHeight-7:Math.min(innerHeight-box.offsetHeight-8,rect.bottom+7))+'px'
   })
   useEffect(()=>{

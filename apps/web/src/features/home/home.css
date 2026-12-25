@@ -32,11 +32,11 @@
 
 .home.gb-home main,.gb-handoff-body {
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
-  width:min(760px,calc(100vw - 40px));margin:0 auto;
+  width:min(760px,calc(100% - 40px));margin:0 auto;
   min-height:calc(100dvh - var(--gb-bar));padding:var(--gb-top) 0 36px;
 }
 .home.gb-home .wave,.gb-handoff .wave {
-  width:100vw;height:var(--gb-art);display:block;align-self:center;
+  width:100cqw;height:var(--gb-art);display:block;align-self:center;
   margin:0 0 clamp(6px,1.5dvh,24px);pointer-events:none;flex:none;max-width:none;
 }
 .home.gb-home main{padding-bottom:clamp(12px,3dvh,32px)}
@@ -113,7 +113,7 @@
 .home.gb-home .gb-continue {margin:16px auto 0;max-width:100%;color:var(--gb-ink-muted);white-space:nowrap}
 .gb-continue span {max-width:min(380px,45vw);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--gb-ink)}
 
-.gb-handoff{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;user-select:none;transition:opacity .18s ease-out}
+.gb-handoff{position:absolute;inset:0;z-index:40;overflow:hidden;pointer-events:none;user-select:none;transition:opacity .18s ease-out}
 .gb-handoff.is-leaving{opacity:0}
 .gb-handoff-visual{display:flex;flex-direction:column;align-items:center}
 .gb-handoff-title{font-size:var(--gb-prompt-size);font-weight:520;overflow-wrap:anywhere;text-align:center}
@@ -123,9 +123,7 @@
   .home.gb-home,.gb-handoff{--gb-bar:60px;--gb-art:clamp(128px,32dvh,340px);
     --gb-prompt-size:calc(22px + (var(--ui-size) - 16px)*1.05)}
   .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 14px;gap:1px}
-  .home.gb-home header .brand,.gb-handoff .brand {font-size:18px;gap:7px}
-  .gb-handoff .brand{padding-left:43px}
-  .home.gb-home header button {padding:0 8px;gap:5px}
+    .home.gb-home header button {padding:0 8px;gap:5px}
   .home.gb-home .gb-controls{gap:8px;margin-top:27px}
   .home.gb-home .gb-footer{gap:0 6px}
   .home.gb-home .gb-footer :is(a,button){padding:0 5px;gap:5px}

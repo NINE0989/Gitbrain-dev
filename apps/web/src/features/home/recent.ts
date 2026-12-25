@@ -12,6 +12,7 @@ export function remember(id:string, value:string) {
     let label=title
     try { if(previous && JSON.parse(previous)?.title===copy) label=copy } catch {}
     localStorage.setItem(prefix+id, JSON.stringify({ id, title:label, time: Date.now() }))
+    window.dispatchEvent(new Event('gitbrain:recent'))
   }
   catch { /* The document still has a direct address. */ }
 }

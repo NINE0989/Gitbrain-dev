@@ -1,9 +1,7 @@
-import {useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {createPortal} from 'react-dom'
+import {useEffect, useRef, useState} from 'react'
 import {DisplaySettings} from '../../DisplaySettings.tsx'
 import {Icon} from '../../icons.tsx'
 import {QuotePreview} from '../document/QuotePreview.tsx'
-import {TopicContext} from '../intelligence/client.ts'
 import {TopicIndex} from '../intelligence/TopicIndex.tsx'
 import {recent, type RecentTopic} from './recent.ts'
 import './sidebar.css'
@@ -18,7 +16,12 @@ function History({active,close}:{active:string;close:()=>void}) {
       if (!event.key || event.key.startsWith('gitbrain:recent:')) setItems(recent())
     }
     window.addEventListener('storage',refresh)
-    return ()=>window.removeEventListener('storage',refresh)
+    const changed=()=>setItems(recent())
+    window.addEventListener('gitbrain:recent',changed)
+    return ()=>{
+      window.removeEventListener('storage',refresh)
+      window.removeEventListener('gitbrain:recent',changed)
+    }
   },[])
   const needle=query.trim().normalize('NFKC').toLowerCase()
   const matches=(row:RecentTopic)=>row.title.normalize('NFKC').toLowerCase().includes(needle)
@@ -56,39 +59,43 @@ function History({active,close}:{active:string;close:()=>void}) {
 
 // The navigation lives outside the transformed canvas. Hash changes keep
 // going through Topics so switching workspaces respects the draft guard.
-export function Sidebar() {
-  const active=useContext(TopicContext)
+export function Sidebar({active}:{active:string}) {
   const [open,setOpen]=useState(false)
   const [graph,setGraph]=useState(false)
-  const drawer=useRef<HTMLDialogElement>(null)
+  const toggle=useRef<HTMLButtonElement>(null)
+  const label=open?'收起侧边栏':'打开侧边栏'
   const close=()=>setOpen(false)
-  useLayoutEffect(()=>{
-    if (!open) return
-    const dialog=drawer.current!
-    dialog.showModal()
-    return ()=>dialog.close()
+  useEffect(()=>{
+    if(!open) return
+    function escape(e:KeyboardEvent) {
+      if(e.key!=='Escape' || e.isComposing || document.querySelector('dialog[open]')) return
+      if(!(e.target instanceof Element && e.target.closest('#gb-sidebar,.gb-sidebar-trigger')) &&
+        !matchMedia('(max-width:759px)').matches) return
+      e.stopPropagation()
+      close()
+      toggle.current?.focus({preventScroll:true})
+    }
+    window.addEventListener('keydown',escape,true)
+    return ()=>window.removeEventListener('keydown',escape,true)
   },[open])
   return <>
-    <button type="button" className="gb-sidebar-trigger" title="打开侧边栏" aria-label="打开侧边栏"
-      aria-expanded={open} aria-controls="gb-sidebar" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
-      <Icon name="panel" size={22}/>
-    </button>
-    {createPortal(<dialog id="gb-sidebar" aria-label="侧边栏" className="gb-sidebar" ref={drawer}
-      onCancel={event=>{event.preventDefault();close()}}
-      onClick={event=>{if (event.target===event.currentTarget) close()}}>
+    <div className="brand gb-brand">
+      <button type="button" ref={toggle} className="gb-sidebar-trigger" title={label} aria-label={label}
+        aria-expanded={open} aria-controls="gb-sidebar" onClick={()=>setOpen(v=>!v)}>
+        <Icon name="panel" size={22}/>
+      </button>
+      <b>GitBrain</b>
+    </div>
+    <aside id="gb-sidebar" aria-label="侧边栏" className="gb-sidebar" hidden={!open}>
       <div className="gb-sidebar-body">
-        <div className="gb-sidebar-brand">
-          <button aria-label="收起侧边栏" title="收起侧边栏" onClick={close}><Icon name="panel" size={22}/></button>
-          GitBrain
-        </div>
         <a href="#" aria-label="返回首页" title="返回首页" aria-current={!active?'page':undefined} onClick={close}>
           <Icon name="home" size={19}/>首页
         </a>
         {!inDsh && <button onClick={()=>{close();setGraph(true)}}><Icon name="links" size={19}/>知识图谱</button>}
-        {open && <History active={active} close={close}/>}
+        {open && <History active={active} close={()=>{if(matchMedia('(max-width:759px)').matches)close()}}/>}
         <DisplaySettings onOpen={close}/>
       </div>
-    </dialog>,document.body)}
+    </aside>
     {graph && <TopicIndex graph initial={active || undefined} close={()=>setGraph(false)}/>}
   </>
 }

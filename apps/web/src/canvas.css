@@ -4,7 +4,7 @@ body:has(.board) {
   color:var(--ink); font-family:var(--sans)
 }
 .board {
-  position:fixed; inset:64px 0 0; overflow:clip; cursor:grab; touch-action:none;
+  position:absolute; inset:64px 0 0; overflow:clip; cursor:grab; touch-action:none;
   background:#eeeeee; overscroll-behavior:none
 }
 .board:active,.grip:active { cursor:grabbing }
@@ -251,6 +251,6 @@ body:has(.board) .skeleton span { background-image:linear-gradient(100deg,#eee 3
 }
 .layout-controls button { color:#555; border-radius:14px; gap:6px; font-size:var(--label-size) }
 .layout-controls button[aria-pressed=true] { color:#222; background:#eee }
-@media (max-width:1019px) {
+@container workspace (max-width:1019px) {
   .layout-controls { left:50%; transform:translateX(-50%); bottom:62px; white-space:nowrap }
 }

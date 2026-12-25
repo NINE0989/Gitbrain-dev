@@ -9,6 +9,7 @@ import { recent } from './features/home/recent.ts'
 import {cancelJump} from './features/intelligence/points.ts'
 export { remember } from './features/home/recent.ts'
 import { HomeView } from './features/home/Home.tsx'
+import { Sidebar } from './features/home/Sidebar.tsx'
 import { HomeHandoff, type HandoffPhase } from './features/home/HomeHandoff.tsx'
 
 export type Workspace = { id: string; doc: ReturnType<typeof localDocument>; initial: Version[]; prompt: string; takeFiles?: () => Attachment[] }
@@ -168,7 +169,10 @@ export function Topics({ children }: { children:(workspace:Workspace)=>ReactNode
     </Overlay>}
   </>
   return <>
-    {view}
-    {handoff && !error && <HomeHandoff title={handoff.title} phase={handoff.phase} />}
+    <Sidebar active={id}/>
+    <div id="gb-workspace">
+      {view}
+      {handoff && !error && <HomeHandoff title={handoff.title} phase={handoff.phase} />}
+    </div>
   </>
 }

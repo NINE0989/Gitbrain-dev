@@ -51,7 +51,8 @@ export function MarkPalette({editor,branches}:{editor:Editor;branches:ReturnType
   useLayoutEffect(()=>{
     const el=box.current
     if(!target || !el) return
-    const left=Math.min(innerWidth-el.offsetWidth-8,Math.max(8,target.x-el.offsetWidth/2))
+    const edge=document.querySelector('.board')?.getBoundingClientRect().left??0
+    const left=Math.min(innerWidth-el.offsetWidth-8,Math.max(edge+8,target.x-el.offsetWidth/2))
     const above=target.top-el.offsetHeight-7
     el.style.left=left+'px'
     el.style.top=(above>68?above:target.bottom+7)+'px'

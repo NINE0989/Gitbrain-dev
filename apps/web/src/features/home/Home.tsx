@@ -1,7 +1,6 @@
 import type { Attachment } from '@gitbrain/runtime'
 import { defaultInstruction, useMedia } from '../media/useMedia.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {Sidebar} from './Sidebar.tsx'
 import { Icon } from '../../icons.tsx'
 import { PasteBridge } from '../bridge/PasteBridge.tsx'
 import {Filament, motionPaused, saveMotion} from './Filament.tsx'
@@ -16,10 +15,6 @@ function backToChat() {
 
 const PROMPT_HINT = '从一句话，展开思路'
 const EMPTY_NOTICE = '先写下一句，再开始起稿。'
-
-export function Brand({navigation=false}:{navigation?:boolean}){
-  return <div className="brand">{navigation && <Sidebar/>}GitBrain</div>
-}
 
 function draftPrompt(){
   try{return inDsh?sessionStorage.getItem('gitbrain:dsh:prompt')||'':''}catch{return ''}
@@ -92,7 +87,6 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
   return <div className="home gb-home">
     <PasteBridge />
     <header>
-      <Brand navigation/>
       <button type="button" className="motion-toggle" title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>{saveMotion(!paused);setPaused(!paused)}}>
         <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true">
           <path d={paused?'M5 3L17 10L5 17Z':'M5 3h3v14H5zm7 0h3v14h-3z'}/>

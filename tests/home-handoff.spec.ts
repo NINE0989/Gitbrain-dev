@@ -109,7 +109,7 @@ test('handoff: same-frame T0, real title summary, revealed only after the Board 
     await expect(page.locator('.gb-handoff-visual')).toHaveAttribute('aria-hidden', 'true')
     await expect(page.locator('.gb-handoff [role="status"]')).toHaveAttribute('aria-live', 'polite')
     await expect(page.locator('.gb-handoff')).toHaveCSS('pointer-events', 'none')
-    await expect(page.locator('.gb-handoff')).toHaveCSS('position', 'fixed')
+    await expect(page.locator('.gb-handoff')).toHaveCSS('position', 'absolute')
     await expect(page.locator('.gb-handoff button, .gb-handoff a, .gb-handoff input, .gb-handoff textarea, .gb-handoff select, .gb-handoff [tabindex]')).toHaveCount(0)
     await expect(page.locator('.paper.root input.title')).toHaveValue(expected)
     await expect(page.locator('.progress-label')).toContainText('正在等待回答')

@@ -1,42 +1,56 @@
-.home.gb-home header .gb-sidebar-trigger, body:has(.board) .gb-sidebar-trigger {
-  width:36px; min-height:36px; padding:0; border:0; border-radius:10px;
-  flex:none; color:light-dark(#585858,#cacaca)
+/* One trigger stays anchored while the content and canvas reflow beside it. */
+#root {
+  display:grid; grid-template-columns:0 minmax(0,1fr); align-items:start;
+  min-height:100dvh; overflow-x:clip;
 }
-.gb-sidebar-trigger svg, .gb-sidebar-brand svg { transform:scaleX(-1) }
-.focus-tools .gb-sidebar-trigger { position:fixed; top:13px; left:16px; background:white }
-
-body:has(.gb-sidebar[open]) { overflow:hidden }
-body dialog.gb-sidebar {
-  --paper:light-dark(#fafafa,#1c1c1c);
-  --mark:light-dark(#e8e8e8,#363636);
-  --hover:light-dark(#efefef,#2d2d2d);
-  --muted:light-dark(#696969,#adadad);
-  position:fixed; inset:0 auto 0 0; margin:0; padding:0; border:0; border-radius:0;
-  height:100dvh; max-height:100dvh; width:min(294px,88vw); max-width:100%;
-  color:light-dark(#252525,#f1f1f1); background:var(--paper);
-  box-shadow:6px 0 32px #00000009; animation:none; overscroll-behavior:contain;
+#root:has(.gb-sidebar:not([hidden])) {
+  grid-template-columns:clamp(230px,22vw,294px) minmax(0,1fr)
 }
-dialog.gb-sidebar::backdrop { background:light-dark(#17171716,#0004) }
+#gb-workspace {
+  grid-column:2; grid-row:1; min-width:0; min-height:100dvh;
+  position:relative; container:workspace / inline-size;
+}
+#gb-workspace > p[role=alert] {margin:80px 24px 0}
+#root .gb-brand {
+  position:fixed; z-index:42; left:14px; top:0; height:64px; display:flex;
+  align-items:center; gap:10px; font-size:calc(var(--ui-size) + 5px); color:#252525;
+  color:light-dark(#252525,#f1f1f1)
+}
+#root .gb-brand b {font-weight:700}
+#root .gb-sidebar-trigger {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; min-height:36px;
+  padding:0; border:0; border-radius:10px; color:inherit; background:transparent
+}
+#root .gb-sidebar-trigger:hover {background:#8882}
+#root .gb-sidebar-trigger svg {width:22px;height:22px;transform:scaleX(-1)}
+.gb-sidebar[hidden] ~ #gb-workspace > header {padding-left:182px}
+#root:has(.board.solo):has(.gb-sidebar[hidden]) .gb-brand b {display:none}
+aside.gb-sidebar {
+  --mark:#e8e8e8; --hover:#efefef; --muted:#696969;
+  grid-column:1; grid-row:1; position:sticky; top:0; min-width:0;
+  height:100dvh; overflow:auto; overscroll-behavior:contain;
+  background:#fafafa; color:#252525;
+}
+@supports (color:light-dark(white,black)) {
+  aside.gb-sidebar {
+    --mark:light-dark(#e8e8e8,#363636); --hover:light-dark(#efefef,#2d2d2d);
+    --muted:light-dark(#696969,#adadad);
+    color:light-dark(#252525,#f1f1f1); background:light-dark(#fafafa,#1c1c1c);
+  }
+}
 .gb-sidebar-body {
   display:flex; flex-direction:column; gap:2px; height:100%; min-height:min-content;
-  padding:0 12px max(12px,env(safe-area-inset-bottom));
+  padding:64px 12px max(12px,env(safe-area-inset-bottom));
 }
-.gb-sidebar-body .gb-sidebar-brand {
-  display:flex; align-items:center; gap:10px; min-height:64px; flex:none;
-  font-size:calc(var(--ui-size) + 5px); font-weight:700; letter-spacing:-.7px
-}
-.gb-sidebar .gb-sidebar-brand button {
-  padding:0; justify-content:center; width:36px; min-height:36px; color:var(--muted)
-}
-dialog.gb-sidebar :is(a,button) {
+aside.gb-sidebar :is(a,button) {
   display:flex; align-items:center; justify-content:flex-start; gap:12px; flex:none;
   padding:9px 12px; min-height:42px; line-height:1.45; border:0; border-radius:11px;
   font-size:var(--ui-size); color:inherit; text-decoration:none; white-space:nowrap;
 }
 .gb-sidebar :is(a,button) svg { flex:none }
-dialog.gb-sidebar :is(button,a):hover:not(:disabled) { color:inherit; background:var(--hover) }
-dialog.gb-sidebar a[aria-current] { background:var(--mark) }
-dialog.gb-sidebar :is(button,a):focus-visible { outline:2px solid var(--muted); outline-offset:-2px }
+aside.gb-sidebar :is(button,a):hover:not(:disabled) { color:inherit; background:var(--hover) }
+aside.gb-sidebar a[aria-current] { background:var(--mark) }
+aside.gb-sidebar :is(button,a):focus-visible { outline:2px solid var(--muted); outline-offset:-2px }
 .gb-history-search {
   display:flex; align-items:center; gap:9px; margin:12px 0 4px; padding:8px 12px;
   border-radius:22px; background:var(--hover); color:var(--muted); flex:none
@@ -57,15 +71,21 @@ dialog.gb-sidebar :is(button,a):focus-visible { outline:2px solid var(--muted); 
   letter-spacing:.025em
 }
 .gb-history p { margin-top:0; font-weight:400 }
-dialog.gb-sidebar .gb-history a { font-size:var(--label-size); min-height:40px; margin:1px 0 }
+aside.gb-sidebar .gb-history a { font-size:var(--label-size); min-height:40px; margin:1px 0 }
 .gb-topic-title { display:block; flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .gb-example-copy { min-width:0 }
 .gb-example-copy small { color:var(--muted) }
-@media(prefers-reduced-motion:no-preference) {
-  body dialog.gb-sidebar[open] { animation:gb-drawer .16s cubic-bezier(.22,.65,.25,1) }
-  @keyframes gb-drawer { from { transform:translateX(-100%) } to { transform:translateX(0) } }
+@media(max-width:820px) {
+  #root:has(.board):has(.gb-sidebar[hidden]) .gb-brand b {display:none}
+  .gb-sidebar[hidden] ~ #gb-workspace > header {padding-left:56px}
 }
-@media(max-width:550px) {
-  body:has(.board) .gb-sidebar-trigger { width:30px }
-  .gb-sidebar-body .gb-sidebar-brand { min-height:56px; font-size:19px }
+@media(max-width:759px) {
+  /* Keep the editor mounted and at its original width while showing navigation. */
+  #root:has(.gb-sidebar:not([hidden])) {grid-template-columns:100% 100%;height:100dvh;overflow:clip}
+  .gb-sidebar:not([hidden]) ~ #gb-workspace {visibility:hidden;pointer-events:none}
+}
+@media(max-width:660px) {
+  #root .gb-brand {height:56px;left:8px;font-size:19px}
+  .gb-sidebar[hidden] ~ #gb-workspace > header {padding-left:46px}
+  .gb-sidebar-body {padding-top:56px}
 }

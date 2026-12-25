@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Brand } from './Home.tsx'
 import { Filament } from './Filament.tsx'
 
 export type HandoffPhase = 'holding' | 'revealing'
@@ -20,9 +19,7 @@ export function HomeHandoff({ title, phase }: { title: string; phase: HandoffPha
   }, [phase])
 
   return <div className={'gb-handoff' + (phase === 'revealing' ? ' is-leaving' : '')} data-phase={phase}>
-    <header className="gb-handoff-head" aria-hidden="true">
-      <Brand/>
-    </header>
+    <header className="gb-handoff-head" aria-hidden="true"/>
     <div className="gb-handoff-body">
       <div className="gb-handoff-visual" aria-hidden="true">
         <Filament quiet />

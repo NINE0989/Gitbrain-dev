@@ -17,7 +17,7 @@ async function write(page:Page,id:string,title:string,body:string) {
 }
 const open=(page:Page)=>page.getByRole('button',{name:'话题索引'}).click()
 async function graph(page:Page) {
-  await page.getByRole('button',{name:'打开侧边栏'}).click()
+  if(!await page.locator('#gb-sidebar').isVisible()) await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByRole('button',{name:'知识图谱'}).click()
   await expect(page.locator('.knowledge-graph')).toBeVisible()
 }

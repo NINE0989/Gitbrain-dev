@@ -301,10 +301,12 @@ test('the recent-topics panel separates real entries from the example and keeps 
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(trigger).toBeFocused()
 
-  // Clicking the backdrop dismisses the drawer.
+  // The adjacent workspace stays usable without dismissing navigation.
   await trigger.click()
   await expect(panel).toBeVisible()
   await page.mouse.click(600,260)
+  await expect(panel).toBeVisible()
+  await trigger.click()
   await expect(panel).toBeHidden()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
@@ -329,7 +331,7 @@ test('sidebar searches across canvases, preserves drafts and supports direct nav
   await page.goto('/#'+next)
   await title.fill('文稿改写')
   const side=page.getByRole('button',{name:'打开侧边栏'})
-  const drawer=page.getByRole('dialog',{name:'侧边栏'})
+  const drawer=page.getByRole('complementary',{name:'侧边栏'})
   await expect(drawer).toHaveCount(0)
   await side.click()
   await expect(drawer.locator('[aria-current="page"]')).toHaveText('文稿改写')
@@ -625,5 +627,54 @@ test('dark Web settings remain legible at 390 px with a 20 px UI', async ({page}
   for (const tab of ['显示设置','模型配置','智能辅助']) {
     await settings.getByRole('button',{name:tab}).click()
     expect(await settings.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  }
+})
+
+test('one sidebar toggle has identical geometry and the workspace reflows beside navigation',async({page})=>{
+  for (const width of [1360,1024,820,390]) {
+    await page.setViewportSize({width,height:800})
+    await page.goto('/')
+    const trigger=page.locator('.gb-sidebar-trigger')
+    const panel=page.locator('#gb-sidebar')
+    const geometry=async()=>[await trigger.boundingBox(),await boxOf(page,'.gb-sidebar-trigger svg')]
+    await expect(trigger).toBeVisible()
+    const initial=await geometry()
+    for (const path of ['/', '/#demo']) {
+      if (path!=='/') await page.goto(path)
+      const surface=page.locator(path==='/'?'.gb-home':'.board')
+      await expect(surface).toBeVisible()
+      expect(await geometry()).toEqual(initial)
+      await trigger.click()
+      await expect(panel).toBeVisible()
+      expect(await geometry()).toEqual(initial)
+      expect(await panel.evaluate(el=>getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/)
+      const rail=await boxOf(page,'#gb-sidebar')
+      if (width>=760) {
+        const main=await boxOf(page,path==='/'?'.gb-home':'.board')
+        expect(main.x).toBeCloseTo(rail.x+rail.width,1)
+        expect(main.x+main.width).toBeCloseTo(width,1)
+        if (path==='/') {
+          const input=await boxOf(page,'.home textarea')
+          expect(input.x+input.width/2).toBeCloseTo(main.x+main.width/2,0)
+          await page.getByLabel('开启话题').fill('继续使用首页')
+          await expect(panel).toBeVisible()
+        } else {
+          const controls=await boxOf(page,'.actions')
+          expect(controls.x+controls.width).toBeLessThanOrEqual(width)
+          await expect.poll(async()=> (await boxOf(page,'.paper.root')).width).toBeLessThan(main.width)
+        }
+      } else {
+        expect(rail.width).toBe(width)
+        await expect(surface).toBeHidden()
+      }
+      await trigger.click()
+      await expect(surface).toBeVisible()
+      if (path!=='/') {
+        const switcher=await boxOf(page,'.switch')
+        expect(switcher.width).toBeGreaterThan(72)
+        expect(switcher.x).toBeGreaterThanOrEqual((await boxOf(page,'.gb-sidebar-trigger')).width)
+      }
+      expect(await geometry()).toEqual(initial)
+    }
   }
 })

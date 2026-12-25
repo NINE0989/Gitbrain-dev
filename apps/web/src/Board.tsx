@@ -65,7 +65,8 @@ function readCards(prefix:string,id:string) {
   return [root,...others.sort((a,b)=>(a.order ?? 0)-(b.order ?? 0))]
 }
 function dimensions() {
-  const width=window.innerWidth, height=window.innerHeight-(width<=660?56:64)
+  const width=document.getElementById('gb-workspace')?.clientWidth || window.innerWidth
+  const height=window.innerHeight-(window.innerWidth<=660?56:64)
   return {width,height,w:Math.min(940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
 }
 
@@ -200,10 +201,15 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       return {zoom,x:px+(old.x-px)*zoom/old.zoom,y:py+(old.y-py)*zoom/old.zoom}
     })
   }
-  useEffect(()=>{
-    const resizeBoard=()=>resize(dimensions())
+  useLayoutEffect(()=>{
+    const resizeBoard=()=>{
+      const next=dimensions()
+      resize(prev=>prev.width===next.width && prev.height===next.height?prev:next)
+    }
+    const observer=new ResizeObserver(resizeBoard)
+    observer.observe(stage.current!)
     window.addEventListener('resize',resizeBoard)
-    return ()=>window.removeEventListener('resize',resizeBoard)
+    return ()=>{observer.disconnect();window.removeEventListener('resize',resizeBoard)}
   },[])
   useLayoutEffect(()=>{
     if (focus) return
@@ -295,7 +301,15 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     } else setCamera(center(child))
   },[metrics,focus])
   const pendingOverview=useRef(cards.length>1 && width>=1080)
-  useLayoutEffect(()=>{ if(!route) setCamera(center(selected)) },[size])
+  // Keep the reading position relative to the active node as available width changes.
+  const lastLayout=useRef({size,x:centerX(selected),y:topOf(selected)})
+  useLayoutEffect(()=>{
+    const previous=lastLayout.current
+    const x=centerX(selected),y=topOf(selected)
+    if (previous.size!==size && !route) setCamera(c=>({...c,
+      x:c.x+(previous.x-x)*c.zoom,y:c.y+(previous.y-y)*c.zoom}))
+    lastLayout.current={size,x,y}
+  })
   useLayoutEffect(()=>{
     // Restored children load asynchronously. Fit once after measuring their
     // editors so a short loading placeholder cannot determine the camera.
@@ -345,7 +359,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
         return
       }
       const rect=el.getBoundingClientRect()
-      scale(Math.exp(-e.deltaY*.002),e.clientX-width/2,e.clientY-rect.top-24)
+      scale(Math.exp(-e.deltaY*.002),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-24)
     }
     el.addEventListener('gitbrain:reveal',reveal)
     el.addEventListener('wheel',wheel,{passive:false})
