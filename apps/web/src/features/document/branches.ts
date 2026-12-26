@@ -7,7 +7,7 @@ import type { Scope } from './Manuscript.tsx'
 import type { Turn } from './context.ts'
 
 type Doc=Editor['state']['doc']
-type Job={anchor:Branch; controller:AbortController; input:string; quote:string; excerpt:string; error?:string}
+type Job={expand:boolean; anchor:Branch; controller:AbortController; input:string; quote:string; excerpt:string; error?:string}
 import type { Branch, BranchMark } from '@gitbrain/runtime'
 export type { Branch } from '@gitbrain/runtime'
 
@@ -109,12 +109,12 @@ export function useBranches(editor:Editor,id:string) {
     tasks.current.delete(id)
     setJobs([...tasks.current.values()])
   }
-  function begin(scope:Scope,branch:Branch|undefined,input:string,quote:string,excerpt:string) {
+  function begin(scope:Scope,branch:Branch|undefined,input:string,quote:string,excerpt:string,expand=false) {
     const {from,to,text}=scope
     const anchor=branch ?? {id:crypto.randomUUID(),from,to,text,...context(scope.snapshot,from,to),turns:[],updated:Date.now()}
     const prior=tasks.current.get(anchor.id)
     if (prior && !prior.error) return
-    const job:Job={anchor,input,quote,excerpt,controller:new AbortController()}
+    const job:Job={expand,anchor,input,quote,excerpt,controller:new AbortController()}
     tasks.current.set(anchor.id,job)
     setJobs([...tasks.current.values()])
     return job

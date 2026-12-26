@@ -179,7 +179,11 @@ main:not(:has(.progress)) .prose:has(>p:only-child>br:only-child)::before { cont
 .compose .stop { background:var(--ink) }
 .compose .stop b { width:11px; height:11px; background:currentColor; border-radius:2px }
 .writing { color:var(--accent); font-size:var(--label-size); white-space:nowrap; padding-left:8px }
-.dock .request-error { margin:8px 10px 0; padding:6px 9px 6px 13px; color:#983b37; background:#fff3ee; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--label-size); border-radius:13px }
+.assist .waiting small { color:inherit; font-size:var(--label-size) }
+.assist .waiting .progress { padding-bottom:4px }
+.assist .request-error span,.dock .request-error span { overflow-wrap:anywhere }
+.assist .request-error button,.dock .request-error button { display:inline-flex; align-items:center; gap:5px; flex:none }
+.assist .request-error,.dock .request-error { margin:8px 10px 0; padding:6px 9px 6px 13px; color:#983b37; background:#fff3ee; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--label-size); border-radius:13px }
 .request-error button { font-weight:600; padding:4px 8px }
 .request-error button:hover:not(:disabled) { color:#8b332e; background:#f9dfd6 }
 .document-body { position:relative }

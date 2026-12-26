@@ -18,11 +18,11 @@ export function WritingProgress({writing}:{writing:boolean}) {
     const timer = window.setInterval(()=>setSeconds(Math.floor((Date.now()-start)/1000)),1000)
     return ()=>window.clearInterval(timer)
   },[writing])
-  return <div className="progress" aria-hidden="true">
+  return <div className="progress">
     <div className="progress-label">
       <span className="pulse-bars"><b/><b/><b/><b/><b/></span>
       {writing ? '正在写入正文' : seconds<8 ? '正在等待回答' : '仍在等待模型响应'}
-      {!writing && seconds>=3 && <small>{seconds} 秒</small>}
+      {!writing && seconds>=3 && <small aria-hidden="true">{seconds} 秒</small>}
     </div>
     {!writing && <div className="skeleton"><span/><span/><span/></div>}
   </div>
@@ -128,7 +128,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
   }}>
     {error && <div className="request-error" role="alert">
       <span>{error}</span>
-      <button onClick={()=>void send(input,editor.isEmpty && !!prompt && input===prompt)}>重试</button>
+      <button onClick={()=>void send(input,editor.isEmpty && !!prompt && input===prompt)}><Icon name="retry" size={15}/>重试</button>
     </div>}
     {media.shelf}
     <div className="compose">
@@ -138,7 +138,7 @@ export function useWriter(editor:Editor, draft:Draft, setDraft:Dispatch<SetState
         placeholder={running ? '输入新方向即可暂停…' : status ? '已暂停，接下来想写什么？' : '继续追问，或换个方向…'}
         onCompositionStart={interrupt} onChange={e=>{interrupt(); setError(''); setInput(e.target.value)}}
         onKeyDown={e=>{
-          if (e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key==='Enter' && !e.shiftKey && !e.repeat && e.keyCode!==229 && !e.nativeEvent.isComposing) {
             e.preventDefault()
             if (!running) void send(input.trim())
           }
