@@ -14,7 +14,7 @@ const svg = (name,attrs) => {
   return el
 }
 
-export function canvas(saveLayout) {
+export function canvas(saveLayout,readText) {
   const viewport=$('viewport'), stage=$('stage'), lines=$('lines')
   const papers=new Map()
   const board=viewport.parentElement
@@ -42,7 +42,7 @@ export function canvas(saveLayout) {
     const query=$('search').value.trim().toLowerCase()
     for(const [id,p] of papers){
       if(p.el.classList.contains('pending'))continue
-      const text=p.head.title+' · '+p.body.querySelector('.tiptap').textContent
+      const text=p.head.title+' · '+readText(id)
       if(!text.toLowerCase().includes(query))continue
       const item=document.createElement('button')
       item.textContent=text
@@ -150,7 +150,7 @@ export function canvas(saveLayout) {
       const pref=layout[id] || {}
       p.el.style.width=px(pref.width || defaultWidth(id))
       p.body.hidden=!!pref.collapsed || board.classList.contains('titles')
-      const count=p.body.querySelector('.tiptap')?.textContent.length || 0
+      const count=readText(id).length
       const meter=p.head.querySelector('small')
       if(meter.textContent!==count+' 字') meter.textContent=count+' 字'
       p.fold.title=pref.collapsed?'展开':'收起'
@@ -162,14 +162,29 @@ export function canvas(saveLayout) {
       for(const math of p.body.querySelectorAll('.math-block .katex-html')){
         const block=math.closest('.math-block')
         if(!block.clientWidth || !math.offsetWidth)continue
+        block.classList.remove('wrapped')
         const current=Number(block.style.getPropertyValue('--equation-scale')) || 1
         const ratio=current*(block.clientWidth-3)/math.offsetWidth
+        block.classList.toggle('wrapped',ratio<.72)
         if(ratio<current-.002 || ratio>current+.01){
           const next=Math.max(.72,Math.min(1,ratio)).toFixed(3)
           if(Number(next)!==current)block.style.setProperty('--equation-scale',next)
         }
       }
+      const reading=p.body.querySelector('.reading')
+      const more=p.body.querySelector('.read-more')
+      const full=reading.classList.contains('expanded')
+      reading.classList.toggle('below',reading.scrollHeight-reading.scrollTop>reading.clientHeight+1)
+      more.hidden=p.body.querySelector('.prose').hidden || reading.scrollHeight<=480
+      more.textContent=full?'收起长文':'展开全文'
+      more.setAttribute('aria-expanded',String(full))
       const m=measurePaper(p.el)
+      if(!full && !more.hidden){
+        const top=reading.offsetTop
+        for(const mark of Object.values(m.marks)){
+          mark.offset=Math.min(top+reading.clientHeight,Math.max(top,mark.offset))
+        }
+      }
       m.entry=p.head.offsetHeight/2
       if (p.body.hidden || p.body.querySelector('.prose').hidden) m.marks={}
       measures.set(id,m)
@@ -271,7 +286,7 @@ export function canvas(saveLayout) {
     const el=document.createElement('section')
     el.className=parent?'paper child':'paper'
     el.dataset.id=id
-    el.innerHTML='<header class="grip"><i class="handle"></i><button class="parent" data-icon="undo" title="定位父节点"></button><strong></strong><small></small><button class="reset" title="自动排布" data-icon="board"></button><button class="center-node" title="居中阅读" data-icon="focus"></button><button class="fold collapse" data-icon="down"><span></span></button></header><div class="body"><div class="prose"></div><textarea hidden class="source" aria-label="Markdown 源码"></textarea></div><div class="resizer"></div>'
+    el.innerHTML='<header class="grip"><i class="handle"></i><button class="parent" data-icon="undo" title="定位父节点"></button><strong></strong><small></small><button class="reset" title="自动排布" data-icon="board"></button><button class="center-node" title="居中阅读" data-icon="focus"></button><button class="fold collapse" data-icon="down"><span></span></button></header><div class="body"><div class="reading"><div class="prose document-body"></div></div><button class="read-more" hidden></button><textarea hidden class="source" aria-label="Markdown 源码"></textarea></div><div class="resizer"></div>'
     const head=el.querySelector('header'), body=el.querySelector('.body')
     const reset=head.querySelector('.reset'),fold=head.querySelector('.fold')
     head.querySelector('strong').textContent=title
@@ -299,6 +314,17 @@ export function canvas(saveLayout) {
     head.querySelector('strong').style.cssText='flex:1;min-width:0'
     body.querySelector('.prose').id=id
     body.lastElementChild.id=id+'-source'
+    const reading=body.querySelector('.reading'),more=body.querySelector('.read-more')
+    reading.onscroll=()=>{
+      reading.classList.toggle('below',reading.scrollHeight-reading.scrollTop>reading.clientHeight+1)
+      schedule()
+    }
+    more.onclick=()=>{
+      const full=reading.classList.toggle('expanded')
+      if(!full)reading.scrollTop=0
+      draw()
+      if(!full)focus(id)
+    }
     reset.onclick=()=>saveLayout(id,{position:null})
     fold.onclick=()=>saveLayout(id,{collapsed:!layout[id]?.collapsed})
     el.onclick=e=>{
@@ -335,6 +361,7 @@ export function canvas(saveLayout) {
     papers.set(id,{parent,el,head,body,reset,fold})
     stage.append(el)
     resize.observe(el)
+    resize.observe(body.querySelector('.prose'))
   }
   $('origin').onclick=()=>focus('question')
   $('fit').onclick=()=>draw(true)
@@ -344,6 +371,7 @@ export function canvas(saveLayout) {
   function remove(id) {
     const p=papers.get(id)
     resize.unobserve(p.el)
+    resize.unobserve(p.body.querySelector('.prose'))
     p.el.remove()
     papers.delete(id)
   }

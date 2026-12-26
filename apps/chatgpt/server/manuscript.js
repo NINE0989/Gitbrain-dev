@@ -1,3 +1,5 @@
+import {Outline} from '../../web/src/features/document/Outline.tsx'
+import {CodeReading,mountSections} from './reading.jsx'
 import { Editor, Extension } from '@tiptap/react'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -66,7 +68,7 @@ export function manuscript(id, change, select) {
   const source = document.getElementById(id+'-source')
   let value = '', original = '', baseline, drag
   const editor = new Editor({
-    element:root, extensions:[...documentExtensions,branchMarks], editable:false,
+    element:root, extensions:[...documentExtensions,branchMarks,Outline,CodeReading], editable:false,
     editorProps:{attributes:{role:'textbox','aria-multiline':'true','aria-label':id==='question'?'原题':id==='answer'?'解答':'分支正文'}},
     onUpdate({editor}) {
       value = editor.state.doc.eq(baseline) ? original : markdownOf(editor)
@@ -79,6 +81,7 @@ export function manuscript(id, change, select) {
       if (quote.trim()) selected(from,to,head,quote)
     }
   })
+  const unmount=mountSections(editor,root)
   function selected(from,to,head,quote) {
     select(quote,()=>sourceOffset(editor,value,from,quote),{
       editor,scope:{from,to,head,snapshot:editor.state.doc}
@@ -124,6 +127,7 @@ export function manuscript(id, change, select) {
   return {
     destroy() {
       document.removeEventListener('selectionchange',captureRange)
+      unmount()
       editor.destroy()
     },
     anchor(branches) {

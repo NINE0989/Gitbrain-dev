@@ -11,9 +11,6 @@ button{cursor:pointer;font-size:13px}button:hover{background:#efefe9}button.prim
 textarea{border-color:transparent;background:#fafaf8}::selection,mark{background:#ffefab;color:#272720}
 p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{background:#e3f5df;text-decoration:none}del{background:#ffebe3}
 #review.linked{border-top:1px solid #e4e4df;padding-top:10px}
-.linked #diff{display:none}.linked #before,.linked #after{display:block;padding:8px;border-radius:6px;text-decoration:none}
-.linked #before::before,.linked #after::before{display:block;font-size:12px;color:#555}
-.linked #before::before{content:'原解答'}.linked #after::before{content:'建议解答';margin-top:4px}
 [hidden]{display:none!important}section{min-width:0}
 .tiptap,.source{padding:12px;margin:5px 0 12px;border:1px solid #eeeee9;background:#fafaf8;border-radius:8px;min-height:68px;max-height:50vh;overflow:auto;overflow-wrap:anywhere;line-height:1.7}
 .source{min-height:150px;font:14px/1.6 Consolas,monospace}
@@ -31,7 +28,6 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 .branch-tools button{padding:6px 9px}.branch-tools footer{gap:6px}
 .branch-tools .delete{color:#994635;margin-left:auto}
 .branch-tools #review{padding:4px 0 10px;overflow-wrap:anywhere}
-.branch-tools #review p{max-height:180px;overflow:auto}
 .branch-tools output{display:block;white-space:normal}
 #trash{margin:8px 0}#trash button{margin:4px;max-width:100%;overflow-wrap:anywhere}
 @scope (#workspace) { /*canvas*/ }
@@ -61,7 +57,7 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 <div class="bottom"><label for="prompt">将原题、选区和追问发送给 ChatGPT</label>
 <button class="primary" id="ask" data-icon="arrow" title="发送追问"></button></div></div></div>
 <div id="branch" hidden><p id="state"></p><p id="reply"></p>
-<div id="review" hidden><small id="hint"></small><p><del id="before"></del><span id="diff"> → </span><ins id="after"></ins></p>
+<div id="review" hidden><small id="hint"></small><div class="comparison"><small>− 原文</small><div id="before" class="answer-prose"></div><small>＋ 修改建议</small><div id="after" class="answer-prose"></div></div>
 <footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
 <div id="trash" hidden></div></main>
 <script>/*bundle*/</script></html>

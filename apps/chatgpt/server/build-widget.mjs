@@ -5,5 +5,5 @@ import { widgetHtml } from './index.mjs'
 const dir = join(import.meta.dirname,'dist')
 mkdirSync(dir,{recursive:true})
 const html = widgetHtml()
-writeFileSync(join(dir,'workspace-v15.html'),html)
-console.log('workspace-v15.html', Buffer.byteLength(html), 'bytes')
+writeFileSync(join(dir,'workspace-v16.html'),html)
+console.log('workspace-v16.html', Buffer.byteLength(html), 'bytes')

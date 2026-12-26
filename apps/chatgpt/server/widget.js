@@ -1,3 +1,4 @@
+import {reviewChanges} from './reading.jsx'
 import {positionPrompt} from './interactions.jsx'
 import {mountHome} from './home/inline.jsx'
 import { App } from '@modelcontextprotocol/ext-apps'
@@ -32,7 +33,7 @@ const graph = canvas((card,patch)=>perform(async()=>{
   board.layout=next.layout
   graph.render(board.layout)
   status(dirty().length?'布局已保存，正文尚未保存':'布局已保存')
-},true))
+},true),id=>fields[id]?.read() || '')
 
 function forkButton(b) {
   const button=document.createElement('button')
@@ -249,8 +250,7 @@ function render(next) {
       $('reply').append(forkButton({request:owner}))
     } else if (b.reply && !board.trash?.[owner] && !board.trash?.[b.card]) $('reply').append(forkButton(b))
     $('review').hidden = b.status !== 'review'
-    $('before').textContent = b.quote
-    $('after').textContent = b.replacement || ''
+    if(b.status==='review')reviewChanges(b.quote,b.replacement || '')
   }
   graph.render(board.layout)
   if (previous?.workspace===board.workspace && b && board.cards?.[b.request] && !previous.cards?.[b.request]) {
