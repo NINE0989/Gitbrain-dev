@@ -4,12 +4,27 @@
 
 Windows、Edge 159，分支 feat/chatgpt-plugin。网页结果与受控测试分开列出。
 
+### v23 · 主项目嵌套划词修复
+
+成员 03 在 Windows、Edge 159 上使用 [嵌套划词用例](../../tests/canvas.spec.ts#L37) 的固定回答复测。修复前（d2d9863）两次全量测试均为 117/118，单独复跑也失败 2/2。该问题阻断了从子节点答复继续追问并展开孙节点的操作。
+
+1. 对「自回归模型」划词追问，把后续答复展开为子节点。居中阅读子节点，编辑正文，再划选「条件分布」并输入「直观解释」。
+2. 在答复中拖选「自己解释自己」。预期追问框显示引用并允许继续展开。修复前浮窗向上跳动约 62 像素，鼠标落在文字之外，未出现 `.fork-quote`。
+3. [Anchor.ts](../web/src/features/document/Anchor.ts) 改用靠近选区的一边定位浮窗，使答复高度变化时浮窗向外展开。原测试的鼠标拖选、断言及超时均未修改。
+
+| 复测命令 | 结果 |
+| --- | --- |
+| `npm run test:e2e -- tests/canvas.spec.ts:37 --workers=1 --repeat-each=4` | 4/4 通过，16.9 秒 |
+| `npm run test:e2e -- --workers=3` | 118/118 通过，失败和跳过均为 0，59.7 秒 |
+| `npm run check` | 57/57 通过，类型检查和构建成功 |
+
+本轮验证主项目的 Edge 交互，未覆盖其他浏览器，未重新调用 ChatGPT。
+
 ### v23 · 普通 HTTP 同步验收
 
 - 普通 HTTP 本机 Edge 159 实测通过。运行 `node apps/chatgpt/server/edge.mjs`，演示宿主用固定回答连续重建两次卡片，确认工作区编号一致，刷新重开后保留 4 节点、3 连线和第二份待审建议。未将普通服务暴露到公网。
 - `node --test apps/chatgpt/server/*.test.mjs` 通过 26/26。普通 HTTP 使用临时 SQLite 文件，服务重启后读回 v2 和两条分支。两种 HTTP 服务均拒绝错误版本和已处理请求，错误响应不附带文稿。
 - `npm run check` 通过，57 项测试、类型检查和构建完成。
-- 主项目 `npm run test:e2e` 两轮均为 117/118。单独复跑 `tests/canvas.spec.ts:37` 两次均失败，子节点嵌套划词后未找到 `.fork-quote`。网页源码、共享包、测试、Playwright 配置和依赖锁文件与集成分支 2323684 相同。此项仍待主项目排查，未修改或跳过该用例。
 
 普通 HTTP 与隔离服务均使用 workspace-v23-inline.html。成功提交后，可信宿主通过 _meta 收到同一工作区的组件数据。普通服务仅用于本机单用户环境。Codex STDIO 继续使用原卡片。
 
