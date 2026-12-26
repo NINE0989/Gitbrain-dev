@@ -1,5 +1,19 @@
 # 成员 03 测试报告
 
+## PR #4 · v16 集成复测
+
+在 feat/chatgpt-plugin 保留 v12 至 v16 的五次提交，合入 codex/m0-foundation 的 2323684，合并提交为 6cd1bdf。相对集成分支的改动仅在 apps/chatgpt/。按[运行说明](README.md)安装两组依赖后，在仓库根目录执行以下命令。
+
+| 验证项 | 本次结果 |
+| --- | --- |
+| npm run check | 类型检查、57/57 项测试与构建通过。构建器提示部分依赖的 use client 指令可能不保留。 |
+| npm run test:e2e -- tests/interaction.spec.ts tests/branches.spec.ts --workers=2 | 成员 03 重点回归 14/14 通过。 |
+| node apps/chatgpt/server/build-widget.mjs | 生成 workspace-v16.html。 |
+| node --test apps/chatgpt/server/*.test.mjs | 插件测试 16/16 通过。 |
+| 在 apps/chatgpt/server 下分别用 Node 运行 home-edge.mjs、edge.mjs、local-edge.mjs、canvas-edge.mjs 和 reading-edge.mjs | 五组通过，覆盖首页、回传、编辑、布局和阅读。 |
+
+本轮同步后的验证使用本地测试宿主。下文 Codex 实机记录来自合入 2323684 之前的对应版本。本轮未重新连接 ChatGPT 网页或运行 Web 全量端到端测试。
+
 ## v16 节点阅读与编辑
 
 沿用团队 Outline.tsx 的章节折叠和 convergence/blocks.ts 的块对齐。插件补充代码高亮、复制、长公式换行、长文高度和字符级差异展示。
