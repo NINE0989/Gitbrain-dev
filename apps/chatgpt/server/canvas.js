@@ -21,7 +21,7 @@ export function canvas(saveLayout,readText) {
   // Render the shared icon set once. Graph redraws only move existing DOM.
   const templates=document.createElement('div')
   const root=createRoot(templates)
-  const names=['board','branch','home','focus','down','find','history','save','spark','close','plus','undo','arrow']
+  const names=['board','branch','home','focus','down','find','history','save','spark','close','plus','undo','arrow','converge']
   flushSync(()=>root.render(names.map(name=>createElement(Icon,{name,key:name}))))
   function icons(container) {
     for(const slot of container.querySelectorAll('[data-icon]')){
@@ -31,25 +31,95 @@ export function canvas(saveLayout,readText) {
   }
   icons($('workspace'))
   let active
+  function pathTo(id){
+    const path=new Set()
+    while(papers.has(id) && !path.has(id)){
+      path.add(id)
+      id=papers.get(id).parent
+    }
+    return path
+  }
   function highlight(id){
     active=id
-    for(const edge of lines.children) edge.dataset.active=String(edge.dataset.child===id)
-    for(const [key,p] of papers) p.el.dataset.linked=String(key===id)
-    for(const mark of stage.querySelectorAll('[data-branch]')) mark.dataset.active=String(mark.dataset.branch===id)
+    const path=pathTo(id)
+    for(const edge of lines.children) edge.dataset.active=String(path.has(edge.dataset.child))
+    for(const [key,p] of papers) p.el.dataset.linked=String(path.has(key))
+    for(const mark of stage.querySelectorAll('[data-branch]')) mark.dataset.active=String(path.has(mark.dataset.branch))
+    if(!$('drawer').hidden){
+      for(const item of $('drawer').querySelectorAll('[data-key]')){
+        item.dataset.path=String(path.has(item.dataset.key))
+        item.setAttribute('aria-current',String(item.dataset.key===id))
+      }
+      $('trail').textContent=[...path].reverse().map(key=>papers.get(key).head.title).join(' › ') || '选择节点定位'
+    }
+  }
+  const rail=$('rail')
+  function width(value){
+    const size=Math.min(560,Math.max(260,value))
+    $('drawer').style.width='min('+size+'px,95%)'
+    rail.setAttribute('aria-valuenow',size)
+    try{localStorage.setItem('gitbrain:drawer',String(size))}catch{}
+  }
+  rail.setAttribute('aria-valuemin',260)
+  rail.setAttribute('aria-valuemax',560)
+  try{width(Number(localStorage.getItem('gitbrain:drawer')) || 340)}catch{width(340)}
+  rail.onpointerdown=e=>rail.setPointerCapture(e.pointerId)
+  rail.onpointermove=e=>{
+    if(rail.hasPointerCapture(e.pointerId))width($('drawer').getBoundingClientRect().right-e.clientX)
+  }
+  rail.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+    e.preventDefault()
+    width($('drawer').offsetWidth+(e.key==='ArrowLeft'?20:-20))
+  }
+  function jump(id){
+    drawer(false)
+    focus(id)
+    viewport.focus({preventScroll:true})
   }
   function list(){
     $('list').replaceChildren()
     const query=$('search').value.trim().toLowerCase()
+    const children=new Map()
     for(const [id,p] of papers){
       if(p.el.classList.contains('pending'))continue
+      if(!children.has(p.parent))children.set(p.parent,[])
+      children.get(p.parent).push(id)
+    }
+    const stack=[['question',0]]
+    while(stack.length){
+      const [id,depth]=stack.pop()
+      for(const child of [...(children.get(id)||[])].reverse())stack.push([child,depth+1])
+      const p=papers.get(id)
       const text=p.head.title+' · '+readText(id)
       if(!text.toLowerCase().includes(query))continue
       const item=document.createElement('button')
-      item.textContent=text
-      item.onclick=()=>{drawer(false);focus(id)}
+      item.dataset.key=id
+      item.style.paddingLeft=px(8+Math.min(depth,8)*14)
+      item.textContent=text.slice(0,160)
+      item.title=p.head.title
+      item.onclick=()=>jump(id)
       $('list').append(item)
     }
     if(!$('list').childElementCount)$('list').textContent='没有匹配的节点'
+    map()
+    highlight(active)
+  }
+  function map(){
+    const drawing=svg('svg',{viewBox:'0 0 '+extentX+' '+extentY})
+    for(const [id,g] of geometry){
+      const parent=geometry.get(g.parent)
+      if(parent)drawing.append(svg('line',{x1:parent.x,y1:parent.y+parent.height/2,x2:g.x,y2:g.y+g.height/2}))
+    }
+    for(const [id,g] of geometry){
+      const node=svg('rect',{x:g.x-g.width/2,y:g.y,width:g.width,height:g.height,rx:18,'data-key':id})
+      const title=svg('title',{})
+      title.textContent=papers.get(id).head.title
+      node.append(title)
+      node.onclick=()=>jump(id)
+      drawing.append(node)
+    }
+    $('map').replaceChildren(drawing)
   }
   function drawer(show){
     $('drawer').hidden=!show
@@ -224,7 +294,6 @@ export function canvas(saveLayout,readText) {
       edges.push(group)
     }
     lines.replaceChildren(...edges)
-    highlight(active)
     const initial=first
     if ((fit || first) && viewport.clientWidth && w) {
       zoom=Math.min(1,Math.max(.68,(viewport.clientWidth-12)/w))
@@ -233,6 +302,8 @@ export function canvas(saveLayout,readText) {
     }
     extentX=w
     extentY=h
+    if(!$('drawer').hidden)map()
+    highlight(active)
     project()
     if(fit){
       const roomX=viewport.clientWidth-84-w*zoom

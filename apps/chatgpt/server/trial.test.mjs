@@ -21,7 +21,9 @@ test('临时服务仅允许随机路径，拒绝访问演示页面与磁盘数�
   }
   assert.equal((await fetch(url + path, { headers:{ Origin:'https://example.com' } })).status,403)
   await client.connect(new StreamableHTTPClientTransport(new URL(url + path)))
-  assert.equal((await client.listTools()).tools.length,15)
+  const {tools}=await client.listTools()
+  assert.equal(tools.length,16)
+  assert.deepEqual(tools.find(t=>t.name==='record_decision')._meta.ui.visibility,['app'])
   const result = await client.callTool({ name:'open_workspace',
     arguments:{ title:'例题', question:'x² = x，x > 0', answer:'x = 1' } })
   assert.equal(result._meta.board.answer,'x = 1')

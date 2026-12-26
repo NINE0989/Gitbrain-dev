@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v16.html'
+const uri = 'ui://gitbrain/workspace-v19.html'
 const descriptions = {
   open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
   get_home:'只读恢复当前 GitBrain 首页或文稿',
@@ -23,13 +23,14 @@ const descriptions = {
   reset_positions:'恢复画布自动排布，保留宽度与折叠状态',
   layout_node: '保存节点位置、宽度或折叠状态',
   save_document: '保存指定文稿',
-  begin_branch: '创建划词分支',
+  begin_branch: '创建划词或收束分支',
+  record_decision:'确认、修订或撤回工作区决策，不改正文',
   decide_proposal: '在原画布确认或拒绝'
 }
 export function createMcp(store, html, trace = () => {}) {
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v16')
+    trace('resource/read workspace-v19')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -74,7 +75,7 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v16.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v19.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
@@ -86,7 +87,7 @@ export function widgetHtml() {
   return readFileSync(join(dir,'widget.html'), 'utf8')
     // Scope the web reading surface to the widget, leaving Home and its handoff untouched.
     .replace('/*canvas*/', () => readFileSync(join(dir,'../../web/src/canvas.css'),'utf8').replaceAll('body:has(.board)',':scope'))
-    .replace('/*inline*/', () => readFileSync(join(dir,'inline-canvas.css'),'utf8'))
+    .replace('/*inline*/', () => readFileSync(join(dir,'../../web/src/features/convergence/converge.css'),'utf8')+'\n'+readFileSync(join(dir,'inline-canvas.css'),'utf8'))
     .replace('/*styles*/', () => css)
     .replace('/*bundle*/', () => script.replaceAll('</script', '<\\/script'))
 }

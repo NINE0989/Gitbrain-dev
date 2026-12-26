@@ -183,3 +183,84 @@ test('AI 回传自动生成唯一分支，删除与恢复不改正文，过期�
   assert.deepEqual(restored.cards,first.cards)
   assert.throws(()=>run('decide_proposal',decision))
 })
+
+test('收束限制来源，移除来源后旧提案不能写入',t=>{
+  const {run,access,stage}=setup(t)
+  run('stage_proposal',stage)
+  const args={...access,node:'answer',revision:0,start:0,quote:sample.answer,prompt:'收束'}
+  for(const sources of [['answer'],[stage.request,stage.request],[access.key]]){
+    assert.throws(()=>run('begin_branch',{...args,sources}))
+  }
+  const branch=run('begin_branch',{...args,sources:[stage.request]}).branches.at(-1)
+  run('stage_proposal',{...args,request:branch.request,reply:'整理完成',replacement:'建议'})
+  const board=run('archive_branch',{...access,request:stage.request,revision:0,restore:false})
+  assert.equal(board.branches.at(-1).status,'stale')
+  assert.throws(()=>run('decide_proposal',{...args,request:branch.request,accept:true}),/过期/)
+  assert.equal(run('get_workspace',access).answer,sample.answer)
+})
+
+test('取消收束使迟到的回答过期，审阅编辑仅作用于收束目标',t=>{
+  const {run,access,stage}=setup(t)
+  run('stage_proposal',stage)
+  const args={...access,node:'answer',revision:0,start:0,quote:sample.answer,prompt:'收束',sources:[stage.request]}
+  const start=()=>({...args,request:run('begin_branch',args).branches.at(-1).request,reply:'说明',replacement:'模型建议'})
+  const first=start()
+  run('decide_proposal',{...first,cancel:true,accept:false})
+  assert.throws(()=>run('stage_proposal',first),/过期/)
+  const next=start()
+  run('stage_proposal',next)
+  const saved=run('decide_proposal',{...next,edited:'手动调整后的建议',accept:true})
+  assert.equal(saved.answer,'手动调整后的建议')
+  assert.equal(saved.branches.at(-1).generated,'模型建议')
+  assert.equal(saved.cards[stage.request].body,stage.reply)
+  assert.equal(saved.revision,1)
+})
+
+test('新节点确认幂等，来源保留，可归档恢复',t=>{
+  const {run,access,stage}=setup(t)
+  run('stage_proposal',stage)
+  const base={...access,node:'answer',revision:0,start:0,quote:sample.answer,prompt:'综合',sources:[stage.request],createNode:true}
+  const {request}=run('begin_branch',base).branches.at(-1)
+  run('stage_proposal',{...base,request,reply:'说明',replacement:'综合结果'})
+  assert.equal(run('get_workspace',access).cards[request],undefined)
+  const decision={...base,request,accept:true,title:'独立文稿'}
+  const saved=run('decide_proposal',decision)
+  assert.deepEqual(run('decide_proposal',decision),saved)
+  assert.equal(saved.answer,sample.answer)
+  assert.deepEqual(saved.cards[request].sources,['answer',stage.request])
+  assert.equal(saved.revision,1)
+  const archive={...access,request,revision:1,restore:false}
+  assert.equal(run('archive_branch',archive).cards[request],undefined)
+  assert.equal(run('archive_branch',{...archive,restore:true}).cards[request].body,'综合结果')
+})
+
+test('手写不发模型请求，不得覆盖待审或接受模型回填',t=>{
+  const {run,access,stage,decision}=setup(t)
+  const args={...access,node:'answer',revision:0,start:0,quote:sample.answer,prompt:'手写',manual:true,sources:[]}
+  assert.throws(()=>run('begin_branch',args),/当前提案/)
+  run('stage_proposal',stage)
+  run('decide_proposal',{...decision,accept:false})
+  const b=run('begin_branch',args).branches.at(-1)
+  assert.equal(b.status,'review')
+  assert.throws(()=>run('stage_proposal',{...stage,node:'answer',request:b.request}),/过期/)
+  const saved=run('decide_proposal',{...args,request:b.request,accept:true,edited:'纯手写'})
+  assert.equal(saved.answer,'纯手写')
+  assert.equal(saved.question,sample.question)
+})
+
+test('决策日志独立校验并发，修订与撤回不覆盖历史或原文',t=>{
+  const {run,access}=setup(t)
+  const args={...access,nodes:['question','answer'],revision:0,logSize:0,value:'决定',reason:'理由'}
+  const first=run('record_decision',args)
+  assert.throws(()=>run('record_decision',args),/刷新/)
+  const decision=first.decisions[0].id
+  const changed=run('record_decision',{...args,decision,nodes:['answer'],logSize:1,value:'修订'})
+  assert.equal(changed.decisions[1].scope,'global')
+  const after=run('record_decision',{...args,decision,logSize:2,withdraw:true})
+  assert.deepEqual(after.decisions.map(d=>d.revision),[1,2,3])
+  assert.equal(after.decisions[0].value,'决定')
+  assert.equal(after.decisions[2].status,'withdrawn')
+  assert.equal(after.revision,0)
+  assert.equal(after.answer,sample.answer)
+  assert.throws(()=>run('record_decision',{...args,decision,logSize:3}),/决策已变化/)
+})

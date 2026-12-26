@@ -18,13 +18,15 @@ export const schemas = {
   open_workspace: { title: z.string().min(1).max(160), question: text, answer: text },
   get_workspace: { ...access, rendered:z.array(z.enum(['tiptap','katex','code','heading','canvas','edges','branch','controls','child'])).max(9).optional() },
   save_document: { ...access, ...target, card:id.optional(), body: text },
-  begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text },
+  begin_branch: { ...access, ...target, card:id.optional(), start: z.int().nonnegative(), quote: text, prompt: text, sources:z.array(cardId).max(100).optional(), manual:z.boolean().optional(), createNode:z.boolean().optional() },
+  record_decision: { ...access, revision:target.revision, logSize:z.int().nonnegative(), nodes:z.array(cardId).min(1).max(101),
+    decision:id.optional(), withdraw:z.boolean().optional(), value:text.optional(), reason:text.optional() },
   fork_node: { ...access, request:id },
   archive_branch: { ...access, request:id, revision:target.revision, restore:z.boolean() },
   reset_positions: { ...access },
   layout_node: { ...access, card:cardId, collapsed:z.boolean().optional(), width:z.int().min(280).max(800).optional(), position:position.nullable().optional() },
   stage_proposal: { workspace: id, ...target, request: id, reply: text, replacement: text, linkedAnswer: text.optional() },
-  decide_proposal: { ...access, ...target, request: id, accept: z.boolean() }
+  decide_proposal: { ...access, ...target, request: id, accept: z.boolean(), edited:text.optional(), title:z.string().trim().min(1).max(120).optional(), cancel:z.boolean().optional() }
 }
 
 export function createStore(file, user, project) {
@@ -49,10 +51,32 @@ export function createStore(file, user, project) {
     const stage = name === 'stage_proposal'
     if (!board || (!stage && a.key !== board.key)) throw Error('工作区不可用')
     if (name === 'get_workspace') return board
+    if(name==='record_decision'){
+      const log=board.decisions ??= []
+      if(board.revision!==a.revision || log.length!==a.logSize)throw Error('文稿或决策已变化，请刷新后核对')
+      const prior=log.findLast(entry=>entry.id===a.decision)
+      if((a.decision && prior?.status!=='active') || (a.withdraw && !prior))throw Error('决策已变化')
+      if(a.withdraw){
+        log.push({...prior,status:'withdrawn',timestamp:Date.now(),revision:prior.revision+1})
+      }else{
+        if(!a.value?.trim() || !a.reason?.trim())throw Error('请填写决定和理由')
+        if(new Set(a.nodes).size!==a.nodes.length)throw Error('来源重复')
+        const sources=a.nodes.map(node=>{
+          const label=node==='question'?'原题':node==='answer'?'解答':board.cards?.[node]?.title
+          if(!label)throw Error('来源已移除，请刷新')
+          return {node,label,revision:board.revision}
+        })
+        log.push({id:prior?.id??randomUUID(),documentId:board.workspace,node:prior?.node??a.nodes[0],sources:prior?.sources??sources,
+          scope:prior?.scope??(sources.length>1?'global':'node'),status:'active',value:a.value.trim(),reason:a.reason.trim(),
+          timestamp:Date.now(),revision:(prior?.revision??0)+1})
+      }
+      write.run(scope,board.workspace,JSON.stringify(board))
+      return board
+    }
     const branch = board.branches.find(b => b.request === a.request)
     // Layout has no authority over manuscript text or review versions.
     function materialize() {
-      if (!branch?.reply || branch.linkedTo) throw Error('该分支没有可展开的回答')
+      if (!branch?.reply || branch.linkedTo || branch.sources) throw Error('该分支没有可展开的回答')
       if (branch.card && !board.cards?.[branch.card]) throw Error('请先恢复上级分支')
       if (board.trash?.[a.request]) throw Error('请从历史恢复分支')
       board.cards ??= {}
@@ -84,7 +108,7 @@ export function createStore(file, user, project) {
         delete from[key]
       }
       if (!a.restore) for (const b of board.branches) {
-        if ((affected.has(b.request) || affected.has(b.linkedTo) || affected.has(b.card)) &&
+        if ((affected.has(b.request) || affected.has(b.linkedTo) || affected.has(b.card) || b.sources?.some(id=>affected.has(id))) &&
             ['waiting','review'].includes(b.status)) b.status='stale'
       }
       write.run(scope,board.workspace,JSON.stringify(board))
@@ -108,6 +132,14 @@ export function createStore(file, user, project) {
     const current = card ? board.cards[card].body : board[a.node]
     if (name === 'decide_proposal' || stage) {
       if (!branch || branch.node !== a.node || branch.revision !== a.revision) throw Error('分支不匹配')
+      if (!stage && a.cancel) {
+        if (!branch.sources || a.accept || a.edited || !['waiting','review'].includes(branch.status))
+          throw Error('请求已结束，请刷新')
+        branch.status='stale'
+        write.run(scope,board.workspace,JSON.stringify(board))
+        return board
+      }
+      if (!stage && a.edited && (!a.accept || !branch.sources)) throw Error('仅可编辑收束结果')
       if (!stage && branch.status === (a.accept ? 'accepted' : 'rejected')) return board
       if (branch.status !== (stage ? 'waiting' : 'review')) throw Error('提案已处理或过期')
     }
@@ -118,7 +150,7 @@ export function createStore(file, user, project) {
       else board[a.node] = text.parse(body)
       // Preserve exact offsets for unaffected anchors. Never guess among duplicates.
       for (const b of board.branches) {
-        if (b.node !== a.node || b.card !== card || b.linkedTo || b.detached) continue
+        if (b.createNode || b.node !== a.node || b.card !== card || b.linkedTo || b.detached) continue
         if (b === branch) {
           b.anchor = {start:b.start,quote:b.replacement}
           continue
@@ -138,22 +170,50 @@ export function createStore(file, user, project) {
     if (name === 'save_document') replace(a.body)
     if (name === 'begin_branch') {
       if (!matches(a)) throw Error('请重新划选正文')
+      if(a.manual && board.branches.some(b=>['waiting','review'].includes(b.status)))throw Error('请先处理当前提案')
+      if ((a.createNode && !a.sources?.length) || (a.manual && !a.sources) ||
+          (a.sources && !a.sources.length && !a.manual)) throw Error('请核对收束来源')
+      if (a.sources) {
+        const unique=new Set(a.sources)
+        if (unique.size!==a.sources.length || unique.has(card || a.node) || a.start || a.quote!==current)
+          throw Error('请重新选择收束目标和来源')
+        let size=current.length
+        for (const id of unique) {
+          const body=id==='answer' || id==='question' ? board[id] : board.cards?.[id]?.body
+          if (!body) throw Error('来源节点已移除，请刷新')
+          size+=body.length
+        }
+        if (!a.manual && size>32000) throw Error('收束内容过长，请减少来源节点')
+      }
       for (const b of board.branches) {
         if (['waiting','review'].includes(b.status)) b.status = 'stale'
       }
       const { node, revision, start, quote, prompt } = a
-      board.branches.push({ node, revision, start, quote, prompt, ...(card ? {card} : {}), request: randomUUID(), status: 'waiting' })
+      board.branches.push({ node, revision, start, quote, prompt, ...(a.sources ? {sources:a.sources} : {}), ...(card ? {card} : {}), request: randomUUID(),
+        ...(a.createNode?{createNode:true}:{}),
+        ...(a.manual?{manual:true,status:'review',replacement:a.createNode?'':quote}:{status:'waiting'}) })
     }
     if (stage) {
       Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: 'review' })
-      materialize()
-      if (a.node === 'question' && a.replacement !== branch.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
+      if (!branch.sources) materialize()
+      if (!branch.createNode && a.node === 'question' && a.replacement !== branch.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
         branch.linkedAnswer = a.linkedAnswer
       }
     }
     if (name === 'decide_proposal') {
+      if (a.edited && branch.replacement!==a.edited) {
+        branch.generated=branch.replacement
+        branch.replacement=a.edited
+        delete branch.linkedAnswer
+      }
       branch.status = a.accept ? 'accepted' : 'rejected'
-      if (a.accept && branch.quote !== branch.replacement) {
+      if (a.accept && branch.createNode) {
+        const parent=card || a.node
+        board.cards ??= {}
+        board.cards[branch.request]={parent,title:a.title || '画布整理',body:text.parse(branch.replacement),
+          sources:[parent,...branch.sources],sourceRevision:board.revision}
+        board.revision++
+      } else if (a.accept && branch.quote !== branch.replacement) {
         replace(current.slice(0, branch.start) + branch.replacement + current.slice(branch.start + branch.quote.length))
         // Bind the second review to the new question version in the same transaction.
         if (a.node === 'question' && branch.linkedAnswer) {
