@@ -45,7 +45,7 @@ export function createStore(file, user, project) {
     write.run(scope,board.workspace,JSON.stringify(board))
     return board
   }
-  function run(name, input) {
+  function run(name, input, resume) {
     const a = z.object(schemas[name]).parse(input)
     if(name==='get_home') return home(name,{...a,action:'read'})
     if (name==='open_workspace') return create(a)
@@ -232,15 +232,15 @@ export function createStore(file, user, project) {
       }
     }
     write.run(scope, board.workspace, JSON.stringify(board))
-    return stage ? { staged: true } : board
+    return stage && !resume ? { staged: true } : board
   }
   // Codex may start several stdio processes against the same local database.
   // Serialize the revision check and write, including decisions on old branches.
-  function execute(name, input) {
+  function execute(name, input, {resume = false} = {}) {
     if (name === 'get_workspace' || name==='get_home') return run(name, input)
     db.exec('BEGIN IMMEDIATE')
     try {
-      const result = run(name, input)
+      const result = run(name, input, resume)
       db.exec('COMMIT')
       return result
     } catch (error) {

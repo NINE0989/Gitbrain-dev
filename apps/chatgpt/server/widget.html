@@ -1,5 +1,16 @@
 <!doctype html>
 <html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<div id="boot" role="status" style="padding:18px;font:15px system-ui;color:#333;background:#fafaf8">GitBrain · 正在连接画布…
+<button hidden id="reloadBoard" onclick="location.reload()">重新加载画布</button></div>
+<script>
+setTimeout(function(){
+  const boot=document.getElementById('boot')
+  if (!boot.hidden) {
+    boot.firstChild.textContent='未能连接画布，请重新加载。若仍为空白，请刷新当前聊天。 '
+    document.getElementById('reloadBoard').hidden=false
+  }
+},12000)
+</script>
 <style>
 /*styles*/
 *{box-sizing:border-box}body{margin:0;padding:16px;background:#fafaf8;color:#292927;font:15px/1.55 system-ui}
@@ -35,6 +46,8 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 </style>
 <div id="home"></div>
 <main id="workspace">
+<div id="recovery" hidden role="status"><span id="reason"></span>
+<button id="checkReply">检查回复</button><button id="retryReply">重新发送追问</button></div>
 <header class="bar">
 <div class="brand"><button id="toHome" data-icon="home" title="返回首页" hidden></button><span data-icon="branch"></span>GitBrain</div>
 <nav class="switch"><button id="canvasTab" aria-pressed="true"><i data-icon="board"></i>画布</button><button id="branches" aria-pressed="false"><i data-icon="branch"></i>分支 <b></b></button></nav>

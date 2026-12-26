@@ -8,16 +8,16 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const uri = 'ui://gitbrain/workspace-v22.html'
+const defaultUri = 'ui://gitbrain/workspace-v23.html'
 const descriptions = {
   open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
   get_home:'只读恢复当前 GitBrain 首页或文稿',
   home_action:'当前内联首页的导航和起稿状态',
   fail_draft:'本轮首页起稿不能完成时，使用本轮 request 告知原卡片失败原因。',
   submit_draft:'每条新的 GitBrain 首页起稿消息都是独立请求，按本轮 request 分别调用一次。照抄 request，提交标题与完整 Markdown 首答，原组件会自动进入画布。不要另开工作区。',
-  open_workspace: '在 GitBrain 多节点画布打开原题和解答。传入标题、用户原题和完整首答，保留条件。后续追问请调用 stage_proposal，回复自动成为独立节点。',
+  open_workspace: '在 GitBrain 多节点画布打开原题和解答。传入标题、用户原题和完整首答，保留条件。',
   archive_branch: '将分支及其子节点移入回收区或恢复',
-  stage_proposal: '根据用户划词追问传回分支。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
+  stage_proposal: '将当前 GitBrain 画布追问的回复暂存为独立分支，不直接更改原文。照抄 workspace、node、revision、request，reply 填完整回答，replacement 只替换选区。修改题目且解答需要同步时，另用 linkedAnswer 提供修改后整道题的完整解答。由用户分两步确认。',
   get_workspace: '读取原画布',
   fork_node: '将追问回答展开为独立文稿',
   reset_positions:'恢复画布自动排布，保留宽度与折叠状态',
@@ -28,10 +28,11 @@ const descriptions = {
   record_decision:'确认、修订或撤回工作区决策，不改正文',
   decide_proposal: '在原画布确认或拒绝'
 }
-export function createMcp(store, html, trace = () => {}) {
+export function createMcp(store, html, trace = () => {}, inlineReplies = false) {
+  const uri = inlineReplies ? 'ui://gitbrain/workspace-v23-inline.html' : defaultUri
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v22')
+    trace('resource/read workspace-v23')
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -39,17 +40,20 @@ export function createMcp(store, html, trace = () => {}) {
   for (const [name, inputSchema] of Object.entries(schemas)) {
     const open = name === 'open_workspace'
     const stage = name === 'stage_proposal'
+    // Both single-user HTTP hosts receive a fresh
+    // private widget payload after a successful one-time proposal.
+    const resume = stage && inlineReplies
     const home = name==='open_home' || name==='home_action' || name==='get_home'
-    const ui = open || name==='open_home' ? { resourceUri: uri } : { visibility: [stage || name==='submit_draft' || name==='fail_draft' ? 'model' : 'app'] }
+    const ui = resume ? {resourceUri:uri, visibility:['model']} : open || name==='open_home' ? { resourceUri: uri } : { visibility: [stage || name==='submit_draft' || name==='fail_draft' ? 'model' : 'app'] }
     registerAppTool(server, name, {
       description: descriptions[name], inputSchema,
       ...(name==='open_home'?{outputSchema:{view:z.literal('home')}}:{}),
       ...(open ? { outputSchema: { title: schemas.open_workspace.title, revision: z.int().nonnegative() } } : {}),
       annotations: { readOnlyHint: name === 'get_workspace' || name==='get_home', destructiveHint: ['save_document','decide_proposal','archive_branch','notebook'].includes(name), openWorldHint: false },
-      _meta: { ui, ...(open || name==='open_home' ? { 'openai/outputTemplate': uri } : {}) }
+      _meta: { ui, ...(resume || open || name==='open_home' ? { 'openai/outputTemplate': uri } : {}) }
     }, async args => {
       try {
-        const data = store.run(name, args)
+        const data = store.run(name, args, {resume})
         trace(name)
         if(name==='get_home' && args.rendered)trace('rendered '+args.rendered)
         if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:data}}
@@ -58,11 +62,11 @@ export function createMcp(store, html, trace = () => {}) {
         if (name === 'get_workspace' && args.rendered) {
           trace('rendered ' + args.rendered.join(' '))
         }
-        const text = open ? '文稿已保存，画布是否显示取决于客户端。' : stage ? '已提交提案，请在原画布审阅' : '完成'
+        const text = open ? '文稿已保存，画布是否显示取决于客户端。' : resume ? '已提交提案，请在最新回复的画布审阅' : stage ? '已提交提案，请在原画布审阅' : '完成'
         return {
           content: [{ type: 'text', text }],
-          ...(open ? { structuredContent:{ title:data.title, revision:data.revision } } : {}),
-          ...(stage ? {} : { _meta: { board: data } })
+          ...(open || resume ? { structuredContent:{ title:data.title, revision:data.revision } } : {}),
+          ...(stage && !resume ? {} : { _meta: { board: data, ...(resume ? {inlineReply:true} : {}) } })
         }
       } catch (error) {
         return { isError: true, content: [{ type: 'text', text: error.message }] }
@@ -76,7 +80,7 @@ export function widgetHtml() {
   const dir = import.meta.dirname
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
-    return readFileSync(join(dir,'dist/workspace-v22.html'),'utf8')
+    return readFileSync(join(dir,'dist/workspace-v23.html'),'utf8')
   }
   const files = buildSync({
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
@@ -107,7 +111,11 @@ export function listen(port = 8787, file, trialPath) {
   async function mcp(req,res) {
     res.setHeader('Cache-Control','no-store')
     if (req.method !== 'POST') return res.writeHead(405, { Allow:'POST' }).end()
-    const server = createMcp(store,html)
+    // Keep diagnostics opt-in and limited to operation names, never input or routing data.
+    const trace = trialPath && process.env.GITBRAIN_TRIAL_TRACE === '1'
+      ? event=>console.error(new Date().toISOString(),'trial',event)
+      : undefined
+    const server = createMcp(store,html,trace,true)
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     res.on('close', () => server.close())
     try {

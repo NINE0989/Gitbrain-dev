@@ -15,6 +15,11 @@ try {
   await page.addInitScript(() => {
     if (window === window.top) window.addEventListener('message', event => {
       const {data} = event
+      if (window.dropReply && data.method === 'ui/message') {
+        event.stopImmediatePropagation()
+        event.source.postMessage({jsonrpc:'2.0',id:data.id,result:{}},'*')
+        return
+      }
       if (window.rejectContext && data.method === 'ui/update-model-context') {
         event.stopImmediatePropagation()
         event.source.postMessage({jsonrpc:'2.0',id:data.id,error:{code:-32601,message:'unsupported'}},'*')
@@ -55,13 +60,13 @@ try {
     await ui.getByText('等待 ChatGPT 回复，提案将自动显示').waitFor()
     await ui.locator('.pending .skeleton').waitFor()
     assert.ok(await ui.locator('#composer').isHidden())
-    assert.equal(await page.locator('output').innerText(),'关于「x > 0」，改成 x ≥ 0 呢')
+    assert.equal(await page.locator('output').textContent(),'关于「x > 0」，改成 x ≥ 0 呢\n请用 GitBrain 的 stage_proposal 将本次建议回写原画布，供我审阅。')
     const [context,message] = messages.slice(-2)
     assert.equal(context.method,'ui/update-model-context')
     const routing = JSON.parse(context.params.content[0].text.split('\n').at(-1))
     assert.deepEqual(Object.keys(routing).sort(),['node','prompt','question','quote','request','revision','workspace'])
     assert.equal(message.method,'ui/message')
-    assert.deepEqual(message.params.content,[{type:'text',text:'关于「x > 0」，改成 x ≥ 0 呢'}])
+    assert.deepEqual(message.params.content,[{type:'text',text:'关于「x > 0」，改成 x ≥ 0 呢\n请用 GitBrain 的 stage_proposal 将本次建议回写原画布，供我审阅。'}])
   }
   const ask = async () => {
     await sendQuestion()
@@ -69,8 +74,19 @@ try {
     await ui.locator('#review').waitFor()
   }
   try {
+    let initialReads=0
+    await page.route('**/mcp',async route=>{
+      const data=route.request().postDataJSON()
+      if(data.params?.name==='get_workspace' && data.params.arguments.rendered && ++initialReads<3)
+        return route.fulfill({json:{jsonrpc:'2.0',id:data.id,error:{code:-32603,message:'首次读取中断'}}})
+      return route.continue()
+    })
     await page.click('#open')
     await ui.getByText('已同步').waitFor()
+    await page.unroute('**/mcp')
+    assert.equal(initialReads,3)
+    assert.ok(await ui.locator('#boot').isHidden())
+    console.log('PASS two initial read failures / recover the same board')
     const original = await field.innerText()
     await ui.locator('#full').click()
     await page.locator('iframe.full').waitFor()
@@ -178,11 +194,90 @@ try {
     await page.evaluate(() => { window.rejectContext = true })
     await field.focus()
     await field.press('Control+End')
-    await field.press('Shift+ArrowLeft')
-    await ui.locator('#prompt').fill('补充说明')
+    for(let i=0;i<5;i++)await field.press('Shift+ArrowLeft')
+    await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
     await ui.locator('#ask').click()
     await ui.getByText(/宿主未接收画布上下文/).waitFor()
     assert.equal(messages.filter(m=>m.method==='ui/message').length,sent)
+    await ui.locator('#retryReply').waitFor()
+    await page.evaluate(()=>{window.rejectContext=false})
+    await ui.locator('#retryReply').click()
+    await ui.locator('#review').waitFor()
+    assert.equal(messages.filter(m=>m.method==='ui/message').length,sent+1)
+    assert.equal(await ui.locator('.paper').count(),4)
+    await ui.locator('#reject').click()
+    await ui.getByText(/^已拒绝 · 原题/).first().waitFor()
+    // A matching late proposal must be read, not submitted twice.
+    await page.evaluate(()=>{window.rejectContext=true})
+    await field.focus()
+    await field.press('Control+End')
+    for(let i=0;i<5;i++)await field.press('Shift+ArrowLeft')
+    await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
+    await ui.locator('#ask').click()
+    await ui.locator('#retryReply').waitFor()
+    await page.evaluate(async()=>{
+      const {workspace,key}=initial._meta.board
+      const {request,node,revision}=(await tool('get_workspace',{workspace,key}))._meta.board.branches.at(-1)
+      await tool('stage_proposal',{workspace,request,node,revision,reply:'迟到的回答',replacement:'x ≥ 0'})
+    })
+    await ui.locator('#retryReply').click()
+    await ui.locator('#review').waitFor()
+    assert.equal(messages.filter(m=>m.method==='ui/message').length,sent+1)
+    assert.ok(await ui.locator('#recovery').isHidden())
+    console.log('PASS resend same branch / recover late result without duplicate send')
+    await page.evaluate(()=>{
+      window.savedInitial=initial
+      initial={content:[]}
+      frame.srcdoc=frame.srcdoc+'<!-- remount -->'
+    })
+    await ui.locator('#reloadBoard').waitFor({timeout:18000})
+    await page.evaluate(()=>{initial=window.savedInitial})
+    await ui.locator('#reloadBoard').click()
+    await ui.locator('#review').waitFor()
+    assert.ok(await ui.locator('#boot').isHidden())
+    console.log('PASS delayed host payload / loading fallback / remount latest review')
+    await page.click('#open')
+    await ui.getByText('2 个节点 · 1 条连线').waitFor()
+    await page.evaluate(()=>{window.rejectContext=false;window.dropReply=true})
+    await field.focus()
+    await field.press('Control+End')
+    for(let i=0;i<5;i++)await field.press('Shift+ArrowLeft')
+    await ui.locator('#prompt').fill('改成 x ≥ 0 呢')
+    await ui.locator('#ask').click()
+    await ui.locator('#retryReply').waitFor({timeout:35000})
+    assert.equal(await field.innerText(),original)
+    await page.evaluate(()=>{window.dropReply=false})
+    await ui.locator('#retryReply').click()
+    await ui.locator('#review').waitFor()
+    await ui.getByText('3 个节点 · 2 条连线').waitFor()
+    assert.equal(await field.innerText(),original)
+    await page.reload()
+    await page.check('#inline')
+    await page.click('#open')
+    await ui.getByText('2 个节点 · 1 条连线').waitFor()
+    const access = () => page.evaluate(()=>JSON.parse(sessionStorage.getItem('gitbrain-demo')).workspace)
+    const opened = await access()
+    for (const count of [3,4]) {
+      const remounted = page.waitForEvent('framenavigated',frame=>frame.parentFrame()===page.mainFrame())
+      await sendQuestion()
+      await remounted
+      await ui.getByText(count+' 个节点 · '+(count-1)+' 条连线').waitFor()
+      await ui.locator('#review').waitFor()
+      await ui.locator('#accept:enabled').waitFor()
+      assert.equal(await field.innerText(),original)
+      assert.equal(await page.evaluate(()=>initial._meta.board.workspace),opened)
+      if(count===3){
+        await ui.locator('#reject').click()
+        await ui.locator('#review').waitFor({state:'hidden'})
+      }
+    }
+    await page.reload()
+    await page.click('#reopen')
+    await ui.getByText('4 个节点 · 3 条连线').waitFor()
+    await ui.locator('#accept:enabled').waitFor()
+    assert.equal(await access(),opened)
+    console.log('PASS HTTP inline replacement twice / same workspace / reopen')
+    console.log('PASS acknowledged message without reply / visible recovery / single new branch')
     console.log('PASS clean chat / async review / transient failure / reject / retry / accept / linked answer accept and reject / reopen / new workspace / protect draft / unsupported context')
   } catch (e) {
     console.log(await ui.locator('body').innerText())

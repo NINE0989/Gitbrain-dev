@@ -151,6 +151,9 @@ body:has(#workspace:not([hidden])){padding:0;background:white}
 @keyframes beat { 0%,20% { transform:scaleY(.28) } 80%,100% { transform:scaleY(1) } }
 @keyframes shimmer { from { background-position:100% 0 } to { background-position:0 0 } }
 }
+#recovery:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#fff6da;color:#49380d;font:14px/1.5 system-ui}
+#reason{flex:1;min-width:150px}
+#recovery button{color:inherit;font-size:13px;padding:5px 9px}
 #workspace{--ui-size:15px;--selected:#e8eeff}
 #workspace .assist{max-width:calc(100vw - 20px);left:10px;top:10px}
 #workspace .assist-head,#workspace .assist .bottom{display:flex;align-items:center}
@@ -294,3 +297,6 @@ body:has(#workspace:not([hidden])){padding:0;background:white}
 #workspace .notebook .nb-diff ins{background:#d9f4df;text-decoration:none}
 #workspace .notebook .nb-diff del{background:#ffdfdf}
 #workspace #library{font-size:13px;max-width:160px;white-space:normal}
+
+/* Keep the inline frame independent of host auto-height feedback. */
+.inline-chat #workspace .board{height:420px}

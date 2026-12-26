@@ -2,7 +2,15 @@
 
 对照 [03 任务书](../../docs/team/chatgpt.md) 和 [插件指南](../../docs/team/plugins.md)。已在 Edge 的 ChatGPT Plus 网页端跑通一次真实划词追问和审阅流程，详见[测试报告](REPORT.md)。临时隧道已关闭。请勿将日常开发服务直接暴露到公网。
 
-## Codex 桌面内联画布（v22）
+## v23 网页联调与恢复
+
+在 ChatGPT 中启用本次部署的 GitBrain，打开例题并划选条件。追问消息会明确请求 stage_proposal 回写，文稿密钥不进入消息。只有画布出现审阅操作才表示成功回写。
+
+- 仍在等待时，约 20 秒后可检查回复或重新发送。90 秒后停止自动刷新。连续三次读取失败也会暂停。聊天里若出现会话失效，先检查回复，再按需重新发送。重发可能再次调用模型，需要用户主动点击。
+- 重试先读取文稿。若已有提案或文稿版本已变化，展示最新状态，不再发送。未保存的正文会阻止刷新和重试。
+- 打开画布时读取失败最多自动重试两次。组件已加载却未收到初始数据时，12 秒后显示重新加载入口。若宿主未加载组件本身，需在宿主中重开会话。临时服务结束后内存文稿无法恢复。
+
+## Codex 桌面内联画布（v23）
 
 ### 文稿工具
 
@@ -66,7 +74,7 @@ node --test apps/chatgpt/server/*.test.mjs
 
 如果聊天中没有出现组件，可在安装了 stdio.mjs 的同一目录运行 `node local-view.mjs "桌面聊天实测"`，将标题换成目标文稿的完整标题。使用与 STDIO 相同的数据目录和项目配置。打开终端输出的本机地址即可编辑同名文稿中最近写入的一份，保存会修改原稿。仅限可信本机环境，预览一小时后关闭，也可按 Ctrl+C 提前结束。划词后点「生成追问文本」，核对内容后复制到已接入 GitBrain 的原聊天。该模式不会代发消息。用 `node local-edge.mjs` 在临时库验证流程。
 
-STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、notebook.mjs、home-store.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v22.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
+STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、notebook.mjs、home-store.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v23.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
 
 ## 在仓库根目录运行 HTTP 演示
 
@@ -90,12 +98,12 @@ npx.cmd --yes @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8791
 1. 点击「@GitBrain 打开例题」并展开全屏。在原题尾部准确选中「x > 0」，输入「改成 x ≥ 0 呢」，发送追问。测试宿主只为该例题提供固定回复。
 2. 检查分支得到 0 和 1，拒绝后原条件不变。再发一次并选择「采纳修改」。原题变为 x ≥ 0，原解答仍为 1。模型返回 linkedAnswer 时，画布展示原解答与建议解答。选择「采用新解答」后解答变为 0 和 1，选择「保留原解答」只保留题目修改。已确认写入可通过手动改回并保存纠正，尚无版本回滚按钮。
 
-v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，当前新开的画布使用 workspace-v22.html。
+v4 画布支持分步审阅。若模型未附带建议、已保留原解答或自行编辑并保存了题目，可点「重新生成解答」。此操作将当前题目和完整解答作为追问上下文，返回后仍需确认。本地独立预览需手动复制生成的文本。旧版画布需重新加载新版组件，HTTP 使用 workspace-v23-inline.html 资源，STDIO 使用 workspace-v23.html。
 3. 返回内联，刷新浏览器，在同一标签页点「重开原画布」。再次打开例题会建立独立工作区。演示宿主在 sessionStorage 中只保留最后一个工作区的访问凭证，关闭标签页后不会自动找回。
 
 ## 数据与宿主边界
 
-- [MCP 服务](server/index.mjs) 用官方 SDK 注册内联资源和 17 个工具。其中 5 个用于首页。open_home 打开新卡片，get_home 和 home_action 供组件读取与导航，submit_draft 和 fail_draft 供模型回传本轮结果。open_workspace 接收题目、标题和首答，返回组件专用 _meta。get_workspace、save_document、begin_branch、decide_proposal、fork_node、layout_node、archive_branch、record_decision、notebook 限组件使用。stage_proposal 只返回提交状态，不能直接写正文。
+- [MCP 服务](server/index.mjs) 用官方 SDK 注册内联资源和 17 个工具。其中 5 个用于首页。open_home 打开新卡片，get_home 和 home_action 供组件读取与导航，submit_draft 和 fail_draft 供模型回传本轮结果。open_workspace 接收题目、标题和首答，返回组件专用 _meta。get_workspace、save_document、begin_branch、decide_proposal、fork_node、layout_node、archive_branch、record_decision、notebook 限组件使用。stage_proposal 不能直接改正文。HTTP 成功回写后通过组件专用 _meta 返回同一文稿和访问凭证，模型可见结果仅含提示、标题和版本。仅供可信单用户宿主使用，持有本轮路由信息的调用方可在有效期内提交提案并读取原始响应，不要对外暴露普通服务。
 - [组件](server/widget.js) 通过 App 调用工具和请求展示模式。追问通过 ui/update-model-context 将原题、选区、追问、工作区编号、节点、版本和请求编号交给模型，不含确认凭证。ui/message 只显示「关于『x > 0』，改成 x ≥ 0 呢」这样的自然语言。上下文传送失败时停止发送并显示错误。没有访问聊天页 DOM、任意历史、订阅推理或额外付费模型。
 - 发送后约 1.5 秒开始读取提案，间隔逐步增至 5 秒，约 90 秒后停止。收到提案只显示预览，仍需手动确认。编辑正文时暂停，撤销至原文后恢复。超时或其他窗口更新后可点「刷新」。测试宿主模拟延迟回送。
 - [存储](server/workspace.mjs) 用 SQLite 保存原题、首答、版本号及分支历史，文件在 server/data/。GITBRAIN_USER 和 GITBRAIN_PROJECT 由进程配置，只隔离本地数据，未实现远程用户鉴权。服务限制 IPv4 回环地址及来源，使用本机可信环境。一次只审阅一项，新追问或保存使旧提案失效。按 UTF-16 偏移复核选区。
@@ -119,3 +127,10 @@ v4 画布支持分步审阅。若模型未附带建议、已保留原解答或�
 [画布适配](server/canvas.js) 使用 [成员 1 的排布和测量算法](../web/src/nodeLayout.ts)。原文位置无法复核、节点折叠或切到源码时，虚线连接到父节点标题。节点折叠隐藏整篇正文。标题左侧的箭头只折叠对应章节。插件支持按分支恢复子树，支持多节点收束和逐段审阅，可合成新节点、手写和记录决策。文稿使用同一版本号，新追问或正文保存会使待处理提案失效。
 
 运行 `node apps/chatgpt/server/canvas-edge.mjs` 验证逆序展开、连线和布局保存。测试只用临时 SQLite，截图输出到 server/dist/canvas-test.png。
+
+### v23 网页纯内联追问
+
+普通 HTTP 和 trial.mjs 隔离服务都为成功的回写返回同一文稿的内联卡片。若原位置不再显示画布，请滚动到最新回复继续划词，无需展开查看器。已有待审建议时再次发送需确认，旧建议过期但分支正文保留。可用「全览」查看所有连线。临时服务关闭后内存文稿失效。Codex STDIO 继续在原卡片轮询。
+
+
+本机验收时勾选「在最新回复重建内联卡片」，再打开例题。两次划选 x > 0，输入「改成 x ≥ 0 呢」。第一轮拒绝后再追问，第二轮保留待审。刷新后点「重开原画布」，应看到 4 个节点和 3 条连线。演示页使用固定回答，不调用真实模型。取消勾选可测试原卡片轮询。
