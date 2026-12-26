@@ -35,11 +35,15 @@ python3 -m http.server 4188 --bind 127.0.0.1 --directory docs/team/media
 ~~~sh
 node --test tests/v4-prototype.mjs
 npm run check
+GITBRAIN_BROWSER=chrome npx playwright test tests/reading.spec.ts tests/outline.spec.ts \
+  --grep 'reverse creation|edges follow the source line|folding leaves headings|folding the entire node|height follows content' \
+  --workers=1
 ~~~
 
 | 自动验证 | 通过 | 失败 | 跳过 |
 | --- | ---: | ---: | ---: |
 | [V4 原型浏览器用例](../../../tests/v4-prototype.mjs) | 4 | 0 | 0 |
-| 团队 Web 分支类型检查、单测与构建 | 46 | 0 | 1 |
+| 同步后团队 Web 分支类型检查、单测与构建 | 56 | 0 | 1 |
+| 同步后团队 Web 画布阅读与大纲回归 | 5 | 0 | 0 |
 
-团队 Web 分支跳过了需要本地 BGE 权重的用例。V4 的浏览器检查覆盖两个入口和上述主流程。逆序新增分支、多层布局、手动拖动、改宽、PDF 导入和移动视口在本轮未复测。真实模型、录音转写和插件宿主也未实测。回答和语音转写使用原型内置模拟，项目与文稿保存在当前浏览器。
+团队 Web 分支跳过了需要本地 BGE 权重的用例。V4 的浏览器检查覆盖两个入口和上述主流程。团队 Web 的五项回归覆盖逆序展开、长文回流、改宽、折叠恢复、手动放置及锚点。V4 原型的逆序新增分支、多层布局、手动拖动、改宽、PDF 导入和移动视口本轮未复测。真实模型、录音转写和插件宿主也未实测。回答和语音转写使用原型内置模拟，项目与文稿保存在当前浏览器。
