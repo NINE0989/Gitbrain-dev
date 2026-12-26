@@ -1,0 +1,66 @@
+body:has(#workspace[hidden]){padding:0;background:light-dark(#f9f9f9,#141414)}
+#home{--ui-size:16px;font:16px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
+#home :is(h1,h2,h3,p,section){margin:0;white-space:normal}
+#home :is(header,footer,button,.brand,.brand span,.media-buttons){display:flex;align-items:center;gap:7px}
+#home header{flex-wrap:nowrap}
+#home .brand{font-weight:700;gap:10px;white-space:nowrap}
+#home .brand span{width:32px;height:32px;justify-content:center}
+#home .prompt-entry{position:relative;letter-spacing:.015em}
+#home textarea{border:0;resize:none;background:none;field-sizing:content;scrollbar-width:thin}
+#home .prompt-hint{pointer-events:none;user-select:none}
+#home .prompt-hint::before{content:"";width:2px;height:1.08em;opacity:0}
+#home .prompt-entry:focus-within .prompt-hint::before{opacity:1}
+#home .prompt-entry::after{content:"";position:absolute;left:50%;transform:translateX(-50%);opacity:.38}
+#home .gb-button{font-size:inherit;gap:10px}
+#home .media-buttons button{padding:0;justify-content:center;background:none;border:0}
+#home .media-buttons{gap:2px}
+#home .media-buttons button:hover{background:var(--gb-wash)}
+#home .topics section{background:none;border:none;padding:0}
+#home .topics a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;border-radius:9px}
+#home .topics a:hover{background:var(--gb-wash)}
+#home .topics.options{right:12px;width:155px}
+#home .message{font-size:14px;text-align:center;padding-top:22px}
+#home .home-error,#home .gb-cancel{display:flex;gap:10px;align-items:center;justify-content:center;padding:14px;color:light-dark(#222,#eee)}
+#home .gb-cancel{position:fixed;bottom:4px;left:0;right:0;z-index:44}
+#home :is(.gb-cancel,.home-error) button{background:light-dark(#fff,#222);color:inherit}
+#home:has(.gb-handoff){min-height:500px}
+#home:has(.is-leaving){min-height:0}
+#home .gb-handoff{color:var(--gb-ink)}
+#home .gb-home{overflow-x:clip}
+@media(max-width:540px){#home .brand span{width:28px;height:28px}}
+/* A desktop chat column often falls below the Web mobile breakpoint. */
+#home .gb-home .gb-promise{margin:10px auto 20px;max-width:100%;text-wrap:balance}
+#home .gb-home .gb-footer{margin:clamp(12px,3dvh,28px) auto 0}
+#home .gb-home .gb-controls{margin-top:30px}
+#home .brand span{border-radius:50%}
+#home button{font-family:inherit}
+@media(min-width:620px) and (max-width:760px){
+  #home .gb-home{--gb-prompt-size:20px;--gb-art:clamp(150px,33dvh,320px)}
+  #home .gb-home .gb-button kbd{display:inline}
+  #home .gb-home .gb-button{padding:0 16px;border-radius:14px}
+  #home .gb-home .gb-controls{gap:4px 10px}
+  #home .gb-home .gb-footer{gap:4px 16px}
+  #home .gb-home header{padding:0 22px}
+  #home .gb-home .brand{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){#home .gb-home .motion-toggle{display:none}}
+
+body:has(#workspace[hidden]) #home{min-height:420px}
+
+#home .gb-home .prompt-entry{
+  cursor:text;border-radius:14px;padding:10px 12px;
+  background:var(--gb-paper-raised);box-shadow:inset 0 0 0 1px var(--gb-rule)
+}
+#home .prompt-entry::after{display:none}
+#home .prompt-entry:focus-within{box-shadow:inset 0 0 0 1px var(--gb-ink-muted)}
+#home .prompt-entry:has([aria-invalid=true]){outline:2px solid var(--gb-focus)}
+#home #gb-empty{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+#home #gb-empty button{border:none;background:var(--gb-wash);color:var(--gb-ink);text-decoration:underline}
+#home .gb-home .gb-button-primary[data-empty=true]{background:var(--gb-wash);color:var(--gb-ink)}
+#home .gb-home .gb-controls{margin-top:14px}
+#home .home-error{flex-direction:column;min-height:320px;gap:16px;text-align:center}
+#home .home-error strong{margin:0}
+#home .home-error p{max-width:42em;color:inherit;overflow-wrap:anywhere}
+#home .home-error div{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#home .home-error button.primary{background:light-dark(#222,#eee);color:light-dark(#fff,#222)}
+#home .gb-handoff-status[role=timer]{font-size:14px;font-variant-numeric:tabular-nums}

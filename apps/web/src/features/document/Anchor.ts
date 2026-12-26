@@ -43,9 +43,17 @@ export function useAnchor(editor: Editor, scope: Scope, panel: RefObject<HTMLEle
       const em = parseFloat(getComputedStyle(root).fontSize) * root.getBoundingClientRect().width / root.offsetWidth
       const gutter = Math.min(root.getBoundingClientRect().left + 8.6 * em, cursor.left + 4.5 * em)
       const x = Math.max(screenLeft + margin, Math.min(right - box.offsetWidth, Math.max(cursor.left - 26, gutter)))
-      const y = useAbove ? start.top - margin - box.offsetHeight : end.bottom + margin
       box.style.left = x + 'px'
-      box.style.top = Math.max(top, Math.min(bottom - box.offsetHeight, y)) + 'px'
+      // Pin the edge nearest the selection. The answer can grow between
+      // pointer move and pointer down, before ResizeObserver runs.
+      if (useAbove) {
+        const edge = Math.min(bottom, Math.max(top + height, start.top - margin))
+        box.style.top = 'auto'
+        box.style.bottom = 'calc(100% - ' + edge + 'px)'
+      } else {
+        box.style.bottom = 'auto'
+        box.style.top = Math.max(top, Math.min(bottom - height, end.bottom + margin)) + 'px'
+      }
       box.style.setProperty('--pin', Math.min(box.offsetWidth - 20, Math.max(18, cursor.left - x)) + 'px')
       box.dataset.side = useAbove ? 'above' : 'below'
     }

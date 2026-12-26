@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<div id="boot" role="status" style="padding:18px;font:15px system-ui;color:#333;background:#fafaf8">GitBrain · 正在连接画布…
+<button hidden id="reloadBoard" onclick="location.reload()">重新加载画布</button></div>
+<script>
+setTimeout(function(){
+  const boot=document.getElementById('boot')
+  if (!boot.hidden) {
+    boot.firstChild.textContent='未能连接画布，请重新加载。若仍为空白，请刷新当前聊天。 '
+    document.getElementById('reloadBoard').hidden=false
+  }
+},12000)
+</script>
+<style>
+/*styles*/
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#fafaf8;color:#292927;font:15px/1.55 system-ui}
+main{max-width:980px;margin:auto}header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+strong{margin-right:auto}small,label,output{color:#5e5f59;font-size:13px}section{padding:14px;margin:10px 0;background:white;border:1px solid #e4e4df;border-radius:14px}
+button,input,textarea{font:inherit;color:inherit;border-radius:8px;padding:7px 10px;border:1px solid #deded9;background:white}
+button{cursor:pointer;font-size:13px}button:hover{background:#efefe9}button.primary{background:#32342e;color:white}button.primary:hover{background:#50524c}
+:focus-visible{outline:2px solid #947013;outline-offset:2px}button:disabled{opacity:.55}input,textarea{width:100%;margin:5px 0;resize:vertical}
+textarea{border-color:transparent;background:#fafaf8}::selection,mark{background:#ffefab;color:#272720}
+p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{background:#e3f5df;text-decoration:none}del{background:#ffebe3}
+#review.linked{border-top:1px solid #e4e4df;padding-top:10px}
+[hidden]{display:none!important}section{min-width:0}
+.tiptap,.source{padding:12px;margin:5px 0 12px;border:1px solid #eeeee9;background:#fafaf8;border-radius:8px;min-height:68px;max-height:50vh;overflow:auto;overflow-wrap:anywhere;line-height:1.7}
+.source{min-height:150px;font:14px/1.6 Consolas,monospace}
+.tiptap:focus{outline:2px solid #c1ad68}.tiptap p{margin:.45em 0}.tiptap>:first-child{margin-top:0}.tiptap>:last-child{margin-bottom:0}
+.tiptap :is(h1,h2,h3){line-height:1.4;font-size:1.16em;margin:1em 0 .4em}
+.tiptap pre{padding:12px;background:#242821;color:#f3f5ec;border-radius:8px;overflow:auto;white-space:pre}
+.tiptap :not(pre)>code{background:#ebece7;padding:2px 4px;border-radius:4px}
+.tiptap blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #ccc}
+.tiptap table{border-collapse:collapse}.tiptap td,.tiptap th{padding:4px 8px;border:1px solid #ccc}
+.math-hidden{display:none}.math-block{display:block;overflow-x:auto}.math-view .katex{font-size:1.08em}
+.math-source,.math-invalid{background:#f5f3ff;color:#6749b7}.math-picked{background:#ffefab}
+.md-delimiter::before{content:attr(data-token);color:#8a7cc8;user-select:none}
+#space{position:relative;overflow:hidden}#stage{position:absolute;transform-origin:0 0;inset:0 auto auto 0}
+#lines{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.branch-tools button{padding:6px 9px}.branch-tools footer{gap:6px}
+.branch-tools .delete{color:#994635;margin-left:auto}
+.branch-tools #review{padding:4px 0 10px;overflow-wrap:anywhere}
+.branch-tools output{display:block;white-space:normal}
+#trash{margin:8px 0}#trash button{margin:4px;max-width:100%;overflow-wrap:anywhere}
+@scope (#workspace) { /*canvas*/ }
+/*inline*/
+</style>
+<div id="home"></div>
+<main id="workspace">
+<div id="recovery" hidden role="status"><span id="reason"></span>
+<button id="checkReply">检查回复</button><button id="retryReply">重新发送追问</button></div>
+<header class="bar">
+<div class="brand"><button id="toHome" data-icon="home" title="返回首页" hidden></button><span data-icon="branch"></span>GitBrain</div>
+<nav class="switch"><button id="canvasTab" aria-pressed="true"><i data-icon="board"></i>画布</button><button id="branches" aria-pressed="false"><i data-icon="branch"></i>分支 <b></b></button></nav>
+<div class="actions"><button id="library" title="草稿、历史、比较、附件与导出">文稿工具</button>
+<button id="refresh" data-icon="history" title="刷新"></button><button id="toggle" aria-pressed="false" title="Markdown 源码">&lt;/&gt;</button>
+<button id="full" data-icon="focus" title="展开全屏"></button><small id="version"></small><button class="primary" id="save" title="保存编辑"><i data-icon="save"></i>保存</button>
+</div></header>
+<div class="board connected">
+<div id="viewport" tabindex="0" aria-label="多节点画布" aria-description="拖动空白平移，滚轮缩放，双击空白全览。按 Home 回到原题。"><div id="space"><div id="stage"><svg class="links" id="lines" aria-hidden="true"></svg></div></div></div>
+<div class="layout-controls"><button id="auto"><i data-icon="board"></i>自动排布</button><button id="overview" aria-pressed="false">标题概览</button></div>
+<div class="tools" aria-label="画布工具"><button id="out" aria-label="缩小">−</button><button id="scale" title="恢复 100%">100%</button><button id="in" data-icon="plus" title="放大"></button><button id="origin" data-icon="branch" title="回到原题 (Home)"></button><button id="find" data-icon="find" title="查找节点"></button><button id="fit" title="全览 · 也可双击画布空白处"><i data-icon="board"></i>全览</button></div>
+<aside id="drawer" hidden><header><strong>探索地图</strong><button data-icon="close" id="closeDrawer" title="关闭"></button></header><div id="map" aria-label="探索地图"></div><div id="trail"></div><input id="search" type="search" placeholder="查找节点" aria-label="查找节点"><div id="list"></div><div id="log-slot"></div><details><summary>追问记录</summary><div id="history"></div></details><div id="rail" role="separator" tabindex="0" aria-label="调整侧栏宽度" aria-orientation="vertical"></div></aside>
+</div>
+<footer id="actions"><small id="count"></small><output id="status" role="status">正在连接画布…</output><button id="discard" hidden>放弃本地编辑并刷新</button>
+<div id="regenerate" hidden><button id="solve" title="将题目和现有解答交给 AI，结果需确认"><i data-icon="spark"></i>重新生成解答</button></div></footer>
+<div id="composer" class="assist" role="dialog" aria-label="划词追问" aria-modal="false" hidden>
+<div class="assist-inner">
+<div class="assist-head"><i data-icon="spark"></i><blockquote id="quote"></blockquote><button id="closePrompt" data-icon="close" title="关闭"></button></div>
+<textarea id="prompt" rows="1" maxlength="32000" aria-label="指令" placeholder="按 Tab 提问，或直接输入追问…"></textarea>
+<div class="bottom"><label for="prompt">将原题、选区和追问发送给 ChatGPT</label>
+<button class="primary" id="ask" data-icon="arrow" title="发送追问"></button></div></div></div>
+<div id="library-root"></div><div id="branch" hidden><p id="state"></p><p id="reply"></p>
+<div id="review" hidden><small id="hint"></small><div class="comparison"><small>− 原文</small><div id="before" class="answer-prose"></div><small>＋ 修改建议</small><div id="after" class="answer-prose"></div></div>
+<footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
+<div id="trash" hidden></div></main>
+<script>/*bundle*/</script></html>
