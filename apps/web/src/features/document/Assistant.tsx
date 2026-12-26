@@ -1,6 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { useAssist, useLocalContext } from '../intelligence/client.ts'
+import { TopicContext, useAssist, useLocalContext } from '../intelligence/client.ts'
+import {NodeId} from '../convergence/surfaces.ts'
+import {selectedPoint} from '../intelligence/useKnowledgePoints.ts'
+import {explore} from '../intelligence/points.ts'
 import { historyUntil, completedAnswer } from '@gitbrain/runtime'
 import { Icon } from '../../icons.tsx'
 import { useAnchor } from './Anchor.ts'
@@ -26,6 +29,7 @@ type Props = {
 
 export function Assistant({converge,reviewing,fork,editor,title,directions,scope,branch,tasks,remove,apply,close}:Props) {
   const job=tasks.job(branch?.id)
+  const topic=useContext(TopicContext),node=useContext(NodeId)
   const [input,setInput]=useState(job?.input ?? '')
   const [quote,setQuote]=useState(job?.quote ?? '')
   const [excerpt,setExcerpt]=useState(job?.excerpt ?? '')
@@ -159,6 +163,10 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
         </>}
+        <button disabled={reviewing || pending || edit!==undefined} aria-label="关联知识点" title="关联知识点" onClick={()=>{
+          try {explore({source:selectedPoint(scope,topic,node)});close()}
+          catch {setError('请选取一小段正文（最多 500 个字符）。')}
+        }}><Icon name="links" size={16}/>关联</button>
         <button disabled={pending || edit!==undefined || reviewing || media.busy || !!media.files.length} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
           onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
         <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>

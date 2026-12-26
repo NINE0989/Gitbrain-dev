@@ -148,14 +148,11 @@ a.brand { text-decoration:none; color:var(--ink) }
 .home textarea { display:block; min-height:1.6em; max-height:36vh; text-align:center; color:#242424; letter-spacing:inherit }
 .prompt-hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; color:#555; user-select:none }
 .prompt-entry:has(.prompt-hint) textarea { caret-color:transparent }
-.prompt-hint::before { content:""; width:2px; height:1.08em; margin:0 .22em 0 calc(-.22em - 2px); border-radius:2px; background:var(--accent); opacity:0 }
-.prompt-entry:focus-within .prompt-hint::before { opacity:1; animation:blink 1.15s steps(2,end) infinite }
 .prompt-entry::after { content:""; position:absolute; bottom:-12px; left:50%; height:2px; width:min(74%,390px); transform:translateX(-50%); background:linear-gradient(90deg,transparent,#bbb8,#888,#bbb8,transparent); opacity:.38; transition:opacity .25s; pointer-events:none }
 .prompt-entry:focus-within::after { opacity:.9 }
 .input-help,.input-help span { display:flex; align-items:center; justify-content:center; gap:7px }
 .input-help { margin-top:36px; font-size:var(--label-size); gap:24px; color:#727272 }
 .input-help kbd { font:var(--small-size)/1.6 var(--sans); color:#555; padding:1px 6px; border-radius:5px; background:#fafafa; border:1px solid #eee; box-shadow:0 1px 0 #eee }
-.prompt-entry:focus-within+.input-help span:first-child kbd { background:#eee; color:#333; border-color:#ddd }
 .wave path { transform-origin:center; animation:wave-motion 5s ease-in-out infinite alternate }
 .wave path:nth-of-type(3n) { animation-delay:-1.7s }
 .wave path:nth-of-type(3n+1) { animation-delay:-3.4s }
@@ -204,7 +201,7 @@ main:not(:has(.progress)) .prose:has(>p:only-child>br:only-child)::before { cont
 @keyframes beat { 0%,20% { transform:scaleY(.28) } 80%,100% { transform:scaleY(1) } }
 @keyframes shimmer { from { background-position:100% 0 } to { background-position:0 0 } }
 @media(prefers-reduced-motion:reduce) {
- .wave path,.prompt-entry:focus-within .prompt-hint::before,.pulse-bars b,.skeleton span { animation:none }
+ .wave path,.pulse-bars b,.skeleton span { animation:none }
 }
 @media(max-width:420px) {
  .input-help { font-size:var(--small-size); gap:13px }

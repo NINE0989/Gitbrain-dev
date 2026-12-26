@@ -31,7 +31,7 @@ function SizeControl({name,value,max,change}:{
   </div>
 }
 
-export function DisplaySettings() {
+export function DisplaySettings({onOpen}:{onOpen?:()=>void}) {
   const [sizes,setSizes]=useState(readSizes)
   const [open,setOpen]=useState(false)
   const [tab,setTab]=useState<'display'|'model'|'intelligence'>('display')
@@ -58,7 +58,7 @@ export function DisplaySettings() {
   const close=()=>setOpen(false)
   return <>
     <button className="settings-button" aria-label="设置" title="设置" aria-haspopup="dialog"
-      onClick={()=>{setTab("display");setOpen(true)}}><Icon name="settings" size={20}/></button>
+      onClick={()=>{onOpen?.();setTab("display");setOpen(true)}}><Icon name="settings" size={20}/>{onOpen && '设置'}</button>
     {open && createPortal(<Overlay name="设置" close={close}>
       <nav className="settings-nav" aria-label="设置分类">
         <button aria-pressed={tab==='display'} onClick={()=>setTab('display')}><Icon name="sliders"/>显示设置</button>

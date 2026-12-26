@@ -27,8 +27,8 @@ export function useAnchor(editor: Editor, scope: Scope, panel: RefObject<HTMLEle
       const cursor = backwards ? start : end
       const margin = 10
       const screenTop = viewport?.offsetTop ?? 0
-      const screenLeft = viewport?.offsetLeft ?? 0
-      const right = screenLeft + (viewport?.width ?? document.documentElement.clientWidth) - margin
+      const screenLeft = Math.max(viewport?.offsetLeft ?? 0, root.closest('.board')?.getBoundingClientRect().left ?? 0)
+      const right = (viewport?.offsetLeft ?? 0) + (viewport?.width ?? document.documentElement.clientWidth) - margin
       const bottom = screenTop + (viewport?.height ?? window.innerHeight) - margin
       const top = Math.max(screenTop, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) + margin
       const below = bottom - end.bottom - margin

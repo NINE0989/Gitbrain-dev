@@ -33,8 +33,8 @@
   .home .input-help>span:nth-of-type(2) {display:none}
   .media-buttons button {width:30px; height:30px}
 }
-@media(max-width:680px) {
+@container workspace (max-width:680px) {
   body:has(.board) .switch button {font-size:0; gap:0}
   body:has(.board) .actions {overflow-x:auto; scrollbar-width:thin}
-  body:has(.board) header .brand {flex:none}
+  body:has(.board) header .switch button svg {display:block}
 }

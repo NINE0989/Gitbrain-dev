@@ -27,9 +27,9 @@ export const deepseek:SearchPort = {
 }
 
 export function completion(params:{endpoint:string|URL;model:string}, stream:boolean,
-  messages:{role:string;content:string}[], input:{webMode?:string;instruction:string}) {
+  messages:{role:string;content:string}[], input:{webMode?:string;instruction?:string}) {
   const {endpoint,model}=params
-  const mode=webPolicy(input.instruction,input.webMode!=='off')
+  const mode=webPolicy(input.instruction??'',input.webMode!=='off')
   const body={model,stream,max_tokens:4096,messages}
   if (new URL(endpoint).origin!=='https://api.deepseek.com' || mode==='off' || !deepseek.available(model).length)
     return body

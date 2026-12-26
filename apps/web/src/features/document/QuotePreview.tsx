@@ -1,25 +1,49 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import katex from 'katex'
 import { formulas } from './markdown.ts'
+import { renderFormula } from './renderFormula.ts'
+import type { ReadingRun } from '@gitbrain/runtime'
 import type { Scope } from './Manuscript.tsx'
 
-function InlineMath({tex}:{tex:string}) {
+function QuoteMath({tex,raw,block}:{tex:string;raw:string;block:boolean}) {
   const ref=useRef<HTMLSpanElement>(null)
   useLayoutEffect(()=>{
-    katex.render(tex,ref.current!,{throwOnError:false,trust:false,strict:'ignore',maxExpand:600,maxSize:30})
-  },[tex])
-  return <span className="quote-formula" ref={ref}/>
+    renderFormula(ref.current!,tex,raw,block)
+  },[tex,raw,block])
+  return <span className={'quote-formula'+(block?' math-view math-block':'')} data-tex-source={raw} ref={ref}/>
 }
 
-function inline(text:string) {
+function inline(text:string,display=false) {
   const parts:ReactNode[]=[]
   let last=0
-  for (const {index,tex,raw} of formulas(text)) {
-    if (tex.length>6000) continue
-    parts.push(text.slice(last,index),<InlineMath key={index} tex={tex}/>)
+  for (const {index,tex,raw,block} of formulas(text)) {
+    if (!tex || tex.length>6000) continue
+    parts.push(text.slice(last,index),<QuoteMath key={index} tex={tex} raw={raw} block={display && block}/>)
     last=index+raw.length
   }
   return <>{parts}{text.slice(last)}</>
+}
+
+// Render a slice of the editor's reading text with its original marks. No
+// editable editor instances, link targets or HTML are needed in search results.
+export function ReadingQuote({text,start=0,runs}:{text:string;start?:number;runs?:ReadingRun[]}) {
+  if (!runs) return inline(text,true)
+  const parts:ReactNode[]=[]
+  let offset=0
+  for (const run of runs) {
+    if (run.end<=start) continue
+    if (run.start>=start+text.length) break
+    const from=Math.max(0,run.start-start),to=Math.min(text.length,run.end-start)
+    const value=text.slice(from,to)
+    const marked=(name:string)=>run.marks.includes(name)
+    let content=marked('code')?<code>{value}</code>:inline(value,true)
+    if (marked('bold') || marked('heading')) content=<strong>{content}</strong>
+    if (marked('italic')) content=<em>{content}</em>
+    if (marked('strike')) content=<s>{content}</s>
+    if (marked('link')) content=<u>{content}</u>
+    parts.push(text.slice(offset,from),<span key={run.start}>{content}</span>)
+    offset=to
+  }
+  return <>{parts}{text.slice(offset)}</>
 }
 
 // Retain the actual marks in the selected slice. Do not reparse literal code

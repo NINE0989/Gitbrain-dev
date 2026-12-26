@@ -6,7 +6,7 @@ import type { Branch } from './branches.ts'
 import { QuotePreview } from './QuotePreview.tsx'
 import { Answer } from './Answer.tsx'
 
-export function Overlay({ name, close, children }: { name: string; close: () => void; children: ReactNode }) {
+export function Overlay({ name, heading, close, children }: { name: string; heading?:ReactNode; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -15,7 +15,7 @@ export function Overlay({ name, close, children }: { name: string; close: () => 
   }, [])
   return <dialog ref={ref} aria-label={name} onCancel={e => { e.preventDefault(); close() }}
     onClick={e => { if (e.target === ref.current) close() }}>
-    <div className="window"><div className="line"><h2>{name}</h2>
+    <div className="window"><div className="line">{heading??<h2>{name}</h2>}
       <button onClick={close} aria-label="关闭"><Icon name="close"/></button></div>{children}</div>
   </dialog>
 }

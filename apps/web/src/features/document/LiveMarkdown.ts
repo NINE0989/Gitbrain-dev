@@ -2,8 +2,7 @@ import { Extension, getMarkRange } from '@tiptap/react'
 import { registerFormula } from './mathSelection.ts'
 import { Plugin, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import katex from 'katex'
-import 'katex/dist/katex.min.css'
+import { renderFormula } from './renderFormula.ts'
 import { formulas, quotedBold } from './markdown.ts'
 
 const delimiters:Record<string,string>={bold:'**',italic:'*',strike:'~~',code:'`',link:'['}
@@ -63,11 +62,7 @@ function decorate(state:EditorState, focused:boolean) {
         if (picked) span.classList.add('math-picked')
         if (view.editable) span.setAttribute('aria-description','点击编辑公式，拖动选取')
         registerFormula(span,getPos,raw,tex)
-        try {
-          katex.render(tex,span,{displayMode:block,throwOnError:true,trust:false,strict:'ignore',maxExpand:600,maxSize:30})
-        } catch {
-          span.textContent=raw
-          span.classList.add('math-invalid')
+        if (!renderFormula(span,tex,raw,block)) {
           span.setAttribute('aria-description','公式未能解析，点击编辑源码')
         }
         return span

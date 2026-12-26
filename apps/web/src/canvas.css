@@ -4,7 +4,7 @@ body:has(.board) {
   color:var(--ink); font-family:var(--sans)
 }
 .board {
-  position:fixed; inset:64px 0 0; overflow:clip; cursor:grab; touch-action:none;
+  position:absolute; inset:64px 0 0; overflow:clip; cursor:grab; touch-action:none;
   background:#eeeeee; overscroll-behavior:none
 }
 .board:active,.grip:active { cursor:grabbing }
@@ -63,6 +63,11 @@ body:has(.board) .grip .delete-node:hover { color:#a93d35; background:#f9edeb }
 .tools button:first-child { font-size:20px }
 .tools button:nth-child(2) { width:56px }
 .tools i { margin:0 4px; background:none }
+@media(max-width:400px) {
+  .board .tools { max-width:calc(100vw - 10px); padding-inline:4px }
+  .board .tools button { padding-inline:5px }
+  .board .tools i { margin:0 }
+}
 .board.solo { inset:0; background:white }
 .solo .scene { transform:none!important; inset:0; width:100%; height:100% }
 .solo .links,.solo .paper:not(.current),.solo .grip { display:none }
@@ -111,7 +116,8 @@ body:has(.board) .grip .delete-node:hover { color:#a93d35; background:#f9edeb }
 
 /* Title, prose and the small answer editor share a neutral reading palette. */
 body:has(.board) header { border:none; background:#fff; color:#292929 }
-body:has(.board) .brand span { background:#303030 }
+body:has(.board) a.brand span { background:transparent; color:#5e5e5e }
+body:has(.board) a.brand:hover span { color:#222 }
 body:has(.board) .save-state { border:0; padding-left:5px }
 body:has(.board) :is(.switch button,.actions) { color:#5e5e5e }
 body:has(.board) .switch button[aria-pressed=true] { color:#212121; background:#efefef }
@@ -121,12 +127,12 @@ body:has(.board) .primary:not(:disabled) { background:#373737; color:#fff }
 body:has(.board) .primary:not(:disabled):hover { background:#222; color:#fff }
 body:has(.board) .primary:disabled:not(.send) { background:#f0f0f0; color:#777 }
 body:has(.board) :focus-visible:is(button,select) { outline-color:#8a8a8a }
-body:has(.board) :is(.prose,.answer-prose) {
+body:has(.board) :is(.prose,.answer-prose,.point-text,.point-source) {
   color:#242424; letter-spacing:normal; font-weight:450; line-height:1.65;
   font-family:var(--sans);
   word-break:normal; overflow-wrap:anywhere; text-rendering:optimizeLegibility
 }
-.paper .prose { font-size:var(--reading-size) }
+.paper .prose,.point-text,.point-source { font-size:var(--reading-size) }
 .answer-prose,.assist .answer-prose { font-size:var(--reading-size) }
 :is(.paper .prose,.assist .answer-prose) :is(h1,h2,h3) {
   color:#202020; font-weight:650; letter-spacing:0; line-height:1.5; margin:1.7em 0 .6em
@@ -165,8 +171,7 @@ body:has(.board) :is(.prose,.answer-prose) {
 :is(.prose,.answer-prose) th { background:#8882; font-weight:650 }
 :is(.paper .prose,.assist .answer-prose) :is(td,th) p { margin:0 }
 :is(.prose,.answer-prose) .selectedCell { background:#ffeb9977 }
-.paper .branch-mark { background:var(--highlight); color:inherit; border:0; border-radius:4px }
-.paper .branch-mark:hover { background:var(--selected) }
+.paper .branch-mark { color:inherit; border:0; border-radius:4px }
 .paper .prose [data-marker]::before,.paper .md-delimiter::before { color:#858585 }
 .paper .math-source { color:#333; background:#eaeaea }
 ::highlight(assist-target) { background:var(--selected); color:#222 }
@@ -230,42 +235,22 @@ body:has(.board) .skeleton span { background-image:linear-gradient(100deg,#eee 3
 }
 
 .paper .branch-pending,.paper .math-view:has(+ .branch-pending) {
-  background-image:linear-gradient(105deg,#fff3b5 28%,#ffe07d 50%,#fff3b5 72%);
-  background-size:220% 100%; animation:shimmer 1.8s ease-in-out infinite;
   text-decoration:underline dotted #b78727; text-underline-offset:4px
 }
 .paper .branch-failed { text-decoration:underline dotted #aa4d40; text-underline-offset:4px }
-@media(prefers-reduced-motion:reduce) { .paper .branch-pending { animation:none } }
 
 .paper.collapsed .prose::before { display:none }
 .paper .prose > :is(h1,h2,h3,h4,h5,h6) { overflow-wrap:anywhere }
 
-/* Reading canvas. The active quote, curve and destination share one colour. */
-.board:not(.solo) {
-  --link:#305bea;
-  background:#f5f5f5
-}
-.board :is(.grip,footer,.layout-controls) { font-variant-numeric:tabular-nums }
-.board.connected { --highlight:#eee; --selected:#e8eeff }
-.board:not(.solo) .paper.child { --surface:#fdfdfd }
-.board:not(.solo) .paper {
-  --surface:white; --input:#f7f7f7;
-  box-shadow:0 0 0 1px #0000000b,0 3px 8px #00000003,0 14px 34px #00000006
-}
-.board .links path { stroke:#bababa; stroke-width:2.5 }
-.board .links circle { stroke:#bababa; stroke-width:3; fill:white }
-.board .links circle:first-of-type { fill:#bababa; stroke:none }
 .board .links [data-fallback=true] path { stroke-dasharray:6 6 }
-.board .links [data-active=true] :is(path,circle) { stroke:var(--link) }
-.board .links [data-active=true] circle:first-of-type { fill:var(--link) }
-.board .paper[data-linked=true] .grip [title="定位父节点"] { color:var(--link) }
+.board .links [data-active=true] path { stroke:#305bea; stroke-width:2.5 }
+.board .links [data-active=true] circle { fill:#305bea }
 .layout-controls {
   position:absolute; bottom:22px; left:20px; display:flex; gap:4px;
   border-radius:18px; padding:4px; background:white; box-shadow:0 2px 18px #00000009
 }
 .layout-controls button { color:#555; border-radius:14px; gap:6px; font-size:var(--label-size) }
-.layout-controls button[aria-pressed=true] { color:var(--link); background:#e8eeff }
-.board.titles .paper :is(.document-body,.md-source,.dock,.collapse,.delete-node,.synth-action) { display:none }
-@media (max-width:1019px) {
+.layout-controls button[aria-pressed=true] { color:#222; background:#eee }
+@container workspace (max-width:1019px) {
   .layout-controls { left:50%; transform:translateX(-50%); bottom:62px; white-space:nowrap }
 }
