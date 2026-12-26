@@ -1,0 +1,201 @@
+/* The home and submit transition use the same geometry and colour space. */
+.home.gb-home,.gb-handoff {
+  --gb-paper:light-dark(#f9f9f9,#141414); --gb-ink:light-dark(#1b1b1b,#f5f5f5);
+  --gb-rule:light-dark(#dedede,#383838); --gb-wash:light-dark(#eee,#343434);
+  --gb-ink-muted:light-dark(#636363,#aaa); --gb-paper-raised:light-dark(#fff,#232323);
+  --gb-focus:light-dark(#333,#eee); --gb-art:clamp(172px,36dvh,480px);
+  --gb-top:clamp(0px,calc(14dvh - 46px),150px);
+  --gb-small-size:calc(14px + (var(--ui-size,16px) - 16px)*.65);
+  --gb-prompt-size:calc(28px + (var(--ui-size,16px) - 16px)*1.1);
+  --gb-bar:72px;
+  background:radial-gradient(ellipse 55% 45% at 50% 30%,light-dark(#eee,#222),transparent),var(--gb-paper);
+  color:var(--gb-ink);
+}
+.home.gb-home {min-height:100dvh;position:relative;isolation:isolate}
+.home.gb-home header,.gb-handoff .gb-handoff-head {
+  position:relative;z-index:10;gap:8px;background:transparent;
+  border:0;padding:0 clamp(18px,3vw,44px);height:var(--gb-bar)
+}
+.home.gb-home header .brand,.gb-handoff .brand {
+  display:flex;color:var(--gb-ink);font-size:calc(var(--ui-size) + 6px);letter-spacing:-.7px;gap:10px
+}
+.gb-handoff .brand {padding-left:46px}
+.home.gb-home header button,.home.gb-home .gb-footer :is(a,button),.home.gb-home .gb-continue {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:0 12px;min-height:44px;border:0;border-radius:11px;
+  background:transparent;color:light-dark(#505050,#c7c7c7);font-size:var(--gb-small-size);font-weight:480;text-decoration:none
+}
+.home.gb-home header .motion-toggle{width:40px;padding:0;margin-left:auto}
+.home.gb-home header button:hover,
+.home.gb-home .gb-footer :is(a,button):hover,.home.gb-home .gb-continue:hover{color:var(--gb-ink);background:var(--gb-wash)}
+.home.gb-home :is(button,a):focus-visible {outline:2px solid var(--gb-focus);outline-offset:2px}
+
+.home.gb-home main,.gb-handoff-body {
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  width:min(760px,calc(100% - 40px));margin:0 auto;
+  min-height:calc(100dvh - var(--gb-bar));padding:var(--gb-top) 0 36px;
+}
+.home.gb-home .wave,.gb-handoff .wave {
+  width:100cqw;height:var(--gb-art);display:block;align-self:center;
+  margin:0 0 clamp(6px,1.5dvh,24px);pointer-events:none;flex:none;max-width:none;
+}
+.home.gb-home main{padding-bottom:clamp(12px,3dvh,32px)}
+.home.gb-home .gb-composer {padding:clamp(8px,1.3dvh,16px) 0 0}
+.home.gb-home .prompt-entry{display:grid;line-height:1.6;font-size:var(--gb-prompt-size);font-weight:420}
+.home.gb-home .prompt-entry>textarea,.home.gb-home .prompt-hint{
+  display:block;position:static;grid-area:1/1;text-align:center;font:inherit;
+  letter-spacing:inherit;line-height:inherit;margin:0;padding:0;min-width:0;
+}
+.home.gb-home .prompt-entry>textarea {
+  width:100%;outline:none;color:var(--gb-ink);caret-color:var(--gb-ink);max-height:min(24dvh,220px);
+  min-height:1.6em;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;
+}
+.home.gb-home .prompt-entry:has(.prompt-hint)>textarea {caret-color:transparent}
+.home.gb-home .prompt-hint {
+  display:grid;grid-template-columns:max-content;justify-content:center;align-items:center;
+  font-family:var(--sans);font-weight:450;letter-spacing:normal;color:light-dark(#808080,#999);
+}
+/* Only the backdrop is clipped. The caret stays before the first glyph. */
+.prompt-hint > span,.prompt-hint::before {grid-area:1/1}
+.prompt-hint::before {
+  content:"";justify-self:start;width:2px;height:1.05em;border-radius:2px;
+  margin-left:calc(-.2em - 2px);background:var(--gb-ink);visibility:hidden
+}
+.prompt-entry:focus-within .prompt-hint::before {visibility:visible}
+@media(prefers-reduced-motion:no-preference){
+  .prompt-hint[data-paused=false]::before {animation:blink 1.15s steps(2,end) infinite}
+  .prompt-hint[data-intro=true] > span {animation:gb-reveal 1.17s steps(9,end) .1s backwards}
+}
+@keyframes gb-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.home.gb-home .prompt-entry::after {
+  width:min(100%,480px);height:1px;bottom:-14px;
+  background:linear-gradient(90deg,transparent,var(--gb-ink-muted) 42%,var(--gb-ink-muted) 58%,transparent);
+  transform:translateX(-50%) scaleX(.68);transition:transform .44s ease,opacity .3s
+}
+.home.gb-home .prompt-entry:focus-within::after{transform:translateX(-50%)}
+.home.gb-home ::selection {background:var(--gb-ink);color:var(--gb-paper)}
+.home.gb-home .media-buttons button{width:44px;height:44px;color:var(--gb-ink)}
+.home.gb-home .media-buttons button:disabled{opacity:.48}
+.home.gb-home .media-shelf :is(.attachment,.media-status,.media-error),
+.home.gb-home .media-buttons button[aria-pressed=true],
+.home.gb-home .media-buttons button:hover:not(:disabled) {color:var(--gb-ink);background:var(--gb-wash)}
+.home.gb-home .media-shelf button{color:var(--gb-ink)}
+.home.gb-home .media-shelf .media-status i{background:var(--gb-ink)}
+.home.gb-home .media-shelf :is(.media-status,.media-error){min-width:0;overflow-wrap:anywhere}
+.home.gb-home .media-shelf + .gb-controls {margin-top:6px}
+
+.home.gb-home .gb-controls {
+  display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:nowrap;margin:32px auto 0;
+  font-size:var(--gb-small-size);color:var(--gb-ink-muted);min-height:44px
+}
+.home.gb-home .gb-controls > span {font-size:inherit}
+.home.gb-home .gb-controls kbd {font-size:inherit;background:var(--gb-paper);color:inherit;border-color:var(--gb-wash)}
+.gb-model {max-width:42%;overflow-wrap:anywhere}
+.gb-model i {width:6px;height:6px;background:var(--gb-ink-muted);border-radius:50%;margin:0;flex:none}
+.gb-notice {color:var(--gb-ink);text-align:center;margin-top:8px;font-size:var(--gb-small-size)}
+.gb-notice:empty {display:none}
+.home.gb-home .home-send {
+  width:44px;height:44px;color:var(--gb-paper);background:var(--gb-ink);transition:background .16s
+}
+.home.gb-home .home-send:disabled {color:light-dark(#aaa,#888);background:var(--gb-wash);opacity:1}
+.home.gb-home .home-send:hover:not(:disabled){background:light-dark(#000,#fff)}
+.home.gb-home .gb-button-secondary {
+  display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;gap:7px;
+  color:inherit;background:none;padding:0;font:inherit;white-space:nowrap
+}
+.home.gb-home .gb-button-secondary:hover {color:var(--gb-ink)}
+.home.gb-home .gb-footer{
+  display:flex;position:static;flex-wrap:wrap;align-items:center;justify-content:center;
+  width:100%;margin:auto 0 0;padding:16px 0 0;gap:4px 16px;border:0;
+  font-size:var(--gb-small-size);height:auto;background:transparent
+}
+.home.gb-home .gb-footer svg {color:var(--gb-ink-muted)}
+.home.gb-home .gb-continue {margin:16px auto 0;max-width:100%;color:var(--gb-ink-muted);white-space:nowrap}
+.gb-continue span {max-width:min(380px,45vw);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--gb-ink)}
+
+.gb-handoff{position:absolute;inset:0;z-index:40;overflow:hidden;pointer-events:none;user-select:none;transition:opacity .18s ease-out}
+.gb-handoff.is-leaving{opacity:0}
+.gb-handoff-visual{display:flex;flex-direction:column;align-items:center}
+.gb-handoff-title{font-size:var(--gb-prompt-size);font-weight:520;overflow-wrap:anywhere;text-align:center}
+.gb-handoff-rule{width:90px;height:2px;background:linear-gradient(90deg,transparent,var(--gb-ink),transparent);margin:20px auto}
+.gb-handoff-status{text-align:center;color:var(--gb-ink-muted)}
+@media(max-width:760px){
+  .home.gb-home,.gb-handoff{--gb-bar:60px;--gb-art:clamp(128px,32dvh,340px);
+    --gb-prompt-size:calc(22px + (var(--ui-size) - 16px)*1.05)}
+  .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 14px;gap:1px}
+    .home.gb-home header button {padding:0 8px;gap:5px}
+  .home.gb-home .gb-controls{gap:8px;margin-top:27px}
+  .home.gb-home .gb-footer{gap:0 6px}
+  .home.gb-home .gb-footer :is(a,button){padding:0 5px;gap:5px}
+}
+@media(max-width:540px){
+  .home.gb-home .gb-controls .gb-model{font-size:12px;line-height:1.45;max-width:calc(100% - 158px);overflow-wrap:anywhere}
+  .home.gb-home .gb-controls .gb-key-send,.home.gb-home .gb-button-secondary span{display:none}
+  .home.gb-home .gb-controls{gap:16px}
+  .home.gb-home .media-shelf .attachment span{max-width:min(14em,50vw)}
+  .home.gb-home header .motion-toggle{width:34px}
+}
+@media(max-width:370px){
+  .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 8px}
+  .home.gb-home header button{padding:0 6px}
+  .home.gb-home .gb-footer :is(a,button){font-size:13px;padding:0 3px;gap:4px}
+}
+@media(max-height:740px){
+  .home.gb-home,.gb-handoff{--gb-art:28dvh;--gb-top:8dvh}
+  .home.gb-home .gb-controls{margin-top:24px}
+  .home.gb-home .prompt-entry>textarea{max-height:21dvh}
+}
+@media(max-height:560px){
+  .home.gb-home,.gb-handoff{--gb-art:21dvh;--gb-bar:50px;--gb-top:3dvh}
+  .home.gb-home .prompt-entry>textarea{max-height:15dvh}
+  .home.gb-home .gb-composer{padding:0}
+  .home.gb-home .prompt-entry::after{bottom:-10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb-handoff,.home.gb-home .home-send,.home.gb-home .prompt-entry::after{transition:none}
+  .home.gb-home .motion-toggle{display:none}
+}
+
+:root:has(.gb-home,.gb-handoff) {color-scheme:light}
+:root[data-mode="dark"]:has(.gb-home,.gb-handoff) {color-scheme:dark}
+:root:not([data-mode="dark"]) :is(.gb-home,.gb-handoff) .wave {filter:invert(1)}
+@media(prefers-color-scheme:dark){
+  :root:not([data-mode]):has(.gb-home,.gb-handoff) {color-scheme:dark}
+  :root:not([data-mode]) :is(.gb-home,.gb-handoff) .wave {filter:none}
+}
+
+/* Web overlays are rendered through a portal. Keep this theme local to the
+   home screen and defer to the host when the dsh build supplies its own. */
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] {
+  --highlight:light-dark(#dedede,#505050);
+  --gray:light-dark(#636363,#c2c2c2);
+  --accent:light-dark(#303030,#eee);
+  --rule:light-dark(#dedede,#444);
+  --home-control:light-dark(#f3f3f3,#333);
+  --home-hover:light-dark(#e4e4e4,#484848);
+  background:light-dark(white,#222);color:light-dark(#232323,#eee);
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"]::backdrop {background:#0005}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.settings-nav,.type-preview,.size-input button,.model-settings input,.model-settings select) {
+  background:var(--home-control)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.size-control output,.settings-nav button,.settings-end button:first-child,.intelligence p,.model-status span,.model-settings p){
+  color:var(--gray)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.settings-nav button[aria-pressed=true],button:hover:not(:disabled)) {
+  background:var(--home-hover);color:inherit
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button.primary:not(:disabled) {
+  background:var(--accent); color:light-dark(#fff,#202020)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button.primary:hover:not(:disabled) {background:light-dark(#111,#fff)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button:disabled {background:var(--home-control);color:light-dark(#777,#999)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] input {accent-color:var(--accent)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] [role=alert] {background:var(--home-control);color:inherit}
+@media(max-width:540px) {
+  :root:has(.gb-home) dialog[aria-label="设置"] .window {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:16px;padding:16px
+  }
+  :root:has(.gb-home) .settings-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px}
+  :root:has(.gb-home) .settings-nav button {padding:10px 0}
+}

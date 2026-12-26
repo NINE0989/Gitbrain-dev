@@ -103,7 +103,12 @@ test('real refresh, navigation and close request confirmation and recover a clos
   const title=page.getByLabel('文稿标题')
   await title.click()
   await title.fill('需要恢复的标题')
-  await page.getByTitle('返回首页').click()
+  const trigger=page.getByRole('button',{name:'打开侧边栏'})
+  await expect(trigger).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+  await trigger.click()
+  const home=page.getByRole('link',{name:'返回首页'})
+  await expect(home.locator('svg')).toHaveAttribute('fill','none')
+  await home.click()
   await page.getByText('继续编辑').click()
   await expect(title).toHaveValue('需要恢复的标题')
   for (const action of ['reload','leave','close']) {

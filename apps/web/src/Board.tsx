@@ -1,4 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { arrange, gutter, measurePaper, type Measure } from './nodeLayout.ts'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { RouteMap, type RouteNode } from './RouteMap.tsx'
 import type { Workspace } from './Topics.tsx'
 import { createPortal } from 'react-dom'
 import { Overlay } from './features/document/Panels.tsx'
@@ -11,8 +13,10 @@ import { QuotePreview } from './features/document/QuotePreview.tsx'
 import { excerptTitle } from './features/document/markdown.ts'
 
 import {Find} from './features/intelligence/Find.tsx'
+import {TopicIndex} from './features/intelligence/TopicIndex.tsx'
+import {PointLayer} from './features/intelligence/PointLayer.tsx'
 import {PasteBridge} from './features/bridge/PasteBridge.tsx'
-import {useConvergence,type ReviewData} from './features/convergence/Converge.tsx'
+import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
@@ -61,7 +65,8 @@ function readCards(prefix:string,id:string) {
   return [root,...others.sort((a,b)=>(a.order ?? 0)-(b.order ?? 0))]
 }
 function dimensions() {
-  const width=window.innerWidth, height=window.innerHeight-(width<=660?56:64)
+  const width=document.getElementById('gb-workspace')?.clientWidth || window.innerWidth
+  const height=window.innerHeight-(window.innerWidth<=660?56:64)
   return {width,height,w:Math.min(940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
 }
 
@@ -76,91 +81,86 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   const registry=useContext(Surfaces)
   const prefix='gitbrain:canvas:'+root.id+':'
   const [layout,setCards]=useState(()=>readCards(prefix,root.id))
-  const synthesis=useConvergence(layout,commit)
+  const synthesis=useConvergence(layout)
   const {task,locked,choices}=synthesis
-  const cards=layout.filter(c=>!c.deleted)
+  const cards=useMemo(()=>layout.filter(c=>!c.deleted),[layout])
   const trash=layout.filter(c=>c.deleted)
   const [deleting,setDeleting]=useState<Card>()
   const [recycling,setRecycling]=useState(false)
   const [current,activate]=useState(cards[0]?.id ?? root.id)
-  const [anchors,setAnchors]=useState<Record<string,number>>({})
+  const [metrics,setMetrics]=useState<Record<string,Measure>>({})
   const [focus,setFocus]=useState(false)
   const [failed,setFailed]=useState(false)
   const [size,resize]=useState(dimensions)
   const {width,height,w,h}=size
-  const dx=w+112, dy=h+68
+  const dx=w+gutter, dy=h+68
   function paperWidth(card:Card) {
     return card.width && Number.isFinite(card.width) ? Math.max(320,Math.min(1600,card.width)) : w
   }
-  // Use the actual unscaled height, including wrapped text, formulas and the
-  // composer. A node's top stays fixed as the answer grows below it.
-  const [heights,setHeights]=useState<Record<string,number>>({})
-  const paperHeight=(c:Card)=>heights[c.id] ?? 300
-  const tops=new Map<string,number>()
-  const topOf=(c:Card)=>tops.get(c.id) ?? c.y*dy
-  for (const [i,c] of cards.entries()) {
-    let top=c.y*dy
-    if ((c.stack ?? Number.isInteger(c.y)) && c.parent) {
-      const parentTop=tops.get(c.parent)
-      if (parentTop!==undefined) top=parentTop+Math.max(0,(anchors[c.id] ?? 0)-90)
-      for (let j=0;j<i;j++) {
-        const other=cards[j]!
-        if (Math.abs(other.x-c.x)*dx < (paperWidth(c)+paperWidth(other))/2+12)
-          top=Math.max(top,topOf(other)+paperHeight(other)+58)
-      }
+  const paperHeight=(c:Card)=>metrics[c.id]?.height ?? 300
+  const source=(c:Card)=>c.parent && c.branch ? metrics[c.parent]?.marks[c.branch] : undefined
+  const geometry=useMemo(()=>arrange(cards.map(c=>{
+    const mark=source(c)
+    return {
+      id:c.id,parent:c.parent,auto:!!c.parent && (c.stack ?? Number.isInteger(c.y)),
+      x:c.x*dx,y:c.y*dy,width:paperWidth(c),height:paperHeight(c),
+      entry:metrics[c.id]?.entry ?? 68,rank:mark?.rank ?? -1,
+      source:mark?.offset ?? (c.parent && metrics[c.parent]?.entry || 68)
     }
-    tops.set(c.id,top)
-  }
+  })),[cards,metrics,dx,dy])
+  const topOf=(c:Card)=>geometry.get(c.id)?.y ?? c.y*dy
+  const centerX=(c:Card)=>geometry.get(c.id)?.x ?? c.x*dx
   const stage=useRef<HTMLDivElement>(null)
   const drag=useRef<{start:Point;card?:Card;side:number;initialWidth:number;camera:Camera;pointer:number}|null>(null)
   const [restored,setRestored]=useState<Workspace>()
   const requests=useRef(new Map<string,Fork>())
   function center(card:Card,zoom=1) {
-    return {x:-card.x*dx*zoom,y:-topOf(card)*zoom,zoom}
+    return {x:-centerX(card)*zoom,y:-topOf(card)*zoom,zoom}
   }
   const [camera,setCamera]=useState(()=>center(cards[0] ?? layout[0]!))
+  const [route,setRoute]=useState<{nodes:RouteNode[];prior:Camera}>()
+  const [showIndex,setShowIndex]=useState(false)
+  const routeSize=useRef({width:0,height:0})
+  const fitMap=useCallback((w:number,h:number)=>{
+    routeSize.current={width:w,height:h}
+    const bottom=width<1020?132:94
+    const z=Math.max(.01,Math.min(1,(width-(width<1020?44:184))/w,(height-bottom-24)/h))
+    setCamera({x:-w*z/2,y:(height-bottom-h*z)/2-12,zoom:z})
+  },[width,height])
+  function openMap(){
+    pendingOverview.current=false
+    pendingReveal.current=undefined
+    const nodes=cards.map(c=>({
+      id:c.id,parent:c.parent,rank:source(c)?.rank??Number.MAX_SAFE_INTEGER,
+      title:registry.get(c.id)?.read().title.trim() || c.title || '未命名文稿'
+    }))
+    setRoute({nodes,prior:camera})
+  }
+  function closeMap(id?:string){
+    if(!route) return
+    const card=cards.find(c=>c.id===id)
+    if(card) activate(card.id)
+    setCamera(card?center(card):route.prior)
+    setRoute(undefined)
+  }
+  useEffect(()=>{
+    if(!route) return
+    function escape(e:KeyboardEvent){
+      if(e.key==='Escape' && !e.isComposing && !document.querySelector('dialog[open]')) closeMap()
+    }
+    function header(e:Event){if((e.target as Element).closest('header') && !(e.target as Element).closest('.gb-sidebar-trigger')) closeMap()}
+    document.addEventListener('keydown',escape)
+    document.addEventListener('click',header,true)
+    return ()=>{
+      document.removeEventListener('keydown',escape)
+      document.removeEventListener('click',header,true)
+    }
+  },[route])
   const {x,y,zoom}=camera
   const selected=cards.find(c=>c.id===current) ?? cards[0] ?? layout[0]!
   function store(card:Card) {
     try {localStorage.setItem(prefix+card.id,JSON.stringify(card)); return true}
     catch {setFailed(true); return false}
-  }
-  // Stage the layout in the same synchronous turn as the confirmed write.
-  // A quota error or failed document transaction must leave sources visible.
-  function commit({plan,remove,nodes}:ReviewData,write:()=>void) {
-    if (!remove.length) {write();return}
-    const removed=new Set(remove)
-    const changes=new Map<string,Card>()
-    for (const card of layout) {
-      if (removed.has(card.id)) {
-        const deletedTitle=nodes.find(n=>n.id===card.id)?.title||'未命名文稿'
-        changes.set(card.id,{...card,deleted:true,deletedTitle})
-      } else if (card.parent && removed.has(card.parent) && !card.deleted) {
-        // Merging an intermediate node leaves its own children on the canvas.
-        // Their old quote coordinates have no meaning in the new parent.
-        changes.set(card.id,{...card,parent:plan.current,branch:undefined,quote:undefined,turn:undefined})
-      }
-    }
-    const prior=new Map<string,string>()
-    try {
-      for (const [id,next] of changes) {
-        const key=prefix+id
-        const raw=localStorage.getItem(key)
-        if (!raw || JSON.parse(raw).deleted) throw Error('节点已变化，请重新核对。')
-        localStorage.setItem(key,JSON.stringify(next))
-        prior.set(key,raw)
-      }
-      write()
-    } catch(error) {
-      for (const [key,raw] of prior) localStorage.setItem(key,raw)
-      if (error instanceof DOMException) throw Error('本地存储空间不足，未删除节点。')
-      throw error
-    }
-    for (const id of removed) {
-      unsaved.delete(draftKey+':'+id)
-      requests.current.delete(id)
-    }
-    setCards(list=>list.map(card=>changes.get(card.id)??card))
   }
   function remove(card:Card) {
     const el=stage.current?.querySelector<HTMLElement>('[data-id="'+card.id+'"]')
@@ -188,8 +188,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   }
   function frame(group:Card[],reading=false) {
     if (!group.length) return
-    const left=Math.min(...group.map(c=>c.x*dx-paperWidth(c)/2))
-    const right=Math.max(...group.map(c=>c.x*dx+paperWidth(c)/2))
+    const left=Math.min(...group.map(c=>centerX(c)-paperWidth(c)/2))
+    const right=Math.max(...group.map(c=>centerX(c)+paperWidth(c)/2))
     const top=Math.min(...group.map(topOf)),bottom=Math.max(...group.map(c=>topOf(c)+paperHeight(c)))
     const z=Math.min(1,(width-48)/(right-left),reading ? 1 : (height-104)/(bottom-top))
     const zoom=Math.max(.01,z)
@@ -201,63 +201,32 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       return {zoom,x:px+(old.x-px)*zoom/old.zoom,y:py+(old.y-py)*zoom/old.zoom}
     })
   }
-  useEffect(()=>{
-    const resizeBoard=()=>resize(dimensions())
+  useLayoutEffect(()=>{
+    const resizeBoard=()=>{
+      const next=dimensions()
+      resize(prev=>prev.width===next.width && prev.height===next.height?prev:next)
+    }
+    const observer=new ResizeObserver(resizeBoard)
+    observer.observe(stage.current!)
     window.addEventListener('resize',resizeBoard)
-    return ()=>window.removeEventListener('resize',resizeBoard)
+    return ()=>{observer.disconnect();window.removeEventListener('resize',resizeBoard)}
   },[])
   useLayoutEffect(()=>{
     if (focus) return
-    const resize=new ResizeObserver(entries=>{
-      setHeights(previous=>{
-        const next={...previous}
-        let changed=false
-        for (const {target} of entries) {
-          const el=target as HTMLElement
-          const id=el.dataset.id!
-          if (el.querySelector('main') && el.offsetHeight && next[id]!==el.offsetHeight) {
-            next[id]=el.offsetHeight
-            changed=true
-          }
-        }
-        return changed ? next : previous
-      })
-    })
-    stage.current!.querySelectorAll('.paper').forEach(p=>resize.observe(p))
-    return ()=>resize.disconnect()
-  },[cards.length,focus])
-  // Inline marks can wrap. Use the first visible line, and the formula widget
-  // for hidden TeX. When folded, attach to the heading of that section.
-  useLayoutEffect(()=>{
-    if (focus || !cards.some(c=>c.branch)) return
-    const board=stage.current!
+    const papers=stage.current!.querySelectorAll<HTMLElement>('.paper')
     let frame=0
     function measure() {
-      const next:Record<string,number>={}
-      for (const c of cards) {
-        if (!c.parent || !c.branch) continue
-        const paper=board.querySelector<HTMLElement>('[data-id="'+CSS.escape(c.parent)+'"]')
-        const mark=paper?.querySelector<HTMLElement>('[data-branch="'+CSS.escape(c.branch)+'"]')
-        if (!paper || !mark) continue
-        let line=mark.getClientRects()[0]
-        const widget=mark.previousElementSibling
-        if (!line && widget?.matches('.math-view')) line=widget.getClientRects()[0]
-        if (!line) {
-          let block=mark.closest('.prose > *')
-          while (block && !block.matches('h1,h2,h3,h4,h5,h6')) block=block.previousElementSibling
-          line=(block ?? paper.querySelector('.title-wrap'))?.getClientRects()[0]
-        }
-        if (!line) continue
-        const rect=paper.getBoundingClientRect()
-        next[c.id]=Math.round((line.top+line.height/2-rect.top)*paper.offsetWidth/rect.width)
+      const next:Record<string,Measure>={}
+      for (const el of papers) {
+        if (el.offsetWidth && el.querySelector('main')) next[el.dataset.id!]=measurePaper(el)
       }
-      setAnchors(old=>JSON.stringify(old)===JSON.stringify(next)?old:next)
+      setMetrics(old=>JSON.stringify(old)===JSON.stringify(next)?old:next)
     }
-    function schedule() { cancelAnimationFrame(frame); frame=requestAnimationFrame(measure) }
+    function schedule() { if (!frame) frame=requestAnimationFrame(()=>{frame=0;measure()}) }
     const mutations=new MutationObserver(schedule)
     const sizes=new ResizeObserver(schedule)
-    for (const paper of board.querySelectorAll('.paper')) {
-      mutations.observe(paper,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-branch','hidden']})
+    for (const paper of papers) {
+      if (cards.length>1) mutations.observe(paper,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-branch','hidden']})
       sizes.observe(paper)
     }
     document.fonts.addEventListener('loadingdone',schedule)
@@ -268,41 +237,95 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       mutations.disconnect()
       document.fonts.removeEventListener('loadingdone',schedule)
     }
-  },[layout,focus,size])
+  },[cards,focus,size])
+  // Interpolate the papers and both ends of every curve with one clock.
+  // Keep animation frames out of React so editors never render per frame.
+  const drawn=useRef(new Map<string,Point>())
+  useLayoutEffect(()=>{
+    const board=stage.current!
+    const start=performance.now()
+    const from=drawn.current
+    const papers=Array.from(board.querySelectorAll<HTMLElement>('.scene > .paper'))
+    const edges=board.querySelectorAll<SVGGElement>('.links g')
+    const animate=!focus && !drag.current && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      [...geometry.values()].some(n=>{
+        const old=from.get(n.id)
+        return old && (old.x!==n.x || old.y!==n.y)
+      })
+    let frame=0
+    function paint(now:number) {
+      const remaining=animate ? Math.max(0,1-(now-start)/240)**3 : 0
+      const positions=new Map<string,Point>()
+      for (const paper of papers) {
+        const n=geometry.get(paper.dataset.id!)!
+        const old=from.get(n.id) ?? n
+        const tx=(old.x-n.x)*remaining,ty=(old.y-n.y)*remaining
+        paper.style.transform=tx || ty ? 'translate('+tx+'px,'+ty+'px)' : ''
+        positions.set(n.id,{x:n.x+tx,y:n.y+ty})
+      }
+      drawn.current=positions
+      for (const edge of edges) {
+        const node=geometry.get(edge.dataset.child!)!, parent=geometry.get(node.parent!)!
+        const c=positions.get(node.id)!,p=positions.get(parent.id)!
+        const sign=c.x<p.x?-1:1
+        const a=p.x+sign*parent.width/2,b=c.x-sign*node.width/2,m=(a+b)/2
+        const sy=p.y+node.source,ey=c.y+node.entry
+        edge.children[0]!.setAttribute('d','M'+a+' '+sy+' C'+m+' '+sy+' '+m+' '+ey+' '+b+' '+ey)
+        for (const [i,x,y] of [[1,a,sy],[2,b,ey]] as const) {
+          edge.children[i]!.setAttribute('cx',String(x))
+          edge.children[i]!.setAttribute('cy',String(y))
+        }
+      }
+      if (remaining) frame=requestAnimationFrame(paint)
+    }
+    paint(start)
+    return ()=>cancelAnimationFrame(frame)
+  },[geometry,focus])
   const pendingReveal=useRef<string|undefined>(undefined)
   useLayoutEffect(()=>{
     // Wait for the branch mark measurement. A selection near the end of a
     // long document can be many screens away from the parent's top edge.
     if (!pendingReveal.current || focus) return
     const child=cards.find(c=>c.id===pendingReveal.current)
-    if (!child || anchors[child.id]===undefined) return
+    if (!child || !metrics[child.id] || !child.parent || !metrics[child.parent]) return
     pendingReveal.current=undefined
     const parent=cards.find(c=>c.id===child.parent)
-    if (parent && width>=1080 && topOf(child)-topOf(parent)-anchors[child.id]!<height*.4) {
-      const left=parent.x*dx-paperWidth(parent)/2
-      const right=child.x*dx+paperWidth(child)/2
+    if (parent && width>=1080 && centerX(child)>centerX(parent) && topOf(child)-topOf(parent)-geometry.get(child.id)!.source<height*.4) {
+      const left=centerX(parent)-paperWidth(parent)/2
+      const right=centerX(child)+paperWidth(child)/2
       const zoom=Math.min(1,(width-48)/(right-left))
-      setCamera({x:-(left+right)*zoom/2,y:-Math.max(topOf(parent),topOf(child)-72)*zoom,zoom})
+      // Keep both grips accessible when there is room above the new answer.
+      const fits=(topOf(child)-topOf(parent)+Math.min(240,paperHeight(child)))*zoom < height-104
+      const top=fits ? topOf(parent) : Math.max(topOf(parent),topOf(child)-72)
+      setCamera({x:-(left+right)*zoom/2,y:-top*zoom,zoom})
     } else setCamera(center(child))
-  },[anchors,focus])
+  },[metrics,focus])
   const pendingOverview=useRef(cards.length>1 && width>=1080)
-  useLayoutEffect(()=>{ setCamera(center(selected)) },[size])
+  // Keep the reading position relative to the active node as available width changes.
+  const lastLayout=useRef({size,x:centerX(selected),y:topOf(selected)})
+  useLayoutEffect(()=>{
+    const previous=lastLayout.current
+    const x=centerX(selected),y=topOf(selected)
+    if (previous.size!==size && !route) setCamera(c=>({...c,
+      x:c.x+(previous.x-x)*c.zoom,y:c.y+(previous.y-y)*c.zoom}))
+    lastLayout.current={size,x,y}
+  })
   useLayoutEffect(()=>{
     // Restored children load asynchronously. Fit once after measuring their
     // editors so a short loading placeholder cannot determine the camera.
-    if (!pendingOverview.current || cards.some(c=>!heights[c.id])) return
+    if (!pendingOverview.current || cards.some(c=>!metrics[c.id])) return
     pendingOverview.current=false
     frame(cards)
-  },[heights])
-  useLayoutEffect(()=>{window.dispatchEvent(new Event('gitbrain:camera'))},[camera,cards,focus,heights])
+  },[metrics,cards])
+  useLayoutEffect(()=>{window.dispatchEvent(new Event('gitbrain:camera'))},[camera,cards,focus,metrics,size])
   useEffect(()=>{
     const el=stage.current!
     let panningUntil=0
     function reveal(e:Event) {
-      if (focus || !(e.target instanceof HTMLElement)) return
+      if (focus || route || !(e.target instanceof HTMLElement)) return
       const box=el.getBoundingClientRect()
       const {top,bottom,align}= (e as CustomEvent).detail
-      const limit=box.bottom-80
+      const limit=box.bottom-(width<1020 && el.querySelector('.layout-controls')?122:80)
       const delta=align ? box.top+box.height*.3-top :
         bottom>limit ? limit-bottom : top<box.top+22 ? box.top+22-top : 0
       if (delta) setCamera(c=>({...c,y:c.y+delta}))
@@ -336,7 +359,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
         return
       }
       const rect=el.getBoundingClientRect()
-      scale(Math.exp(-e.deltaY*.002),e.clientX-width/2,e.clientY-rect.top-24)
+      scale(Math.exp(-e.deltaY*.002),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-24)
     }
     el.addEventListener('gitbrain:reveal',reveal)
     el.addEventListener('wheel',wheel,{passive:false})
@@ -344,20 +367,17 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       el.removeEventListener('wheel',wheel)
       el.removeEventListener('gitbrain:reveal',reveal)
     }
-  },[focus,height,width])
+  },[focus,height,width,route])
 
   function fork(parent:Card,request:Fork,background:boolean) {
-    const card:Card={id:crypto.randomUUID(),order:layout.length,parent:parent.id,stack:true,x:parent.x+(paperWidth(parent)/2+w/2+112)/dx,y:topOf(parent)/dy,
+    const card:Card={id:crypto.randomUUID(),order:layout.length,parent:parent.id,stack:true,x:(centerX(parent)+paperWidth(parent)/2+w/2+gutter)/dx,y:topOf(parent)/dy,
       quote:excerptTitle(request.quote,180),branch:request.branch,turn:request.turn,title:request.content.title}
-    for (const n of cards) {
-      if (Math.abs(n.x-card.x)*dx<(paperWidth(n)+w)/2+12)
-        card.y=Math.max(card.y,(topOf(n)+paperHeight(n)+58)/dy)
-    }
     if (!store(card) && request.evidence) throw Error('无法保存新节点，请检查本地空间。')
     requests.current.set(card.id,request)
     setCards(list=>[...list,card])
     if (background) return
-    pendingReveal.current=request.branch?card.id:undefined
+    setRoute(undefined)
+    pendingReveal.current=request.branch ? card.id : undefined
     activate(card.id)
     setFocus(false)
     if (width>=1080 && Math.abs(card.y*dy-topOf(parent))<1) frame([parent,card],true)
@@ -367,7 +387,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     if (focus || e.button!==0 || drag.current) return
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    const initial=card && !side ? {...card,y:topOf(card)/dy,stack:false} : card
+    const point=card && drawn.current.get(card.id)
+    const initial=card && !side && point ? {...card,x:point.x/dx,y:point.y/dy,stack:false} : card
     drag.current={side,initialWidth:card?paperWidth(card):0,start:{x:e.clientX,y:e.clientY},card:initial,camera,pointer:e.pointerId}
   }
   function move(e:PointerEvent) {
@@ -401,21 +422,29 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     if (card) store(cards.find(c=>c.id===card.id)!)
     drag.current=null
   }
+  function resetLayout() {
+    const next=layout.map(c=>{
+      const placed=geometry.get(c.id)
+      return c.parent && placed && !placed.auto ? {...c,stack:true} : c
+    })
+    setCards(next.map((c,i)=>c===layout[i] || store(c) ? c : layout[i]!))
+    pendingOverview.current=true
+  }
+  const highlighted=selected.parent ? selected.id : undefined
   return <div ref={stage} className={'board'+(focus?' solo':'')} aria-label="话题画布"
       onPointerDownCapture={()=>{pendingOverview.current=false}}
-      onPointerDown={e=>{if (e.target===e.currentTarget) start(e)}} onPointerMove={move}
+      onPointerDown={e=>{if (e.target===e.currentTarget || (route && !(e.target as Element).closest('button'))) start(e)}} onPointerMove={move}
       onLostPointerCapture={end} onPointerUp={end} onPointerCancel={end}>
-    <div className="scene" style={{transform:'translate('+x+'px,'+y+'px) scale('+zoom+')'}}>
+    {route && <div className="scene" style={{transform:'translate('+x+'px,'+y+'px) scale('+zoom+')'}}>
+      <RouteMap nodes={route.nodes} selected={current} open={closeMap} fit={fitMap}/>
+    </div>}
+    <div className="scene" inert={!!route} style={{transform:'translate('+x+'px,'+y+'px) scale('+zoom+')'}}>
       <svg className="links" aria-hidden="true">
         {cards.map(c=>{
-          const parent=cards.find(p=>p.id===c.parent)
-          if (!parent) return null
-          const sign=c.x<parent.x?-1:1
-          const a=parent.x*dx+sign*paperWidth(parent)/2,b=c.x*dx-sign*paperWidth(c)/2,m=(a+b)/2
-          const sy=topOf(parent)+(anchors[c.id] ?? Math.min(150,paperHeight(parent)/2))
-          const ey=topOf(c)+Math.min(90,paperHeight(c)/2)
-          return <g key={c.id}><path d={'M'+a+' '+sy+' C'+m+' '+sy+' '+m+' '+ey+' '+b+' '+ey}/>
-            <circle cx={a} cy={sy} r="6"/><circle cx={b} cy={ey} r="6"/></g>
+          if (!c.parent || !geometry.has(c.parent)) return null
+          return <g key={c.id} data-child={c.id} data-active={highlighted===c.id} data-fallback={!source(c)}>
+            <path/><circle r="5"/><circle r="6"/>
+          </g>
         })}
       </svg>
       {cards.map((card,index)=>{
@@ -433,7 +462,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
           data-picked={!!choices?!!picked:undefined} data-synth={participating?(task?.review?'review':'pending'):undefined}
           aria-busy={participating && !task?.review}
           aria-label={card.parent?'子节点 '+index:'母节点'}
-          style={{left:card.x*dx-paper/2,top,width:paper}}
+          style={{left:centerX(card)-paper/2,top,width:paper}}
           onPointerDownCapture={e=>{
             const el=e.target as Element
             if (e.button===0 && !task && (choices || (e.shiftKey && el.closest('.grip'))) && !el.closest('button,.resize-edge')) {
@@ -448,16 +477,19 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
             {choices && <button className="pick-node" aria-label="选择节点" aria-pressed={!!picked}
               onClick={()=>synthesis.toggle(card.id)}>{picked && <Icon name="check" size={15}/>}</button>}
             <span className="handle" aria-hidden="true"/>
-            {!choices && !task && hasChildren && <button className="synth-action" title="整合全部下级节点，接受后移除这些节点"
+            {!choices && !task && hasChildren && <button className="synth-action" title="将全部下级节点整合到本节点，保留下级节点"
               onClick={()=>void synthesis.start({intent:{kind:'absorb',id:card.id}})}><Icon name="converge" size={15}/>吸纳</button>}
-            {!choices && !task && hasParent && <button className="synth-action" title="整合到上一级，接受后移除本节点"
+            {!choices && !task && hasParent && <button className="synth-action" title="将本节点整合到上一级，保留本节点"
               onClick={()=>void synthesis.start({intent:{kind:'merge',id:card.id}})}><Icon name="undo" size={15}/>归并</button>}
             {participating && <span className="synth-label">{task?.review?'待审阅':'整理中'}</span>}
             {!card.collapsed && hasParent && <button title="定位父节点" onClick={()=>{
               const parent=cards.find(p=>p.id===card.parent)
-              if (parent) {activate(parent.id);setCamera(center(parent))}
+              if (parent) {
+                activate(parent.id)
+                setCamera({...center(parent),y:-topOf(parent)-Math.max(0,geometry.get(card.id)!.source-height*.3)})
+              }
             }}>↖ <span><QuotePreview text={card.quote || '上一级'}/></span></button>}
-            <button className="center-node" title="居中阅读" onClick={()=>setCamera(center(card))}><Icon name="focus" size={15}/></button>
+            <button className="center-node" title="居中阅读" onClick={()=>setCamera(center(card))}><Icon name="center" size={15}/></button>
             <button className="collapse" disabled={synthesis.reviewing && task?.plan.current===card.id} aria-expanded={!card.collapsed} title={card.collapsed?'展开节点':'收起节点'}
               onClick={()=>setFolds(card,!card.collapsed)}><Icon name="down" size={17}/></button>
             <button className="delete-node" disabled={participating} title="删除节点" onClick={()=>setDeleting(card)}><Icon name="trash" size={16}/></button>
@@ -487,16 +519,24 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
         <button onClick={()=>recover(card)}><Icon name="undo"/>恢复</button>
       </div>)}
     </Overlay>,document.body)}
+    {!focus && cards.length>1 && !task && !choices && <div className="layout-controls">
+      {!route && <button title="恢复分支自动排布，保留节点宽度" onClick={resetLayout}><Icon name="board" size={16}/>自动排布</button>}
+      <button aria-pressed={!!route} title={route?'退出探索路线图（Esc）':'浏览探索路线图'}
+        onClick={()=>route?closeMap():openMap()}><Icon name="branch" size={16}/>{route?'返回正文':'标题概览'}</button>
+    </div>}
     {!focus && cards.length>0 && <div className="tools line" aria-label="画布工具" title="双指平移 · 捏合缩放 · 双击节点边缘恢复默认宽度">
       <button aria-label="缩小" onClick={()=>scale(1/1.2)}>−</button>
-      <button title="居中当前节点并恢复比例" onClick={()=>setCamera(center(selected))}>{Math.round(zoom*100)}%</button>
+      <button title={route?'恢复路线图比例':'居中当前节点并恢复比例'} onClick={()=>route?scale(1/zoom,0,height/2-24):setCamera(center(selected))}>{Math.round(zoom*100)}%</button>
       <button aria-label="放大" onClick={()=>scale(1.2)}><Icon name="plus" size={16}/></button>
       <i/>
-      {trash.length>0 && <button title="已删除节点" onClick={()=>setRecycling(true)}><Icon name="trash"/>{trash.length}</button>}
-      <Find/>
-      <button title="适应全部节点" onClick={()=>frame(cards)}><Icon name="board" size={16}/>全览</button>
+      {!route && trash.length>0 && <button title="已删除节点" onClick={()=>setRecycling(true)}><Icon name="trash"/>{trash.length}</button>}
+      {!route && <Find/>}
+      {!route && <button aria-label="话题索引" title="话题索引" onClick={()=>setShowIndex(true)}><Icon name="links" size={17}/></button>}
+      <button title="适应全部节点" onClick={()=>route?fitMap(routeSize.current.width,routeSize.current.height):frame(cards)}><Icon name="board" size={16}/>全览</button>
     </div>}
-    {!!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
+    {showIndex && <TopicIndex initial={root.id} close={()=>setShowIndex(false)}/>}
+    <PointLayer hidden={!!route || !!task || !!choices} exitMap={()=>setRoute(undefined)}/>
+    {!route && !!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
       create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}

@@ -97,7 +97,7 @@ test('multi-select only reads selected nodes, keeps source drafts and creates a 
   await expect(page.locator('.timeline')).toContainText('第一份笔记')
 })
 
-test('merging a promoted answer uses its current draft and the parent, preserving both on rejection',async({page})=>{
+test('merging a promoted answer edits only the parent and keeps the editable source',async({page})=>{
   await page.route('**/api/assist',r=>{
     const body=r.request().postDataJSON()
     if (body.action==='selection') return r.fulfill({json:{answer:'旧版回答'}})
@@ -138,10 +138,10 @@ test('merging a promoted answer uses its current draft and the parent, preservin
   await expect(root.locator('h2').first()).toHaveText('实际需求')
   await expect(root.locator('.prose')).toContainText('新版回答')
   await expect(root.locator('.prose')).toContainText('交付时只导出正式文稿')
-  await expect(child).toHaveCount(0)
-  await page.getByTitle('已删除节点').click()
-  await page.getByRole('button',{name:'恢复',exact:true}).click()
+  await expect(page.getByTitle('已删除节点')).toHaveCount(0)
+  await expect(child.locator('.prose')).toBeEditable()
   await expect(child.locator('.prose')).toContainText('新版回答')
+  await expect(page.locator('.links path')).toHaveCount(1)
 })
 
 test('active decisions influence follow-ups and withdrawal removes them',async({page})=>{
@@ -226,7 +226,7 @@ test('decision changes invalidate pending branch answers and offer a conflict re
   await expect(other.locator('.synth-history')).toContainText('试用期限为三天')
 })
 
-test('absorbing a subtree locks only participants and recycles even folded sources when accepted',async({page})=>{
+test('absorbing a subtree locks only participants and keeps folded and nested sources through undo and reload',async({page})=>{
   const calls:Route[]=[]
   await page.route('**/api/assist',r=>{calls.push(r)})
   await page.goto('/#demo')
@@ -272,18 +272,19 @@ test('absorbing a subtree locks only participants and recycles even folded sourc
   await expect(root.getByLabel('文稿标题')).toHaveValue('独立编辑')
   await expect(parent.locator('.prose')).toHaveAttribute('contenteditable','true')
   await expect(parent.locator('.prose')).toBeEditable()
-  await expect(children).toHaveCount(1)
-  await expect(page.getByTitle('已删除节点')).toHaveText('2')
+  await expect(children).toHaveCount(3)
+  await expect(page.getByTitle('已删除节点')).toHaveCount(0)
+  await expect(child.getByTitle('展开节点')).toBeVisible()
+  await expect(leaf.locator('.prose')).toBeEditable()
   await parent.locator('.prose').focus()
   await page.keyboard.press('Control+z')
   await expect(parent.locator('.prose')).toHaveText('甲方案')
   await page.reload()
-  await expect(children).toHaveCount(1)
-  await page.getByTitle('已删除节点').click()
-  await page.locator('.removed-node').filter({hasText:'乙方案'}).getByText('恢复').click()
+  await expect(children).toHaveCount(3)
   await expect(child.getByTitle('展开节点')).toBeVisible()
-  await page.getByTitle('已删除节点').click()
-  await page.getByRole('button',{name:'恢复',exact:true}).click()
+  await overview(page)
+  await child.getByTitle('展开节点').click()
+  await expect(child.locator('.prose')).toHaveText('乙方案')
   await expect(leaf.locator('.prose')).toHaveText('丙方案')
 })
 
@@ -393,7 +394,7 @@ test('narrow canvas can select by body and review formatted output without losin
   await expect(page.locator('.paper.current')).toBeInViewport()
 })
 
-test('merging the middle node keeps its descendants connected to the surviving parent',async({page})=>{
+test('merging the middle node keeps both edges and the original parent of its descendant',async({page})=>{
   await page.route('**/api/assist',r=>{
     const body=r.request().postDataJSON()
     expect(body.context).toHaveLength(2)
@@ -408,22 +409,23 @@ test('merging the middle node keeps its descendants connected to the surviving p
   await paste(page,'未参与的下级')
   await overview(page)
   await children.first().getByText('归并',{exact:true}).click()
-  await expect(root.getByRole('region',{name:'收束预览'})).toContainText('1 个来源节点')
+  await expect(root.getByRole('region',{name:'收束预览'})).toContainText('接受后保留 1 个来源节点')
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await expect(children).toHaveCount(2)
   await preview(page).getByText('接受',{exact:true}).click()
   await expect(root.locator('h2')).toHaveText(['用户需求','首期产品形态','验收标准','汇总'])
-  await expect(children).toHaveCount(1)
+  await expect(children).toHaveCount(2)
   await page.reload()
-  await expect(children.locator('.prose')).toHaveText('未参与的下级')
-  await expect(children.getByText('归并',{exact:true})).toBeVisible()
+  await expect(children.locator('.prose')).toHaveText(['中间方案','未参与的下级'])
+  await expect(children.first().getByText('吸纳',{exact:true})).toBeVisible()
+  await expect(children.last().getByText('归并',{exact:true})).toBeVisible()
   await expect(root.getByText('吸纳',{exact:true})).toBeVisible()
-  await expect(page.locator('.links path')).toHaveCount(1)
-  await expect(page.getByTitle('已删除节点')).toHaveText('1')
+  await expect(page.locator('.links path')).toHaveCount(2)
+  await expect(page.getByTitle('已删除节点')).toHaveCount(0)
 })
 
-test('failed layout storage rolls back a partial absorption without changing the draft',async({page})=>{
-  await page.route('**/api/assist',r=>r.fulfill({json:{answer:'@@ after 1\n不应写入的内容'}}))
+test('accepting absorption writes only the draft and never mutates canvas storage',async({page})=>{
+  await page.route('**/api/assist',r=>r.fulfill({json:{answer:'@@ after 1\n整合后的要点'}}))
   await page.goto('/#demo')
   const root=page.locator('.paper.root')
   await expect(root.locator('.prose')).toBeVisible()
@@ -431,22 +433,18 @@ test('failed layout storage rolls back a partial absorption without changing the
   await paste(page,'第二个节点')
   await overview(page)
   await root.getByText('吸纳').click()
-  await expect(edit(page)).toContainText('不应写入的内容')
-  await page.evaluate(()=>{
-    let writes=0
-    const original=Storage.prototype.setItem
-    Storage.prototype.setItem=function(key,value){
-      if (key.startsWith('gitbrain:canvas:') && JSON.parse(value).deleted && ++writes===2)
-        throw new DOMException('full','QuotaExceededError')
-      original.call(this,key,value)
-    }
-  })
+  await expect(edit(page)).toContainText('整合后的要点')
+  const layout=()=>page.evaluate(()=>Object.entries(localStorage).filter(([key])=>key.startsWith('gitbrain:canvas:')).sort())
+  const before=await layout()
+  expect(before.length).toBeGreaterThanOrEqual(2)
   await preview(page).getByText('接受',{exact:true}).click()
-  await expect(preview(page).getByRole('alert')).toContainText('未删除节点')
-  await preview(page).getByText('拒绝',{exact:true}).click()
+  await expect(root.locator('.prose')).toContainText('整合后的要点')
   await expect(root.locator('h2').first()).toHaveText('用户需求')
+  expect(await layout()).toEqual(before)
   await page.reload()
   await expect(page.locator('.paper')).toHaveCount(3)
+  await expect(root.locator('.prose')).toContainText('整合后的要点')
+  await expect(page.locator('.paper.child .prose')).toHaveText(['先写入的节点','第二个节点'])
   await expect(page.getByTitle('已删除节点')).toHaveCount(0)
 })
 
@@ -540,10 +538,12 @@ test('turning off every change keeps the source and editing an insertion does no
   await expect(page.locator('.paper')).toHaveCount(2)
   await buttons.first().click()
   await page.getByText('接受',{exact:true}).click()
-  await expect(page.locator('.paper')).toHaveCount(1)
-  await expect(page.locator('.prose')).toContainText('编辑')
-  await expect(page.locator('.prose')).toContainText('补充条件')
-  await expect(page.locator('.prose')).not.toContainText('另一项')
+  await expect(page.locator('.paper')).toHaveCount(2)
+  await expect(page.locator('.paper.child .prose')).toHaveText('来源')
+  const target=page.locator('.paper.root .prose')
+  await expect(target).toContainText('编辑')
+  await expect(target).toContainText('补充条件')
+  await expect(target).not.toContainText('另一项')
   await expect(page.locator('.prose .katex')).toHaveCount(1)
 })
 

@@ -2,8 +2,11 @@ import {test,expect} from '@playwright/test'
 
 test('monochrome home, server settings, credentials and hover contrast',async({page})=>{
   await page.goto('/')
-  await expect(page.locator('.brand span')).toHaveCSS('background-color','rgb(48, 48, 48)')
+  await expect(page.locator('.brand')).toHaveText('GitBrain')
+  await expect(page.locator('.brand span')).toHaveCount(0)
+  await expect(page.locator('.brand .gb-sidebar-trigger')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
   await page.screenshot({path:test.info().outputPath('home.png'),animations:'disabled'})
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('设置').click()
   await page.getByText('模型配置').click()
   await expect(page.getByLabel('模型服务')).toBeVisible()
@@ -24,6 +27,7 @@ test('monochrome home, server settings, credentials and hover contrast',async({p
   await page.keyboard.press('Escape')
   await page.goto('/#demo')
   await page.getByLabel('文稿标题').fill('待保存')
+  await page.getByRole('button',{name:'打开侧边栏'}).click()
   await page.getByTitle('返回首页').click()
   const stay=page.getByText('继续编辑')
   await stay.hover()

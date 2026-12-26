@@ -40,6 +40,9 @@ export function runtime(id:string) {
   if (active?.id!==id) active={id,runtime:harness(cached(worker.model,id))}
   return active.runtime
 }
+export function topicEncoder() {
+  if (state!=='missing' && enabled('semantic')) return cached(worker.model,'topic-index')
+}
 
 export function useAssist() {
   const id=useContext(TopicContext)
