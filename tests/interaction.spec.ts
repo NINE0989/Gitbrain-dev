@@ -210,3 +210,50 @@ test('keyboard selection waits for Shift release and Escape returns to the edito
   await expect(body).toBeFocused()
   await expect(page.getByLabel('选区操作')).toHaveCount(0)
 })
+
+test('failed selection can be retried without editing the document', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const sent:string[]=[]
+  await page.route('**/api/assist',async route=>{
+    if (route.request().method()==='GET') return route.fulfill({json:{ready:true,model:'test'}})
+    sent.push(route.request().postDataJSON().instruction)
+    return sent.length===1 ? route.fulfill({status:503,json:{error:'服务暂不可用'}})
+      : route.fulfill({json:{answer:'目标用户'}})
+  })
+  await page.goto('/#demo')
+  const body=await highlight(page)
+  await page.keyboard.press('Tab')
+  await page.getByLabel('指令').fill('缩短')
+  await page.getByLabel('指令').press('Enter')
+  await expect(page.locator('.assist [role=alert]')).toContainText('追问失败')
+  await expect(page.getByLabel('指令')).toHaveValue('缩短')
+  await page.getByRole('button',{name:'重试'}).press('Enter')
+  await expect(page.locator('.assist .response')).toContainText('目标用户')
+  await expect(page.locator('.assist [role=alert]')).toHaveCount(0)
+  expect(sent).toEqual(['缩短','缩短'])
+  await expect(body.locator('h2').first()).toHaveText('用户需求')
+})
+
+test('closing the popover keeps the pending highlight and answer',async ({page})=>{
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  let count=0
+  await page.route('**/api/assist',async route=>{
+    if (route.request().method()==='GET') return route.fulfill({json:{ready:true,model:'test'}})
+    count++
+    await gate
+    await route.fulfill({json:{answer:'后台结果'}})
+  })
+  await page.goto('/#demo')
+  const body=await highlight(page)
+  await page.keyboard.press('Enter')
+  try {
+    await expect(page.locator('.assist [role=status]')).toContainText('收起后继续生成')
+    await page.getByTitle('收起，继续后台追问').click()
+    await expect(page.locator('.assist')).toBeHidden()
+    await expect(body.locator('.branch-mark')).toHaveText('用户需求')
+  } finally { release() }
+  await body.locator('.branch-mark').click()
+  await expect(page.getByLabel('选区答复')).toContainText('后台结果')
+  expect(count).toBe(1)
+})

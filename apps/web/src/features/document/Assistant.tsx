@@ -128,7 +128,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
     const query=currentQuery(editor.state.doc,title,directions,scope)
     const context=quote ? [{label:'回答中选中的文字',text:quote},{label:'原文选区',text:scope.text},
       {label:'所选回答片段',text:excerpt}] : []
-    const task=tasks.begin(scope,branch,input,quote,excerpt)
+    const task=tasks.begin(scope,branch,input,quote,excerpt,expand)
     if (!task) return
     const request=task.controller
     setError('')
@@ -169,7 +169,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
         }}><Icon name="links" size={16}/>关联</button>
         <button disabled={pending || edit!==undefined || reviewing || media.busy || !!media.files.length} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
           onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
-        <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
+        <button aria-label="关闭" title={pending ? "收起，继续后台追问" : "关闭 (Esc)"} onClick={close}><Icon name="close" size={15}/></button>
       </div>
       {branch && turn && <>
         <div className="response" key={current}>
@@ -197,7 +197,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           </>}
         </div>}
       </>}
-      {pending && <div role="status" className="waiting"><WritingProgress writing={false}/></div>}
+      {pending && <div role="status" className="waiting"><WritingProgress writing={false}/><small>收起后继续生成，点击正文高亮可查看。</small></div>}
       {quote && <div className="line fork-quote">
         <Icon name="branch" size={15}/>追问<span><QuotePreview text={quote}/></span>
         <button aria-label="取消引用" disabled={pending} onClick={()=>setQuote('')}><Icon name="close" size={14}/></button>
@@ -216,7 +216,13 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           }
         }}
         onChange={e=>{stop();setInput(e.target.value)}}/>
-      {(error || job?.error) && <p role="alert">{error || job?.error}</p>}
+      {error && <p role="alert">{error}</p>}
+      {job?.error && <div className="request-error" role="alert">
+        <span>追问失败 · {job.error}</span>
+        <button disabled={media.busy} onClick={()=>void submit(job.expand)}>
+          <Icon name="retry" size={15}/>重试
+        </button>
+      </div>}
       <div className="line bottom">
         {!pending && media.buttons}
         {!pending && !input.trim() && !media.busy && <small className="explain-tip"><kbd>Enter ↵</kbd> {quote?'解释引用':'直接解释选文'}</small>}
@@ -224,7 +230,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           disabled={media.busy} onClick={()=>asking ? void submit(true) : promote(turns)}
           title="将本分支全部问答复制到右侧，保留原文高亮"><Icon name="branch" size={16}/>
           {asking ? '追问并展开' : '展开为节点'}</button>}
-        {pending ? <button onClick={stop}>停止生成</button> :
+        {pending ? <button onClick={stop}><Icon name="square" size={14}/>停止生成</button> :
           <button className="primary" disabled={media.busy} aria-label="发送" title={input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
             onClick={()=>void submit()}><Icon name="arrow" size={17}/></button>}
       </div>
