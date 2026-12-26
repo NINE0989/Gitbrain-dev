@@ -1,5 +1,20 @@
 # 成员 03 测试报告
 
+## v22 · 文稿工具验收
+
+成员 03，feat/chatgpt-plugin，Windows、Edge 159、Codex 桌面内联卡片，v20 至 v22 一次交付。使用独立文稿，未访问旧文稿。成员 01 的独立原型提供了并排比较、个人判断和预览写入的交互参考。
+
+| 项目 | 验收结果 |
+| --- | --- |
+| v20 草稿、历史 | Codex 新文稿中编辑第二批数量后的文字，确认草稿落库。在内存中复位编辑器，再从草稿恢复保存为 v1。恢复 v0，再保存为 v2。Edge 另测跨页面重载恢复正文和手写审阅草稿。 |
+| v21 分支比较 | Codex 使用 18 册和 24 册的两个节点，取消写入后仍是 v2，确认后仅第二个节点增加「两项合计 42 册。」并升至 v3。SQLite 保留 v0、v1、v2 三个快照。Edge 另测只记录决策。 |
+| v22 导出 | Codex 正文导出 Markdown 和 PDF，回读 Markdown 并用 pdftoppm 独立渲染核实 PDF 中文及数量。 |
+| v22 附件 | Codex 组件以合成测试文件触发导入并确认 PDF 页面显示。Edge 用 Playwright 在文件输入框测试图片、Markdown、PDF、删除和重开，以及导出的 PDF 重新导入。未验证 Codex 系统文件选择器和新版 ChatGPT 网页。 |
+
+实机打开一次新文稿，组件自测无额外模型请求。结束后恢复正式版，独立 STDIO 客户端读取 workspace-v22.html 与构建文件完全一致。
+
+在 apps/chatgpt/server 执行 node build-widget.mjs、node --test *.test.mjs（24 项通过）。使用 Node 分别执行 library-edge、canvas-edge、local-edge、edge、home-edge、reading-edge 六组 .mjs，均通过。未测试断电恢复、超大文稿和多用户云端同步。PDF 导出为图片，不保证原编辑器排版。
+
 ## v19 · 合成新节点、手写与决策记录
 
 Codex 实机使用独立测试文稿，两份材料分别为 18 册和 24 册。一次性测试脚本通过组件选择来源并发出一次 AI 请求。模型返回合计 42 册，接受后生成「图书清点汇总」并保留两份原文，正文版本从 0 增至 1。

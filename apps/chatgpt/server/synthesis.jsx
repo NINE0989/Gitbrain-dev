@@ -11,13 +11,33 @@ const paper=id=>$(id).closest('.paper')
 const labels={selection:'收束',merge:'归并',absorb:'吸纳'}
 const where=b=>b.card || b.node
 
-function Review({branch,title,content,decide,focus,minimized,setMinimized,record}){
+function Review({draft,branch,title,content,decide,focus,minimized,setMinimized,record}){
   const [name,rename]=useState(('整理 · '+title(where(branch))).slice(0,120))
   const refs=branch.createNode?[where(branch),...branch.sources]:branch.sources
   const [result,change]=useState(null)
   const [formatted,format]=useState(false)
   const [step,setStep]=useState(1)
   const region=useRef(null)
+  const initial=useRef(null)
+  const [restored,restore]=useState(null)
+  useEffect(()=>{
+    function recover(e){
+      if(e.detail.request!==branch.request)return
+      if(e.detail.title)rename(e.detail.title)
+      restore(e.detail)
+      format(false)
+      setMinimized(false)
+    }
+    window.addEventListener('gb-recover',recover)
+    return ()=>window.removeEventListener('gb-recover',recover)
+  },[branch.request])
+  useEffect(()=>{
+    if(!result)return
+    const snapshot=JSON.stringify([name,result.value])
+    if(initial.current!==null && initial.current!==snapshot)
+      draft(where(branch),result.value,branch.request,name)
+    initial.current=snapshot
+  },[result,name,branch.request])
   const steps=result?.steps || 0
   const blocked=!result?.value.trim() || result.unchanged || result.value.length>32000
   function jump(delta){
@@ -62,11 +82,11 @@ function Review({branch,title,content,decide,focus,minimized,setMinimized,record
       {!!refs.length&&<details className="review-sources"><summary>接受后保留 {refs.length} 个来源节点</summary>
         {refs.map(id=><div key={id}><strong>{title(id)}</strong><pre>{content(id)}</pre></div>)}</details>}
     </div>
-    <DiffEditor data={{original:branch.createNode?"":branch.quote,result:branch.replacement,plan:{}}} formatted={formatted} change={change}/>
+    <DiffEditor key={restored?.id||branch.request} data={{original:branch.createNode?"":branch.quote,result:restored?.body??branch.replacement,plan:{}}} formatted={formatted} change={change}/>
   </section>
 }
 
-function Synthesis({board,ids,title,content,start,decide,focus,clear,expired,saveDecision}){
+function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expired,saveDecision}){
   const [record,setRecord]=useState(null)
   const [pick,select]=useState(null)
   const [instruction,write]=useState('')
@@ -162,7 +182,7 @@ function Synthesis({board,ids,title,content,start,decide,focus,clear,expired,sav
       {expired&&<button onClick={()=>$('refresh').click()}>刷新</button>}
       <button title="停止接收本次提案，宿主仍可能继续生成" onClick={()=>decide(false)}>取消请求</button>
     </div>}
-    {review&&createPortal(<Review content={content} record={value=>setRecord({nodes:[target,...sources],value})} branch={task} title={title} decide={decide} focus={focus} minimized={mini} setMinimized={minimize}/>,paper(target).querySelector('.proposal'))}
+    {review&&createPortal(<Review draft={draft} content={content} record={value=>setRecord({nodes:[target,...sources],value})} branch={task} title={title} decide={decide} focus={focus} minimized={mini} setMinimized={minimize}/>,paper(target).querySelector('.proposal'))}
     {review&&mini&&<div className="synth-bar progress-bar" role="status"><Icon name="compare"/>收束完成<button className="primary" onClick={()=>minimize(false)}>查看预览</button></div>}
   </>
 }

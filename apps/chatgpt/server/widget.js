@@ -1,3 +1,4 @@
+import {library} from './library.jsx'
 import {synthesis} from './synthesis.jsx'
 import {prompts} from '../../../packages/runtime/src/convergence.ts'
 import {reviewChanges} from './reading.jsx'
@@ -63,7 +64,31 @@ function nodeTitle(id){
   return id==='question'?'原题':id==='answer'?'解答':board.cards[id].title
 }
 
+const shelf=library({
+  current:()=>board,ids:()=>[...nodes],read:id=>fields[id].read(),title:nodeTitle,
+  call:(args)=>call('notebook',args),status,local,focus:graph.focus,
+  restore(id,body){
+    if(busy||dirty().length)throw Error('请先保存当前编辑')
+    fields[id].load(body)
+    stopWatching()
+    $('discard').hidden=false
+    graph.focus(id)
+    status('已恢复到编辑区，确认后点保存')
+  },
+  record:async(nodes,value,reason)=>{
+    if(busy||dirty().length)throw Error('请先保存编辑')
+    const next=await call('record_decision',{nodes,value,reason,revision:board.revision,logSize:board.decisions?.length||0})
+    render(next)
+  },
+  apply:async(id,body)=>{
+    if(busy||dirty().length)throw Error('请先保存编辑')
+    const next=await call('save_document',{...address(id),revision:board.revision,body})
+    render(next)
+    graph.focus(id)
+  }
+})
 const paintSynthesis=synthesis({
+  draft:shelf.draft,
   title:nodeTitle,content,focus:graph.focus,clear:closePrompt,
   async saveDecision(args){
     if(busy || dirty().length)throw Error('请先完成当前操作并保存正文')
@@ -89,8 +114,10 @@ const paintSynthesis=synthesis({
     const branch=last()
     if(!branch?.sources)return
     return perform(async()=>{
+      await shelf.flush()
       const next=await call('decide_proposal',{...target(branch),accept,edited,title,cancel:branch.status==='waiting'})
       render(next)
+      await shelf.clear(branch.request)
       if(accept&&branch.createNode)return status('已合成新节点，保留全部来源')
       graph.focus(branch.card || branch.node)
       status(accept?'已更新目标，保留全部来源':'已保留原文')
@@ -223,6 +250,7 @@ function render(next) {
   const previous=board
   board = next
   if(previous?.workspace!==board.workspace){
+    shelf.opened()
     for(const input of document.querySelectorAll('.compose textarea'))input.value=''
   }
   $('branch').append($('review'))
@@ -319,6 +347,7 @@ function addField(n,parent,title) {
   fields[n] = manuscript(n, () => {
     if (!board || busy) return
     stopWatching()
+    shelf.draft(n,fields[n].read())
     graph.schedule()
     $('discard').hidden = !dirty().length
     closePrompt()
@@ -376,15 +405,21 @@ async function perform(action, editing = false) {
 const refresh = () => perform(async () => render(await call('get_workspace')))
 // Catch updates from another view without interrupting an edit or a running poll.
 document.addEventListener('visibilitychange',()=>{
-  if (!$('workspace').hidden && !document.hidden && board && !busy && !watch && !dirty().length) refresh()
+  if (!$('workspace').hidden && !document.hidden && !document.querySelector('dialog[open]') && board && !busy && !watch && !dirty().length) refresh()
 })
 $('refresh').onclick = refresh
-$('discard').onclick = () => perform(async () => render(await call('get_workspace')), true)
+$('discard').onclick = () => perform(async () => {
+  await shelf.flush()
+  for(const id of dirty())await shelf.clear(id)
+  render(await call('get_workspace'))
+},true)
 $('save').onclick = () => perform(async () => {
   const changed = dirty()
+  await shelf.flush()
   if (!changed.length) return status('没有更改')
   for (const node of changed) {
     board = await call('save_document', { ...address(node), revision:board.revision, body:fields[node].read() })
+    await shelf.clear(node)
   }
   render(board)
 }, true)

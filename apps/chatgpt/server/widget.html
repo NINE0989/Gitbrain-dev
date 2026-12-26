@@ -38,7 +38,7 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 <header class="bar">
 <div class="brand"><button id="toHome" data-icon="home" title="返回首页" hidden></button><span data-icon="branch"></span>GitBrain</div>
 <nav class="switch"><button id="canvasTab" aria-pressed="true"><i data-icon="board"></i>画布</button><button id="branches" aria-pressed="false"><i data-icon="branch"></i>分支 <b></b></button></nav>
-<div class="actions">
+<div class="actions"><button id="library" title="草稿、历史、比较、附件与导出">文稿工具</button>
 <button id="refresh" data-icon="history" title="刷新"></button><button id="toggle" aria-pressed="false" title="Markdown 源码">&lt;/&gt;</button>
 <button id="full" data-icon="focus" title="展开全屏"></button><small id="version"></small><button class="primary" id="save" title="保存编辑"><i data-icon="save"></i>保存</button>
 </div></header>
@@ -56,7 +56,7 @@ p,details{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}ins{backgroun
 <textarea id="prompt" rows="1" maxlength="32000" aria-label="指令" placeholder="按 Tab 提问，或直接输入追问…"></textarea>
 <div class="bottom"><label for="prompt">将原题、选区和追问发送给 ChatGPT</label>
 <button class="primary" id="ask" data-icon="arrow" title="发送追问"></button></div></div></div>
-<div id="branch" hidden><p id="state"></p><p id="reply"></p>
+<div id="library-root"></div><div id="branch" hidden><p id="state"></p><p id="reply"></p>
 <div id="review" hidden><small id="hint"></small><div class="comparison"><small>− 原文</small><div id="before" class="answer-prose"></div><small>＋ 修改建议</small><div id="after" class="answer-prose"></div></div>
 <footer><button id="reject">拒绝</button><button class="primary" id="accept">仅替换选区</button></footer></div></div>
 <div id="trash" hidden></div></main>

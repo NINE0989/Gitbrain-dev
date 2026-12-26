@@ -1,3 +1,4 @@
+import {notebook,notebookInput} from './notebook.mjs'
 import {homeStore} from './home-store.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
@@ -10,6 +11,7 @@ const target = { node: z.enum(['question', 'answer']), revision: z.int().nonnega
 const cardId = z.union([target.node,id])
 const position = z.object({x:z.number().min(0).max(100000),y:z.number().min(0).max(100000)})
 export const schemas = {
+  notebook:{...access,...notebookInput},
   open_home:{},
   get_home:{token:id,rendered:z.enum(['home','handoff','workspace']).optional()},
   home_action:{token:id,action:z.enum(['start','cancel','resume','back','demo','blank']),prompt:text.optional(),id:id.optional(),request:id.optional()},
@@ -34,6 +36,7 @@ export function createStore(file, user, project) {
   db.exec('PRAGMA busy_timeout = 5000')
   db.exec('CREATE TABLE IF NOT EXISTS boards (scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))')
   const scope = JSON.stringify([user, project])
+  const notes=notebook(db,scope,file)
   const read = db.prepare('SELECT data FROM boards WHERE scope=? AND id=?')
   const write = db.prepare('INSERT OR REPLACE INTO boards VALUES(?,?,?)')
   const home=homeStore(db,scope,args=>create(args),id=>JSON.parse(read.get(scope,id).data))
@@ -50,6 +53,7 @@ export function createStore(file, user, project) {
     const board = JSON.parse(read.get(scope, a.workspace)?.data ?? 'null')
     const stage = name === 'stage_proposal'
     if (!board || (!stage && a.key !== board.key)) throw Error('工作区不可用')
+    if(name==='notebook')return notes.run(board,a)
     if (name === 'get_workspace') return board
     if(name==='record_decision'){
       const log=board.decisions ??= []
@@ -146,6 +150,7 @@ export function createStore(file, user, project) {
     const matches = b => current.slice(b.start, b.start + b.quote.length) === b.quote
     if (a.revision !== board.revision || (branch && !matches(branch))) throw Error('版本或原文已变化，请刷新')
     function replace(body) {
+      if(current!==body)notes.snapshot(board,card || a.node,current)
       if (card) board.cards[card].body = text.parse(body)
       else board[a.node] = text.parse(body)
       // Preserve exact offsets for unaffected anchors. Never guess among duplicates.

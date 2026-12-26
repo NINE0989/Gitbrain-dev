@@ -276,3 +276,21 @@ body:has(#workspace:not([hidden])){padding:0;background:white}
 #workspace .decision-window .line{display:flex;justify-content:flex-end;gap:5px}
 #workspace .decision-window summary{cursor:pointer}
 #workspace .review-prose:empty,#workspace .review-prose{min-height:48px}
+#workspace .notebook{position:fixed;inset:0;margin:auto;width:min(960px,96vw);max-height:92vh;border:none;border-radius:22px;padding:22px 24px;color:#2b2d28;background:#fff;overflow:auto;box-shadow:0 20px 72px #0002;overflow-wrap:anywhere}
+#workspace .notebook::backdrop{background:#17191455}
+#workspace .notebook header{display:flex;font-size:18px;margin-bottom:12px}
+#workspace .notebook fieldset{display:grid;gap:14px;min-width:0;padding:0;margin:0;border:none}
+#workspace .notebook fieldset>*{min-width:0}
+#workspace .notebook .nb-row,#workspace .notebook .nb-rows{display:flex;flex-wrap:wrap;gap:6px}
+#workspace .notebook .nb-rows{max-height:148px;overflow:auto}
+#workspace .notebook button{background:#f4f5f2;border:0;border-radius:14px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#workspace .notebook button:hover{background:#e5e7e1}
+#workspace .notebook button[aria-pressed=true],#workspace .notebook button.primary{color:white;background:#292b26}
+#workspace .notebook select{border:1px solid #ddd;border-radius:12px;padding:8px;max-width:100%;font:inherit}
+#workspace .nb-columns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:16px;overflow:auto;max-height:45vh}
+#workspace .notebook pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.75 var(--sans);padding:14px;background:#f7f7f5;border-radius:12px;margin:6px 0;max-height:46vh;overflow:auto}
+#workspace .notebook canvas{max-width:100%;height:auto;box-shadow:0 0 0 1px #ddd;margin:auto}
+#workspace .notebook [role=alert]{color:#963b30}
+#workspace .notebook .nb-diff ins{background:#d9f4df;text-decoration:none}
+#workspace .notebook .nb-diff del{background:#ffdfdf}
+#workspace #library{font-size:13px;max-width:160px;white-space:normal}

@@ -19,7 +19,7 @@ export function preview(file, project, title, port = 0) {
   const server = createServer(async (req,res) => {
     const host = '127.0.0.1:' + server.address().port
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; font-src data:; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     res.setHeader('Content-Type','text/plain; charset=utf-8')
     if (req.headers.host !== host) return res.writeHead(403).end()
     if (req.method === 'GET' && req.url === '/') {
@@ -35,7 +35,7 @@ export function preview(file, project, title, port = 0) {
         if (body.length > 512000) return res.writeHead(413).end()
       }
       const {name,args} = JSON.parse(body)
-      if (!['get_workspace','save_document','begin_branch','decide_proposal','fork_node','layout_node','reset_positions','archive_branch','record_decision'].includes(name)) return res.writeHead(403).end()
+      if (!['get_workspace','save_document','begin_branch','decide_proposal','fork_node','layout_node','reset_positions','archive_branch','record_decision','notebook'].includes(name)) return res.writeHead(403).end()
       const board = store.run(name,{...args,workspace,key})
       delete board.key
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(board))
