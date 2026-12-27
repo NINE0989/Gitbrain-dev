@@ -1,6 +1,6 @@
 {
   "name": "gitbrain",
-  "version": "0.24.1",
+  "version": "0.24.2",
   "description": "在 Codex 内编辑多节点文稿，划词追问、吸纳分支并审阅修改。Windows x64，首次运行可能从 nodejs.org 下载运行时。",
   "mcpServers": "./.mcp.json",
   "interface": {
@@ -10,7 +10,7 @@
     "brandColor": "#285348",
     "logo": "./gitbrain.svg",
     "composerIcon": "./gitbrain.svg",
-    "shortDescription": "多节点画布 · 支持导入旧稿 · Windows x64 · 0.24.1",
+    "shortDescription": "多节点画布 · 支持导入旧稿 · Windows x64 · 0.24.2",
     "defaultPrompt": [
       "请使用 gitbrain24 的 open_home 打开 GitBrain 首页",
       "请使用 gitbrain24 打开首页，我要导入旧版文稿"

@@ -1,6 +1,6 @@
 # GitBrain Team · Codex 本地插件
 
-Windows x64 · 0.24.1 · 支持旧版文稿导入。需要 Git、可使用本地插件和 MCP Apps 的 Codex 桌面端，以及本仓库读取权限。
+Windows x64 · 0.24.2 · 支持旧版文稿导入。需要 Git、可使用本地插件和 MCP Apps 的 Codex 桌面端，以及本仓库读取权限。
 
 ## 每台电脑只添加一次
 
@@ -15,7 +15,7 @@ codex plugin marketplace add https://github.com/NINE0989/Gitbrain-dev.git --ref 
 ## 管理插件
 
 - 更新时刷新 GitBrain Team 市场并核对 GitBrain 的版本号。客户端若提供更新操作，执行后新开会话。界面入口取决于 Codex 版本。
-- 在已安装插件中打开 GitBrain 的管理菜单，选择卸载。保留市场可再次安装。停用只会停止加载。
+- 在 GitBrain 右侧的「…」中打开「设置」，选择右上角「卸载」。保留市场可再次安装。停用只会停止加载。
 - 若客户端未提供对应按钮或仍使用缓存，可按需使用下列命令，完成后重开桌面端。无需重复添加市场。
 
 ~~~powershell
@@ -29,6 +29,8 @@ codex plugin add gitbrain@gitbrain-team
 # 卸载插件，保留市场
 codex plugin remove gitbrain@gitbrain-team
 ~~~
+
+0.24.2 修复 Windows 下插件运行时占用缓存目录导致的卸载失败。若升级前的旧进程仍在运行，请先保存编辑，完全退出并重新打开 Codex，再重试。无需删除缓存或文稿。
 
 ## 迁移 v23 文稿
 

@@ -6,6 +6,11 @@ if (-not $env:LOCALAPPDATA) { $env:LOCALAPPDATA = [Environment]::GetFolderPath('
 if (-not $env:LOCALAPPDATA) { throw 'No local application data directory.' }
 $homeDir = Join-Path $env:LOCALAPPDATA 'GitBrainTeam'
 $runtime = Join-Path $homeDir 'runtime'
+# Windows keeps the process working directory open. Release both PowerShell's
+# location and the inherited native CWD so Codex can detach a live cache.
+New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+Set-Location -LiteralPath $runtime
+[Environment]::CurrentDirectory = $runtime
 $env:GITBRAIN_DATA_DIR = Join-Path $homeDir 'documents'
 $env:GITBRAIN_PROJECT = 'codex'
 $version = '24.22.0'
@@ -21,7 +26,6 @@ if (-not (Test-VerifiedRuntime $node)) {
   if ($installed -and (Test-VerifiedRuntime $installed.Source)) {
     $node = $installed.Source
   } else {
-    New-Item -ItemType Directory -Force -Path $runtime | Out-Null
     $tmp = Join-Path $runtime ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $zip = Join-Path $tmp 'runtime.zip'

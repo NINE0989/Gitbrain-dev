@@ -38079,7 +38079,7 @@ function createStore(file2, user, project) {
 }
 
 // index.mjs
-var pluginVersion = "0.24.1";
+var pluginVersion = "0.24.2";
 var defaultUri = pluginVersion ? "ui://gitbrain/workspace-" + pluginVersion + ".html" : "ui://gitbrain/workspace-v23-absorb.html";
 var descriptions = {
   open_home: "\u6253\u5F00 GitBrain \u9996\u9875\uFF0C\u63D0\u4F9B\u6700\u8FD1\u8BDD\u9898\u3001\u5F00\u59CB\u8D77\u7A3F\u3001\u7A7A\u767D\u5199\u4F5C\u548C\u793A\u4F8B\u753B\u5E03\u3002\u7528\u6237\u53EA\u8981\u6C42\u6253\u5F00 GitBrain \u65F6\u4F7F\u7528\u3002",
@@ -38313,7 +38313,7 @@ function legacyLibrary(file2, pick2 = pickDatabase) {
 var dir = process.env.GITBRAIN_DATA_DIR || join4(import.meta.dirname, "data");
 mkdirSync3(dir, { recursive: true });
 var store = createStore(join4(dir, "codex.sqlite"), "local", process.env.GITBRAIN_PROJECT || "codex");
-if ("0.24.1") store.legacy = legacyLibrary(join4(dir, "codex.sqlite"));
+if ("0.24.2") store.legacy = legacyLibrary(join4(dir, "codex.sqlite"));
 function trace(event) {
   try {
     if (existsSync2(join4(dir, "trace.enabled"))) {
