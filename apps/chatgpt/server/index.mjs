@@ -1,14 +1,15 @@
 import { createServer } from 'node:http'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildSync } from 'esbuild'
+import { createRequire } from 'node:module'
 import { z } from 'zod'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const defaultUri = 'ui://gitbrain/workspace-v23-absorb.html'
+const pluginVersion = import.meta.gitbrainVersion
+const defaultUri = pluginVersion ? 'ui://gitbrain/workspace-'+pluginVersion+'.html' : 'ui://gitbrain/workspace-v23-absorb.html'
 const descriptions = {
   open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
   get_home:'只读恢复当前 GitBrain 首页或文稿',
@@ -30,9 +31,9 @@ const descriptions = {
 }
 export function createMcp(store, html, trace = () => {}, inlineReplies = false) {
   const uri = inlineReplies ? 'ui://gitbrain/workspace-v23-inline-absorb.html' : defaultUri
-  const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
+  const server = new McpServer({ name: 'gitbrain', version: pluginVersion || '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
-    trace('resource/read workspace-v23')
+    trace('resource/read '+(pluginVersion || 'workspace-v23'))
     return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }]
     }
@@ -76,17 +77,22 @@ export function createMcp(store, html, trace = () => {}, inlineReplies = false) 
   return server
 }
 
-export function widgetHtml() {
+export function widgetHtml(packages) {
   const dir = import.meta.dirname
+  if (pluginVersion) return readFileSync(join(dir,'workspace.html'),'utf8')
   // The standalone installation has no access to the monorepo's editor sources.
   if (!existsSync(join(dir,'../../web/src/features/document/editor.ts'))) {
     return readFileSync(join(dir,'dist/workspace-v23.html'),'utf8')
   }
-  const files = buildSync({
+  const {buildSync}=createRequire(import.meta.url)('esbuild')
+  const result = buildSync({
+    metafile:!!packages,
     entryPoints:[join(dir,'widget.js')], outdir:join(dir,'dist'), bundle:true, write:false,
     jsx:"automatic",minify:true, loader:{'.woff2':'dataurl'}, external:['*.woff','*.ttf'],
     define:{'process.env.NODE_ENV':'"production"'}
-  }).outputFiles
+  })
+  if(packages)packages.push(...Object.keys(result.metafile.inputs))
+  const files=result.outputFiles
   const script = files.find(f=>f.path.endsWith('.js')).text
   const css = files.find(f=>f.path.endsWith('.css')).text.replace(/,url\([^)]+\.(?:woff|ttf)["']?\) format\([^)]+\)/g,'')
   return readFileSync(join(dir,'widget.html'), 'utf8')
