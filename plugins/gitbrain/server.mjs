@@ -7366,7 +7366,7 @@ var require_content_type = __commonJS({
 
 // stdio.mjs
 import { mkdirSync as mkdirSync3, appendFileSync, existsSync as existsSync2 } from "node:fs";
-import { join as join3 } from "node:path";
+import { join as join4 } from "node:path";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process2 from "node:process";
@@ -38079,7 +38079,7 @@ function createStore(file2, user, project) {
 }
 
 // index.mjs
-var pluginVersion = "0.24.0";
+var pluginVersion = "0.24.1";
 var defaultUri = pluginVersion ? "ui://gitbrain/workspace-" + pluginVersion + ".html" : "ui://gitbrain/workspace-v23-absorb.html";
 var descriptions = {
   open_home: "\u6253\u5F00 GitBrain \u9996\u9875\uFF0C\u63D0\u4F9B\u6700\u8FD1\u8BDD\u9898\u3001\u5F00\u59CB\u8D77\u7A3F\u3001\u7A7A\u767D\u5199\u4F5C\u548C\u793A\u4F8B\u753B\u5E03\u3002\u7528\u6237\u53EA\u8981\u6C42\u6253\u5F00 GitBrain \u65F6\u4F7F\u7528\u3002",
@@ -38133,7 +38133,7 @@ function createMcp(store2, html, trace2 = () => {
         const data = store2.run(name, args, { resume });
         trace2(name);
         if (name === "get_home" && args.rendered) trace2("rendered " + args.rendered);
-        if (home) return { ...name === "open_home" ? { structuredContent: { view: "home" } } : {}, content: [{ type: "text", text: "GitBrain \u9996\u9875\u5DF2\u5C31\u7EEA" }], _meta: { home: data } };
+        if (home) return { ...name === "open_home" ? { structuredContent: { view: "home" } } : {}, content: [{ type: "text", text: "GitBrain \u9996\u9875\u5DF2\u5C31\u7EEA" }], _meta: { home: store2.legacy ? { ...data, legacy: true } : data } };
         if (name === "fail_draft") return { content: [{ type: "text", text: "\u5DF2\u901A\u77E5\u9996\u9875\uFF0C\u672A\u521B\u5EFA\u6587\u7A3F\u3002" }] };
         if (name === "submit_draft") return { content: [{ type: "text", text: "\u9996\u7B54\u5DF2\u4FDD\u5B58\uFF0C\u539F\u753B\u5E03\u53EF\u8BFB\u53D6\u3002" }] };
         if (name === "get_workspace" && args.rendered) {
@@ -38150,6 +38150,18 @@ function createMcp(store2, html, trace2 = () => {
       }
     });
   }
+  if (store2.legacy) j(server2, "legacy_documents", {
+    description: "\u5728\u672C\u673A\u9009\u62E9\u3001\u5BFC\u5165\u6216\u6253\u5F00\u65E7\u7248\u6587\u7A3F",
+    inputSchema: { token: external_exports.uuid(), action: external_exports.enum(["list", "import", "open"]), id: external_exports.uuid().optional() },
+    _meta: { ui: { visibility: ["app"] } },
+    annotations: { destructiveHint: false, openWorldHint: false }
+  }, async (args) => {
+    try {
+      return { content: [{ type: "text", text: "\u672C\u5730\u6587\u7A3F\u64CD\u4F5C\u5B8C\u6210" }], _meta: { library: await store2.legacy(args) } };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }] };
+    }
+  });
   return server2;
 }
 function widgetHtml(packages) {
@@ -38182,14 +38194,130 @@ if (false) {
   http.on("listening", () => console.log("http://127.0.0.1:" + http.address().port));
 }
 
+// marketplace/legacy.mjs
+import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { join as join3 } from "node:path";
+async function pickDatabase() {
+  const file2 = join3(import.meta.dirname, "pick.ps1");
+  const exe = join3(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+  const { stdout } = await promisify(execFile)(exe, ["-NoProfile", "-STA", "-File", file2], { windowsHide: true, timeout: 9e4 });
+  return stdout.trim();
+}
+var boardSchema = external_exports.object({
+  workspace: external_exports.uuid(),
+  title: external_exports.string().min(1).max(160),
+  question: external_exports.string(),
+  answer: external_exports.string(),
+  revision: external_exports.int().nonnegative(),
+  branches: external_exports.array(external_exports.object({}).passthrough())
+}).passthrough();
+function copyBoards(db, scope, path) {
+  const src = new DatabaseSync2(path, { readOnly: true });
+  try {
+    src.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN");
+    const tables = src.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map((r) => r.name);
+    if (!["boards", "notes", "note_parts"].every((t) => tables.includes(t))) throw Error("schema");
+    const exists = db.prepare("SELECT 1 FROM boards WHERE scope=? AND id=?");
+    const add = db.prepare("INSERT INTO boards(scope,id,data) VALUES(?,?,?)");
+    const track = db.prepare("INSERT INTO legacy_imports(scope,id) VALUES(?,?)");
+    const notes = src.prepare("SELECT id,kind,node,revision,request,title,body,stamp FROM notes WHERE scope=? AND workspace=? AND kind NOT LIKE 'pending-%'");
+    const parts = src.prepare("SELECT idx,data FROM note_parts WHERE scope=? AND workspace=? AND id=? ORDER BY idx");
+    const note = db.prepare("INSERT INTO notes VALUES(?,?,?,?,?,?,?,?,?,?)");
+    const part = db.prepare("INSERT INTO note_parts VALUES(?,?,?,?,?)");
+    let imported = 0, skipped = 0;
+    for (const { id: id2, data } of src.prepare("SELECT id,data FROM boards WHERE scope=? ORDER BY rowid").iterate(scope)) {
+      if (exists.get(scope, id2)) {
+        skipped++;
+        continue;
+      }
+      const board = JSON.parse(data);
+      boardSchema.parse(board);
+      if (board.workspace !== id2) throw Error("id");
+      board.key = randomUUID3();
+      add.run(scope, id2, JSON.stringify(board));
+      track.run(scope, id2);
+      for (const n of notes.iterate(scope, id2)) {
+        note.run(scope, id2, n.id, n.kind, n.node, n.revision, n.request, n.title, n.body, n.stamp);
+        let count = 0;
+        for (const p of parts.iterate(scope, id2, n.id)) {
+          if (p.idx !== count++) throw Error("chunk");
+          part.run(scope, id2, n.id, p.idx, p.data);
+        }
+        if (!["version", "draft"].includes(n.kind) && (!count || count !== Number(n.body))) throw Error("attachment");
+      }
+      imported++;
+    }
+    return { imported, skipped };
+  } finally {
+    src.close();
+  }
+}
+function legacyLibrary(file2, pick2 = pickDatabase) {
+  const scope = JSON.stringify(["local", "codex"]);
+  let busy = false;
+  return async ({ token, action, id: id2 }) => {
+    const db = new DatabaseSync2(file2);
+    try {
+      let current2 = function() {
+        const h = JSON.parse(find.get(scope, token)?.data ?? "null");
+        if (!h || h.current || h.pending) throw Error("\u8BF7\u4ECE\u7A7A\u95F2\u7684\u9996\u9875\u6253\u5F00\u65E7\u7248\u6587\u7A3F");
+        return h;
+      };
+      var current = current2;
+      db.exec("PRAGMA busy_timeout=5000");
+      const find = db.prepare("SELECT data FROM homes WHERE scope=? AND token=?");
+      current2();
+      let path;
+      if (action === "import") {
+        if (busy) throw Error("\u5DF2\u6709\u6587\u4EF6\u9009\u62E9\u7A97\u53E3\uFF0C\u8BF7\u5148\u5B8C\u6210\u9009\u62E9");
+        busy = true;
+        try {
+          path = await pick2();
+        } catch {
+          throw Error("\u9009\u62E9\u6587\u4EF6\u8D85\u65F6\u6216\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u672C\u673A\u7684 codex.sqlite");
+        } finally {
+          busy = false;
+        }
+      }
+      db.exec("BEGIN IMMEDIATE");
+      const home = current2();
+      db.exec("CREATE TABLE IF NOT EXISTS legacy_imports(scope TEXT,id TEXT,PRIMARY KEY(scope,id))");
+      let result = {};
+      if (path) {
+        try {
+          result = copyBoards(db, scope, path);
+        } catch {
+          throw Error("\u5BFC\u5165\u5931\u8D25\uFF0C\u672A\u5199\u5165\u6587\u7A3F\u3002\u8BF7\u6838\u5BF9 v23 \u6570\u636E\u5E93\u548C\u9644\u4EF6\u662F\u5426\u5B8C\u6574\u3002");
+        }
+      } else if (action === "import") result.cancelled = true;
+      const items = db.prepare("SELECT id,json_extract(data,'$.title') AS title FROM legacy_imports l JOIN boards b USING(scope,id) WHERE scope=? ORDER BY l.rowid DESC").all(scope);
+      if (action === "open") {
+        const item = items.find((row) => row.id === id2);
+        if (!item) throw Error("\u672A\u627E\u5230\u5BFC\u5165\u7684\u6587\u7A3F");
+        home.recent = [item, ...home.recent.filter((r) => r.id !== id2)];
+        home.current = id2;
+        db.prepare("UPDATE homes SET data=? WHERE scope=? AND token=?").run(JSON.stringify(home), scope, token);
+      }
+      db.exec("COMMIT");
+      return { ...result, items };
+    } finally {
+      db.close();
+    }
+  };
+}
+
 // stdio.mjs
-var dir = process.env.GITBRAIN_DATA_DIR || join3(import.meta.dirname, "data");
+var dir = process.env.GITBRAIN_DATA_DIR || join4(import.meta.dirname, "data");
 mkdirSync3(dir, { recursive: true });
-var store = createStore(join3(dir, "codex.sqlite"), "local", process.env.GITBRAIN_PROJECT || "codex");
+var store = createStore(join4(dir, "codex.sqlite"), "local", process.env.GITBRAIN_PROJECT || "codex");
+if ("0.24.1") store.legacy = legacyLibrary(join4(dir, "codex.sqlite"));
 function trace(event) {
   try {
-    if (existsSync2(join3(dir, "trace.enabled"))) {
-      appendFileSync(join3(dir, "ui.log"), (/* @__PURE__ */ new Date()).toISOString() + " " + event + "\n");
+    if (existsSync2(join4(dir, "trace.enabled"))) {
+      appendFileSync(join4(dir, "ui.log"), (/* @__PURE__ */ new Date()).toISOString() + " " + event + "\n");
     }
   } catch {
   }
