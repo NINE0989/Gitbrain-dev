@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {HomeView} from './Home.tsx'
 import {HomeHandoff} from './HomeHandoff.tsx'
 import './inline.css'
+import {UpdateDialog} from './UpdateDialog.jsx'
 
 function LegacyDialog({call,close}){
   const dialog=useRef(null)
@@ -126,7 +127,9 @@ export function mountHome({app,token,enter,back,fullscreen}) {
       back()
       function render(panel=''){
         root.render(<><HomeView initial={initial} recents={recent} problem="" open={navigate} fullscreen={fullscreen}
+          updates={data.pluginVersion?()=>render('update'):undefined}
           library={data.legacy?()=>render('library'):undefined}/>
+          {panel==='update'&&<UpdateDialog app={app} token={token} version={data.pluginVersion} close={()=>render()}/>}
           {panel==='library'&&<LegacyDialog close={()=>render()} call={async(action,id)=>{
             const result=await app.callServerTool({name:'legacy_documents',arguments:{token,action,...(id?{id}:{})}},{timeout:105000})
             if(result.isError||!result._meta?.library)throw Error(result.content?.[0]?.text||'连接失败，请重试')

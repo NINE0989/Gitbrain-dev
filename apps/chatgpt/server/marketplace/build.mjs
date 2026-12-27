@@ -14,11 +14,18 @@ const name='gitbrain'
 json('../../.agents/plugins/marketplace.json',{name:'gitbrain-team',interface:{displayName:'GitBrain Team'},plugins:[{name,source:{source:'local',path:'./plugins/gitbrain'},policy:{installation:'AVAILABLE',authentication:'ON_INSTALL'},category:'Productivity'}]})
 const meta={name,version,description:'在 Codex 内编辑多节点文稿，划词追问、吸纳分支并审阅修改。Windows x64，首次运行可能从 nodejs.org 下载运行时。'}
 json('plugin.json',meta)
+const notes=JSON.parse(readFileSync('marketplace/notes.json','utf8'))
+json('release.json',{version,notes})
 json('.codex-plugin/plugin.json',{...meta,mcpServers:'./.mcp.json',interface:{
   displayName:'GitBrain',developerName:'GitBrain Team',category:'Productivity',
   brandColor:'#285348',logo:'./gitbrain.svg',composerIcon:'./gitbrain.svg',
   shortDescription:'多节点画布 · 支持导入旧稿 · Windows x64 · '+version,
-  defaultPrompt:['请使用 gitbrain24 的 open_home 打开 GitBrain 首页','请使用 gitbrain24 打开首页，我要导入旧版文稿']
+  longDescription:'在 Codex 中创建、编辑和收束分支。打开 GitBrain 首页，点击「检查更新」查看版本说明并确认安装。',
+  defaultPrompt:[
+    '请使用 gitbrain24 的 open_home 打开 GitBrain 首页',
+    '请使用 gitbrain24 打开首页，我要导入旧版文稿',
+    '更新 GitBrain。请先核对当前安装版本，再执行 codex plugin marketplace upgrade gitbrain-team，核实并报告更新前后的版本。不要卸载或修改文稿。'
+  ]
 }})
 const server={type:'stdio',command:'powershell.exe',cwd:'.',args:['-NoLogo','-NoProfile','-NonInteractive','-File','./start.ps1'],startup_timeout_sec:120}
 for(const f of ['.mcp.json','mcp.json'])json(f,{mcpServers:{gitbrain24:server}})

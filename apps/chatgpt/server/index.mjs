@@ -57,7 +57,7 @@ export function createMcp(store, html, trace = () => {}, inlineReplies = false) 
         const data = store.run(name, args, {resume})
         trace(name)
         if(name==='get_home' && args.rendered)trace('rendered '+args.rendered)
-        if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:store.legacy?{...data,legacy:true}:data}}
+        if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:store.legacy?{...data,legacy:true,pluginVersion}:data}}
         if(name==='fail_draft')return {content:[{type:'text',text:'已通知首页，未创建文稿。'}]}
         if(name==='submit_draft')return {content:[{type:'text',text:'首答已保存，原画布可读取。'}]}
         if (name === 'get_workspace' && args.rendered) {
@@ -74,6 +74,19 @@ export function createMcp(store, html, trace = () => {}, inlineReplies = false) 
       }
     })
   }
+  if(store.update)registerAppTool(server,'plugin_update',{
+    description:'从 GitBrain Team 检查版本，用户在首页确认后更新本机插件',
+    inputSchema:{token:z.uuid(),action:z.enum(['check','install']),ticket:z.uuid().optional()},
+    _meta:{ui:{visibility:['app']}},
+    annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:true}
+  },async args=>{
+    try{
+      const home=store.run('get_home',{token:args.token})
+      if(home.pending||home.board)throw Error('请先返回空闲的首页。')
+      const update=await store.update(args)
+      return {content:[{type:'text',text:'版本信息已返回首页'}],_meta:{update}}
+    }catch(e){return {isError:true,content:[{type:'text',text:e.message}]}}
+  })
   if(store.legacy)registerAppTool(server,'legacy_documents',{
     description:'在本机选择、导入或打开旧版文稿',
     inputSchema:{token:z.uuid(),action:z.enum(['list','import','open']),id:z.uuid().optional()},

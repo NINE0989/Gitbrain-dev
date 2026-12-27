@@ -12,7 +12,8 @@ export function Brand(){
 }
 
 type Topic={id:string,title:string}
-export function HomeView({open,recents,initial,problem,fullscreen,library}:{
+export function HomeView({open,recents,initial,problem,fullscreen,library,updates}:{
+  updates?:()=>void
   open:(action:'start'|'blank'|'demo'|'resume',value?:string)=>void
   library?:()=>void,recents:Topic[],initial:string,problem:string,fullscreen:()=>void
 }){
@@ -120,6 +121,12 @@ export function HomeView({open,recents,initial,problem,fullscreen,library}:{
           </section>
         </div>}
       </div>
+      {updates&&<button type="button" className="gb-update-trigger" aria-label="检查更新" title="检查更新"
+        onClick={()=>{setSettings(false);setShow(false);updates()}}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 11a8 8 0 0 0-14-4L3 10m0-6v6h6m-5 3a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/>
+        </svg><span>检查更新</span>
+      </button>}
       <button type="button" className="motion-toggle" title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>{saveMotion(!paused);setPaused(!paused)}}>
         <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true">
           <path d={paused?'M5 3L17 10L5 17Z':'M5 3h3v14H5zm7 0h3v14h-3z'}/>
