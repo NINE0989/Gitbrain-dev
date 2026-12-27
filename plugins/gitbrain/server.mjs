@@ -2984,7 +2984,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve.call(this, root, ref);
+      let _sch = resolve2.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -3011,7 +3011,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve(root, ref) {
+    function resolve2(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3190,9 +3190,9 @@ var require_utils = __commonJS({
         }
       }
       if (bestLength < 2) return hextets.join(":");
-      const head = hextets.slice(0, bestStart).join(":");
+      const head2 = hextets.slice(0, bestStart).join(":");
       const tail = hextets.slice(bestStart + bestLength).join(":");
-      return head + "::" + tail;
+      return head2 + "::" + tail;
     }
     function normalizeIPv6Address(input2) {
       const compression = input2.indexOf("::");
@@ -3875,7 +3875,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve(baseURI, relativeURI, options) {
+    function resolve2(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -4266,7 +4266,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve,
+      resolve: resolve2,
       resolveComponent,
       equal,
       serialize,
@@ -5000,12 +5000,12 @@ var require_ref = __commonJS({
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
       }
-      function addErrorsFrom(source) {
-        const errs = (0, codegen_1._)`${source}.errors`;
+      function addErrorsFrom(source2) {
+        const errs = (0, codegen_1._)`${source2}.errors`;
         gen.assign(names_1.default.vErrors, (0, codegen_1._)`${names_1.default.vErrors} === null ? ${errs} : ${names_1.default.vErrors}.concat(${errs})`);
         gen.assign(names_1.default.errors, (0, codegen_1._)`${names_1.default.vErrors}.length`);
       }
-      function addEvaluatedFrom(source) {
+      function addEvaluatedFrom(source2) {
         var _a3;
         if (!it.opts.unevaluated)
           return;
@@ -5016,7 +5016,7 @@ var require_ref = __commonJS({
               it.props = util_1.mergeEvaluated.props(gen, schEvaluated.props, it.props);
             }
           } else {
-            const props = gen.var("props", (0, codegen_1._)`${source}.evaluated.props`);
+            const props = gen.var("props", (0, codegen_1._)`${source2}.evaluated.props`);
             it.props = util_1.mergeEvaluated.props(gen, props, it.props, codegen_1.Name);
           }
         }
@@ -5026,7 +5026,7 @@ var require_ref = __commonJS({
               it.items = util_1.mergeEvaluated.items(gen, schEvaluated.items, it.items);
             }
           } else {
-            const items = gen.var("items", (0, codegen_1._)`${source}.evaluated.items`);
+            const items = gen.var("items", (0, codegen_1._)`${source2}.evaluated.items`);
             it.items = util_1.mergeEvaluated.items(gen, items, it.items, codegen_1.Name);
           }
         }
@@ -6944,8 +6944,8 @@ var require_formats = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatNames = exports.fastFormats = exports.fullFormats = void 0;
-    function fmtDef(validate2, compare) {
-      return { validate: validate2, compare };
+    function fmtDef(validate2, compare2) {
+      return { validate: validate2, compare: compare2 };
     }
     exports.fullFormats = {
       // date: http://tools.ietf.org/html/rfc3339#section-5.6
@@ -7366,7 +7366,7 @@ var require_content_type = __commonJS({
 
 // stdio.mjs
 import { mkdirSync as mkdirSync3, appendFileSync, existsSync as existsSync2 } from "node:fs";
-import { join as join4 } from "node:path";
+import { join as join5 } from "node:path";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process2 from "node:process";
@@ -8080,10 +8080,10 @@ function cached(getter) {
 function nullish(input2) {
   return input2 === null || input2 === void 0;
 }
-function cleanRegex(source) {
-  const start = source.startsWith("^") ? 1 : 0;
-  const end = source.endsWith("$") ? source.length - 1 : source.length;
-  return source.slice(start, end);
+function cleanRegex(source2) {
+  const start = source2.startsWith("^") ? 1 : 0;
+  const end = source2.endsWith("$") ? source2.length - 1 : source2.length;
+  return source2.slice(start, end);
 }
 function floatSafeRemainder(val, step) {
   const ratio = val / step;
@@ -8151,28 +8151,28 @@ function putProp(target2, key, value) {
   else
     target2[key] = value;
 }
-function mirrorShape(target2, source, keys, wrap) {
-  const raw = sourceShape(source);
+function mirrorShape(target2, source2, keys, wrap) {
+  const raw = sourceShape(source2);
   for (const key of keys) {
     const desc = Object.getOwnPropertyDescriptor(raw, key);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
       deferProp(target2, key, () => {
-        const value = source._zod.def.shape[key];
+        const value = source2._zod.def.shape[key];
         return wrap ? wrap(value, key) : value;
       });
     } else
       putProp(target2, key, wrap ? wrap(desc.value, key) : desc.value);
   }
 }
-function mirrorProps(target2, source) {
-  for (const key of Reflect.ownKeys(source)) {
-    const desc = Object.getOwnPropertyDescriptor(source, key);
+function mirrorProps(target2, source2) {
+  for (const key of Reflect.ownKeys(source2)) {
+    const desc = Object.getOwnPropertyDescriptor(source2, key);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target2, key, () => source[key]);
+      deferProp(target2, key, () => source2[key]);
     else
       putProp(target2, key, desc.value);
   }
@@ -9397,8 +9397,8 @@ var creditCard = /^\d(?:[ -]?\d){11,18}$/;
 var currencyCode = /^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/;
 var iban = /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/;
 var dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))`;
-function anchor(source) {
-  return new RegExp(`^${source}$`);
+function anchor(source2) {
+  return new RegExp(`^${source2}$`);
 }
 var date = /* @__PURE__ */ anchor(dateSource);
 function timeSource(args) {
@@ -12249,11 +12249,11 @@ var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (i
   const regexParts = [];
   for (const part of def.parts) {
     if (typeof part === "object" && part !== null) {
-      const source = partPattern(part);
-      if (!source) {
+      const source2 = partPattern(part);
+      if (!source2) {
         throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
       }
-      regexParts.push(cleanRegex(source));
+      regexParts.push(cleanRegex(source2));
     } else if (part === null || primitiveTypes.has(typeof part)) {
       regexParts.push(escapeRegex(`${part}`));
     } else {
@@ -12438,7 +12438,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve) {
+function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -12448,7 +12448,7 @@ function isRecursive(inst, stack, resolve) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve);
+      const answer = isRecursive(child, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -12459,7 +12459,7 @@ function isRecursive(inst, stack, resolve) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -12523,7 +12523,7 @@ function isRecursive(inst, stack, resolve) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -20379,9 +20379,9 @@ function withParser(schema, parser) {
     installCompiledUserMethods(clone2, schema, parser);
   return clone2;
 }
-function installCompiledUserMethods(target2, source, parser) {
+function installCompiledUserMethods(target2, source2, parser) {
   const targetAny = target2;
-  const sourceAny = source;
+  const sourceAny = source2;
   if (typeof sourceAny.safeParse === "function") {
     const originalSafeParse = sourceAny.safeParse;
     targetAny.safeParse = (data, params) => {
@@ -22984,10 +22984,10 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
 
 // node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target2, ...sources) {
-  for (const source of sources) {
-    for (const key of Reflect.ownKeys(source)) {
-      if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-        assignProp(target2, key, source[key]);
+  for (const source2 of sources) {
+    for (const key of Reflect.ownKeys(source2)) {
+      if (Object.prototype.propertyIsEnumerable.call(source2, key)) {
+        assignProp(target2, key, source2[key]);
       }
     }
   }
@@ -23277,7 +23277,7 @@ function foldIntersection(json3) {
     if (Object.keys(union2).length !== 1)
       return;
     const rest = allOf.filter((m) => m !== union2);
-    const branches = union2[keyword].map((branch) => foldObjects([...rest, branch]));
+    const branches = union2[keyword].map((branch2) => foldObjects([...rest, branch2]));
     if (branches.some((b) => !b))
       return;
     folded = { [keyword]: branches };
@@ -23995,8 +23995,8 @@ function stringifyKeyNames(bySchema, json3, visited) {
     const branches = json3[keyword];
     if (!Array.isArray(branches))
       continue;
-    const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
-    if (mapped.some((branch, i) => branch !== branches[i]))
+    const mapped = branches.map((branch2) => stringifyKeyNames(bySchema, branch2, visited));
+    if (mapped.some((branch2, i) => branch2 !== branches[i]))
       json3 = { ...json3, [keyword]: mapped };
   }
   const types = Array.isArray(json3.type) ? json3.type : [json3.type];
@@ -26874,7 +26874,7 @@ function visit(schema, fnOrHandlers) {
     return h ? h(node3, rewritten) : node3;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -26900,21 +26900,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run(oldShape[k]);
+          const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run(def.catchall);
+          newCatchall = run2(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def.element);
+        const mapped = run2(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -26922,14 +26922,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item of oldItems) {
-          const mapped = run(item);
+          const mapped = run2(item);
           if (mapped !== item)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run(def.rest);
+          newRest = run2(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -26937,12 +26937,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
+        const newKey = run2(def.keyType);
+        const newVal = run2(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def.valueType);
+        const newVal = run2(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -26950,7 +26950,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -26958,8 +26958,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
+        const newLeft = run2(def.left);
+        const newRight = run2(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -26971,23 +26971,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def.innerType);
+        const newInner = run2(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
+        const newIn = run2(def.in);
+        const newOut = run2(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
+        const newInput = run2(def.input);
+        const newOutput = run2(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -27018,7 +27018,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run(schema);
+  return run2(schema);
 }
 
 // node_modules/zod/v4/classic/deep-partial.js
@@ -28757,12 +28757,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve) => {
+    return new Promise((resolve2) => {
       const json3 = serializeMessage(message);
       if (this._stdout.write(json3)) {
-        resolve();
+        resolve2();
       } else {
-        this._stdout.once("drain", resolve);
+        this._stdout.once("drain", resolve2);
       }
     });
   }
@@ -33408,13 +33408,13 @@ function escapeLiteralCheckValue(literal2, refs) {
   return refs.patternStrategy === "escape" ? escapeNonAlphaNumeric(literal2) : literal2;
 }
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-function escapeNonAlphaNumeric(source) {
+function escapeNonAlphaNumeric(source2) {
   let result = "";
-  for (let i = 0; i < source.length; i++) {
-    if (!ALPHA_NUMERIC.has(source[i])) {
+  for (let i = 0; i < source2.length; i++) {
+    if (!ALPHA_NUMERIC.has(source2[i])) {
       result += "\\";
     }
-    result += source[i];
+    result += source2[i];
   }
   return result;
 }
@@ -33484,60 +33484,60 @@ function stringifyRegExpWithFlags(regex, refs) {
     s: regex.flags.includes("s")
     // `.` matches newlines
   };
-  const source = flags.i ? regex.source.toLowerCase() : regex.source;
+  const source2 = flags.i ? regex.source.toLowerCase() : regex.source;
   let pattern = "";
   let isEscaped = false;
   let inCharGroup = false;
   let inCharRange = false;
-  for (let i = 0; i < source.length; i++) {
+  for (let i = 0; i < source2.length; i++) {
     if (isEscaped) {
-      pattern += source[i];
+      pattern += source2[i];
       isEscaped = false;
       continue;
     }
     if (flags.i) {
       if (inCharGroup) {
-        if (source[i].match(/[a-z]/)) {
+        if (source2[i].match(/[a-z]/)) {
           if (inCharRange) {
-            pattern += source[i];
-            pattern += `${source[i - 2]}-${source[i]}`.toUpperCase();
+            pattern += source2[i];
+            pattern += `${source2[i - 2]}-${source2[i]}`.toUpperCase();
             inCharRange = false;
-          } else if (source[i + 1] === "-" && source[i + 2]?.match(/[a-z]/)) {
-            pattern += source[i];
+          } else if (source2[i + 1] === "-" && source2[i + 2]?.match(/[a-z]/)) {
+            pattern += source2[i];
             inCharRange = true;
           } else {
-            pattern += `${source[i]}${source[i].toUpperCase()}`;
+            pattern += `${source2[i]}${source2[i].toUpperCase()}`;
           }
           continue;
         }
-      } else if (source[i].match(/[a-z]/)) {
-        pattern += `[${source[i]}${source[i].toUpperCase()}]`;
+      } else if (source2[i].match(/[a-z]/)) {
+        pattern += `[${source2[i]}${source2[i].toUpperCase()}]`;
         continue;
       }
     }
     if (flags.m) {
-      if (source[i] === "^") {
+      if (source2[i] === "^") {
         pattern += `(^|(?<=[\r
 ]))`;
         continue;
-      } else if (source[i] === "$") {
+      } else if (source2[i] === "$") {
         pattern += `($|(?=[\r
 ]))`;
         continue;
       }
     }
-    if (flags.s && source[i] === ".") {
-      pattern += inCharGroup ? `${source[i]}\r
-` : `[${source[i]}\r
+    if (flags.s && source2[i] === ".") {
+      pattern += inCharGroup ? `${source2[i]}\r
+` : `[${source2[i]}\r
 ]`;
       continue;
     }
-    pattern += source[i];
-    if (source[i] === "\\") {
+    pattern += source2[i];
+    if (source2[i] === "\\") {
       isEscaped = true;
-    } else if (inCharGroup && source[i] === "]") {
+    } else if (inCharGroup && source2[i] === "]") {
       inCharGroup = false;
-    } else if (!inCharGroup && source[i] === "[") {
+    } else if (!inCharGroup && source2[i] === "[") {
       inCharGroup = true;
     }
   }
@@ -34747,7 +34747,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve) => setTimeout(resolve, pollInterval));
+        await new Promise((resolve2) => setTimeout(resolve2, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -34764,7 +34764,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -34842,7 +34842,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve(parseResult.data);
+            resolve2(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -35104,12 +35104,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve, interval);
+      const timeoutId = setTimeout(resolve2, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -36249,7 +36249,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await new Promise((resolve2) => setTimeout(resolve2, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -37179,7 +37179,7 @@ var readBodyDirect = (request) => {
     request[bodyBufferKey] = buffered;
     return Promise.resolve(buffered);
   }
-  const promise2 = new Promise((resolve, reject) => {
+  const promise2 = new Promise((resolve2, reject) => {
     const chunks = [];
     let settled = false;
     const finish = (callback) => {
@@ -37197,7 +37197,7 @@ var readBodyDirect = (request) => {
         else if (recovered === void 0) reject(error62 ?? normalizeAbortError(request, incoming));
         else {
           request[bodyBufferKey] = recovered;
-          resolve(recovered);
+          resolve2(recovered);
         }
       });
       return true;
@@ -37209,7 +37209,7 @@ var readBodyDirect = (request) => {
       finish(() => {
         const buffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
         request[bodyBufferKey] = buffer;
-        resolve(buffer);
+        resolve2(buffer);
       });
     };
     const onError = (error62) => {
@@ -37580,8 +37580,8 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
       get readyState() {
         return ws.readyState;
       },
-      send(source, opts) {
-        ws.send(source, { compress: opts?.compress });
+      send(source2, opts) {
+        ws.send(source2, { compress: opts?.compress });
       },
       url: new URL(c.req.url)
     };
@@ -37681,7 +37681,7 @@ function notebook(db, scope, file2) {
   function snapshot(board, node3, body) {
     add.run(scope, board.workspace, randomUUID(), "version", node3, board.revision, null, "", body, Date.now());
   }
-  function run(board, a) {
+  function run2(board, a) {
     const base = [scope, board.workspace], key = [...base, a.id || ""];
     const row = find.get(...key);
     const current = a.node === "question" || a.node === "answer" ? board[a.node] : board.cards?.[a.node]?.body;
@@ -37735,7 +37735,7 @@ function notebook(db, scope, file2) {
     }
     return result;
   }
-  return { run, snapshot };
+  return { run: run2, snapshot };
 }
 
 // home-store.mjs
@@ -37851,7 +37851,7 @@ function createStore(file2, user, project) {
     write.run(scope, board.workspace, JSON.stringify(board));
     return board;
   }
-  function run(name, input2, resume) {
+  function run2(name, input2, resume) {
     const a = external_exports.object(schemas[name]).parse(input2);
     if (name === "get_home") return home(name, { ...a, action: "read" });
     if (name === "open_workspace") return create(a);
@@ -37892,13 +37892,13 @@ function createStore(file2, user, project) {
       write.run(scope, board.workspace, JSON.stringify(board));
       return board;
     }
-    const branch = board.branches.find((b) => b.request === a.request);
+    const branch2 = board.branches.find((b) => b.request === a.request);
     function materialize() {
-      if (!branch?.reply || branch.linkedTo || branch.sources) throw Error("\u8BE5\u5206\u652F\u6CA1\u6709\u53EF\u5C55\u5F00\u7684\u56DE\u7B54");
-      if (branch.card && !board.cards?.[branch.card]) throw Error("\u8BF7\u5148\u6062\u590D\u4E0A\u7EA7\u5206\u652F");
+      if (!branch2?.reply || branch2.linkedTo || branch2.sources) throw Error("\u8BE5\u5206\u652F\u6CA1\u6709\u53EF\u5C55\u5F00\u7684\u56DE\u7B54");
+      if (branch2.card && !board.cards?.[branch2.card]) throw Error("\u8BF7\u5148\u6062\u590D\u4E0A\u7EA7\u5206\u652F");
       if (board.trash?.[a.request]) throw Error("\u8BF7\u4ECE\u5386\u53F2\u6062\u590D\u5206\u652F");
       board.cards ??= {};
-      board.cards[a.request] ??= { parent: branch.card || branch.node, body: branch.reply, title: branch.prompt.slice(0, 80) };
+      board.cards[a.request] ??= { parent: branch2.card || branch2.node, body: branch2.reply, title: branch2.prompt.slice(0, 80) };
     }
     if (name === "fork_node") {
       materialize();
@@ -37911,7 +37911,7 @@ function createStore(file2, user, project) {
       const from = a.restore ? board.trash : board.cards;
       const to = a.restore ? board.cards : board.trash;
       const item = from?.[a.request];
-      if (!item || !branch) throw Error("\u5206\u652F\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0");
+      if (!item || !branch2) throw Error("\u5206\u652F\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0");
       if (a.restore && (item.group !== a.request || board.trash[item.parent])) throw Error("\u8BF7\u5148\u6062\u590D\u4E0A\u7EA7\u5206\u652F");
       const affected = /* @__PURE__ */ new Set([a.request]);
       for (const [key, c] of Object.entries(from)) {
@@ -37943,31 +37943,31 @@ function createStore(file2, user, project) {
       write.run(scope, board.workspace, JSON.stringify(board));
       return board;
     }
-    const card = branch?.card ?? a.card;
+    const card = branch2?.card ?? a.card;
     if (card && (a.node !== "answer" || !board.cards?.[card])) throw Error("\u8282\u70B9\u4E0D\u5B58\u5728");
     const current = card ? board.cards[card].body : board[a.node];
     if (name === "decide_proposal" || stage) {
-      if (!branch || branch.node !== a.node || branch.revision !== a.revision) throw Error("\u5206\u652F\u4E0D\u5339\u914D");
+      if (!branch2 || branch2.node !== a.node || branch2.revision !== a.revision) throw Error("\u5206\u652F\u4E0D\u5339\u914D");
       if (!stage && a.cancel) {
-        if (!branch.sources || a.accept || a.edited || !["waiting", "review"].includes(branch.status))
+        if (!branch2.sources || a.accept || a.edited || !["waiting", "review"].includes(branch2.status))
           throw Error("\u8BF7\u6C42\u5DF2\u7ED3\u675F\uFF0C\u8BF7\u5237\u65B0");
-        branch.status = "stale";
+        branch2.status = "stale";
         write.run(scope, board.workspace, JSON.stringify(board));
         return board;
       }
-      if (!stage && a.edited && (!a.accept || !branch.sources)) throw Error("\u4EC5\u53EF\u7F16\u8F91\u6536\u675F\u7ED3\u679C");
-      if (!stage && branch.status === (a.accept ? "accepted" : "rejected")) return board;
-      if (branch.status !== (stage ? "waiting" : "review")) throw Error("\u63D0\u6848\u5DF2\u5904\u7406\u6216\u8FC7\u671F");
+      if (!stage && a.edited && (!a.accept || !branch2.sources)) throw Error("\u4EC5\u53EF\u7F16\u8F91\u6536\u675F\u7ED3\u679C");
+      if (!stage && branch2.status === (a.accept ? "accepted" : "rejected")) return board;
+      if (branch2.status !== (stage ? "waiting" : "review")) throw Error("\u63D0\u6848\u5DF2\u5904\u7406\u6216\u8FC7\u671F");
     }
     const matches = (b) => current.slice(b.start, b.start + b.quote.length) === b.quote;
-    if (a.revision !== board.revision || branch && !matches(branch)) throw Error("\u7248\u672C\u6216\u539F\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0");
+    if (a.revision !== board.revision || branch2 && !matches(branch2)) throw Error("\u7248\u672C\u6216\u539F\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0");
     function replace(body) {
       if (current !== body) notes.snapshot(board, card || a.node, current);
       if (card) board.cards[card].body = text.parse(body);
       else board[a.node] = text.parse(body);
       for (const b of board.branches) {
         if (b.createNode || b.node !== a.node || b.card !== card || b.linkedTo || b.detached) continue;
-        if (b === branch) {
+        if (b === branch2) {
           b.anchor = { start: b.start, quote: b.replacement };
           continue;
         }
@@ -38018,45 +38018,45 @@ function createStore(file2, user, project) {
       });
     }
     if (stage) {
-      Object.assign(branch, { reply: a.reply, replacement: a.replacement, status: "review" });
-      if (!branch.sources) materialize();
-      if (!branch.createNode && a.node === "question" && a.replacement !== branch.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
-        branch.linkedAnswer = a.linkedAnswer;
+      Object.assign(branch2, { reply: a.reply, replacement: a.replacement, status: "review" });
+      if (!branch2.sources) materialize();
+      if (!branch2.createNode && a.node === "question" && a.replacement !== branch2.quote && a.linkedAnswer && a.linkedAnswer !== board.answer) {
+        branch2.linkedAnswer = a.linkedAnswer;
       }
     }
     if (name === "decide_proposal") {
-      if (a.edited && branch.replacement !== a.edited) {
-        branch.generated = branch.replacement;
-        branch.replacement = a.edited;
-        delete branch.linkedAnswer;
+      if (a.edited && branch2.replacement !== a.edited) {
+        branch2.generated = branch2.replacement;
+        branch2.replacement = a.edited;
+        delete branch2.linkedAnswer;
       }
-      branch.status = a.accept ? "accepted" : "rejected";
-      if (a.accept && branch.createNode) {
+      branch2.status = a.accept ? "accepted" : "rejected";
+      if (a.accept && branch2.createNode) {
         const parent = card || a.node;
         board.cards ??= {};
-        board.cards[branch.request] = {
+        board.cards[branch2.request] = {
           parent,
           title: a.title || "\u753B\u5E03\u6574\u7406",
-          body: text.parse(branch.replacement),
-          sources: [parent, ...branch.sources],
+          body: text.parse(branch2.replacement),
+          sources: [parent, ...branch2.sources],
           sourceRevision: board.revision
         };
         board.revision++;
-      } else if (a.accept && branch.quote !== branch.replacement) {
-        replace(current.slice(0, branch.start) + branch.replacement + current.slice(branch.start + branch.quote.length));
-        if (a.node === "question" && branch.linkedAnswer) {
+      } else if (a.accept && branch2.quote !== branch2.replacement) {
+        replace(current.slice(0, branch2.start) + branch2.replacement + current.slice(branch2.start + branch2.quote.length));
+        if (a.node === "question" && branch2.linkedAnswer) {
           board.branches.push({
             node: "answer",
             revision: board.revision,
             request: randomUUID2(),
-            linkedTo: branch.request,
+            linkedTo: branch2.request,
             start: 0,
             quote: board.answer,
             prompt: "\u6839\u636E\u4FEE\u6539\u540E\u7684\u9898\u76EE\u66F4\u65B0\u89E3\u7B54",
-            replacement: branch.linkedAnswer,
+            replacement: branch2.linkedAnswer,
             status: "review"
           });
-          delete branch.linkedAnswer;
+          delete branch2.linkedAnswer;
         }
       }
     }
@@ -38064,10 +38064,10 @@ function createStore(file2, user, project) {
     return stage && !resume ? { staged: true } : board;
   }
   function execute(name, input2, { resume = false } = {}) {
-    if (name === "get_workspace" || name === "get_home") return run(name, input2);
+    if (name === "get_workspace" || name === "get_home") return run2(name, input2);
     db.exec("BEGIN IMMEDIATE");
     try {
-      const result = run(name, input2, resume);
+      const result = run2(name, input2, resume);
       db.exec("COMMIT");
       return result;
     } catch (error62) {
@@ -38079,7 +38079,7 @@ function createStore(file2, user, project) {
 }
 
 // index.mjs
-var pluginVersion = "0.24.2";
+var pluginVersion = "0.24.3";
 var defaultUri = pluginVersion ? "ui://gitbrain/workspace-" + pluginVersion + ".html" : "ui://gitbrain/workspace-v23-absorb.html";
 var descriptions = {
   open_home: "\u6253\u5F00 GitBrain \u9996\u9875\uFF0C\u63D0\u4F9B\u6700\u8FD1\u8BDD\u9898\u3001\u5F00\u59CB\u8D77\u7A3F\u3001\u7A7A\u767D\u5199\u4F5C\u548C\u793A\u4F8B\u753B\u5E03\u3002\u7528\u6237\u53EA\u8981\u6C42\u6253\u5F00 GitBrain \u65F6\u4F7F\u7528\u3002",
@@ -38133,7 +38133,7 @@ function createMcp(store2, html, trace2 = () => {
         const data = store2.run(name, args, { resume });
         trace2(name);
         if (name === "get_home" && args.rendered) trace2("rendered " + args.rendered);
-        if (home) return { ...name === "open_home" ? { structuredContent: { view: "home" } } : {}, content: [{ type: "text", text: "GitBrain \u9996\u9875\u5DF2\u5C31\u7EEA" }], _meta: { home: store2.legacy ? { ...data, legacy: true } : data } };
+        if (home) return { ...name === "open_home" ? { structuredContent: { view: "home" } } : {}, content: [{ type: "text", text: "GitBrain \u9996\u9875\u5DF2\u5C31\u7EEA" }], _meta: { home: store2.legacy ? { ...data, legacy: true, pluginVersion } : data } };
         if (name === "fail_draft") return { content: [{ type: "text", text: "\u5DF2\u901A\u77E5\u9996\u9875\uFF0C\u672A\u521B\u5EFA\u6587\u7A3F\u3002" }] };
         if (name === "submit_draft") return { content: [{ type: "text", text: "\u9996\u7B54\u5DF2\u4FDD\u5B58\uFF0C\u539F\u753B\u5E03\u53EF\u8BFB\u53D6\u3002" }] };
         if (name === "get_workspace" && args.rendered) {
@@ -38150,6 +38150,21 @@ function createMcp(store2, html, trace2 = () => {
       }
     });
   }
+  if (store2.update) j(server2, "plugin_update", {
+    description: "\u4ECE GitBrain Team \u68C0\u67E5\u7248\u672C\uFF0C\u7528\u6237\u5728\u9996\u9875\u786E\u8BA4\u540E\u66F4\u65B0\u672C\u673A\u63D2\u4EF6",
+    inputSchema: { token: external_exports.uuid(), action: external_exports.enum(["check", "install"]), ticket: external_exports.uuid().optional() },
+    _meta: { ui: { visibility: ["app"] } },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
+  }, async (args) => {
+    try {
+      const home = store2.run("get_home", { token: args.token });
+      if (home.pending || home.board) throw Error("\u8BF7\u5148\u8FD4\u56DE\u7A7A\u95F2\u7684\u9996\u9875\u3002");
+      const update = await store2.update(args);
+      return { content: [{ type: "text", text: "\u7248\u672C\u4FE1\u606F\u5DF2\u8FD4\u56DE\u9996\u9875" }], _meta: { update } };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }] };
+    }
+  });
   if (store2.legacy) j(server2, "legacy_documents", {
     description: "\u5728\u672C\u673A\u9009\u62E9\u3001\u5BFC\u5165\u6216\u6253\u5F00\u65E7\u7248\u6587\u7A3F",
     inputSchema: { token: external_exports.uuid(), action: external_exports.enum(["list", "import", "open"]), id: external_exports.uuid().optional() },
@@ -38309,15 +38324,149 @@ function legacyLibrary(file2, pick2 = pickDatabase) {
   };
 }
 
+// marketplace/update.mjs
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { join as join4, resolve, basename as basename2, dirname as dirname2 } from "node:path";
+import { tmpdir } from "node:os";
+import { randomUUID as randomUUID4 } from "node:crypto";
+var source = "https://github.com/NINE0989/Gitbrain-dev.git";
+var branch = "codex/gitbrain-marketplace";
+var market = "gitbrain-team";
+var command = promisify2(execFile2);
+function profile(dir2) {
+  const home = resolve(dir2, "../../../../..");
+  if (dirname2(dir2) !== join4(home, "plugins", "cache", market, "gitbrain") || !versionPattern.test(basename2(dir2)))
+    throw Error("\u65E0\u6CD5\u5B9A\u4F4D\u5F53\u524D\u63D2\u4EF6\u7684\u5B89\u88C5\u76EE\u5F55\u3002");
+  return home;
+}
+var versionPattern = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc\.(\d{1,6}))?$/;
+function compare(a, b) {
+  function parts(v) {
+    const m = versionPattern.exec(v);
+    if (!m) throw Error("\u7248\u672C\u53F7\u683C\u5F0F\u5F02\u5E38\uFF0C\u5DF2\u505C\u6B62\u66F4\u65B0\u3002");
+    return [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] ?? 1e6)];
+  }
+  const x = parts(a), y = parts(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+async function run(exe, args, timeout = 15e3) {
+  const { stdout } = await command(exe, args, {
+    windowsHide: true,
+    timeout,
+    maxBuffer: 512 * 1024,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never" }
+  });
+  return stdout.trim();
+}
+var git = (...args) => run("git.exe", args, 3e4);
+async function codex(...args) {
+  const { stdout } = await command("codex.exe", ["plugin", ...args], {
+    windowsHide: true,
+    timeout: 6e4,
+    maxBuffer: 512 * 1024,
+    env: { ...process.env, CODEX_HOME: profile(import.meta.dirname), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never" }
+  });
+  return stdout.trim();
+}
+async function installed() {
+  try {
+    const list = JSON.parse(await codex("list", "-m", market, "--json"));
+    const p = list.installed.find((row) => row.pluginId === "gitbrain@gitbrain-team");
+    if (p?.marketplaceSource?.sourceType !== "git" || p.marketplaceSource.source !== source) throw Error();
+    const root = resolve(p.source.path, "../..");
+    let ref;
+    try {
+      ref = JSON.parse(await readFile(join4(root, ".codex-marketplace-install.json"), "utf8")).ref_name;
+    } catch {
+      ref = await git("-C", root, "branch", "--show-current");
+    }
+    if (ref !== branch || !versionPattern.test(p.version)) throw Error();
+    return p.version;
+  } catch {
+    throw Error("\u65E0\u6CD5\u786E\u8BA4\u672C\u673A\u5B89\u88C5\u3002\u8BF7\u68C0\u67E5 Codex\u3001Git \u548C GitBrain Team \u7684\u5B89\u88C5\u6765\u6E90\u53CA\u5206\u652F\u3002");
+  }
+}
+async function latest() {
+  const dir2 = await mkdtemp(join4(tmpdir(), "gitbrain-release-"));
+  try {
+    await git("init", "--bare", "--quiet", dir2);
+    await git("-C", dir2, "fetch", "--quiet", "--depth=1", "--no-tags", source, "refs/heads/" + branch);
+    const show = (path) => git("-C", dir2, "show", "FETCH_HEAD:plugins/gitbrain/" + path);
+    const revision = await git("-C", dir2, "rev-parse", "FETCH_HEAD");
+    const meta3 = JSON.parse(await show(".codex-plugin/plugin.json"));
+    if (meta3.name !== "gitbrain" || !versionPattern.test(meta3.version)) throw Error();
+    if (meta3.version === "0.24.2") return { revision, latest: meta3.version, notes: ["\u4FEE\u590D Windows \u4E0A\u8FD0\u884C\u4E2D\u7684\u63D2\u4EF6\u65E0\u6CD5\u5378\u8F7D\u7684\u95EE\u9898\u3002"] };
+    const release = JSON.parse(await show("release.json"));
+    if (release.version !== meta3.version || !Array.isArray(release.notes) || !release.notes.length || release.notes.length > 12 || release.notes.some((n) => typeof n !== "string" || !n.trim() || n.length > 300)) throw Error();
+    return { revision, latest: release.version, notes: release.notes };
+  } catch {
+    throw Error("\u65E0\u6CD5\u83B7\u53D6\u56E2\u961F\u7248\u672C\u8BF4\u660E\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001GitHub \u4ED3\u5E93\u6743\u9650\u548C\u53D1\u5E03\u6587\u4EF6\uFF0C\u518D\u91CD\u8BD5\u3002");
+  } finally {
+    await rm(dir2, { recursive: true, force: true, maxRetries: 3 }).catch(() => {
+    });
+  }
+}
+async function head() {
+  try {
+    return (await git("ls-remote", "--exit-code", source, "refs/heads/" + branch)).split(/\s/)[0];
+  } catch {
+    throw Error("\u65E0\u6CD5\u590D\u6838\u56E2\u961F\u7248\u672C\uFF0C\u8BF7\u8054\u7F51\u540E\u91CD\u65B0\u68C0\u67E5\u3002");
+  }
+}
+var upgrade = () => codex("marketplace", "upgrade", market);
+function updater(running, io = { installed, latest, head, upgrade }) {
+  const checks = /* @__PURE__ */ new Map();
+  let busy = false;
+  return async ({ action, token, ticket }) => {
+    if (busy) throw Error("\u6B63\u5728\u68C0\u67E5\u6216\u66F4\u65B0\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+    busy = true;
+    try {
+      const prior = checks.get(token);
+      checks.delete(token);
+      for (const [id2, c] of checks) if (c.expires < Date.now()) checks.delete(id2);
+      if (action === "check") {
+        const current2 = await io.installed();
+        const { revision: revision2, latest: latest2, notes } = await io.latest();
+        const result2 = { running, current: current2, latest: latest2, notes };
+        if (compare(latest2, current2) > 0 && compare(latest2, running) > 0 && !latest2.includes("-rc.")) {
+          result2.ticket = randomUUID4();
+          checks.set(token, { revision: revision2, result: result2, expires: Date.now() + 3e5 });
+        }
+        return result2;
+      }
+      if (action !== "install" || !ticket || prior?.result.ticket !== ticket || prior.expires < Date.now())
+        throw Error("\u786E\u8BA4\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u66F4\u65B0\u3002");
+      const { result, revision } = prior;
+      if (await io.installed() !== result.current || await io.head() !== revision)
+        throw Error("\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u5E76\u786E\u8BA4\u66F4\u65B0\u8BF4\u660E\u3002");
+      try {
+        await io.upgrade();
+      } catch {
+      }
+      const current = await io.installed();
+      if (current !== result.latest) throw Error("\u672A\u786E\u8BA4\u76EE\u6807\u7248\u672C\u5DF2\u5B89\u88C5\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C Git \u6743\u9650\uFF0C\u518D\u91CD\u65B0\u68C0\u67E5\u7248\u672C\u3002");
+      return { running, current, latest: current, notes: result.notes, updated: true };
+    } finally {
+      busy = false;
+    }
+  };
+}
+
 // stdio.mjs
-var dir = process.env.GITBRAIN_DATA_DIR || join4(import.meta.dirname, "data");
+var dir = process.env.GITBRAIN_DATA_DIR || join5(import.meta.dirname, "data");
 mkdirSync3(dir, { recursive: true });
-var store = createStore(join4(dir, "codex.sqlite"), "local", process.env.GITBRAIN_PROJECT || "codex");
-if ("0.24.2") store.legacy = legacyLibrary(join4(dir, "codex.sqlite"));
+var store = createStore(join5(dir, "codex.sqlite"), "local", process.env.GITBRAIN_PROJECT || "codex");
+if ("0.24.3") {
+  store.legacy = legacyLibrary(join5(dir, "codex.sqlite"));
+  store.update = updater("0.24.3");
+}
 function trace(event) {
   try {
-    if (existsSync2(join4(dir, "trace.enabled"))) {
-      appendFileSync(join4(dir, "ui.log"), (/* @__PURE__ */ new Date()).toISOString() + " " + event + "\n");
+    if (existsSync2(join5(dir, "trace.enabled"))) {
+      appendFileSync(join5(dir, "ui.log"), (/* @__PURE__ */ new Date()).toISOString() + " " + event + "\n");
     }
   } catch {
   }

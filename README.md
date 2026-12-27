@@ -1,6 +1,6 @@
 # GitBrain Team · Codex 本地插件
 
-Windows x64 · 0.24.2 · 支持旧版文稿导入。需要 Git、可使用本地插件和 MCP Apps 的 Codex 桌面端，以及本仓库读取权限。
+Windows x64 · 0.24.3 · 支持首页更新与旧版文稿导入。需要 Git、可使用本地插件和 MCP Apps 的 Codex 桌面端，以及本仓库读取权限。
 
 ## 每台电脑只添加一次
 
@@ -12,9 +12,16 @@ codex plugin marketplace add https://github.com/NINE0989/Gitbrain-dev.git --ref 
 
 重新启动桌面端，打开插件目录，选择 **GitBrain Team → GitBrain**。核对开发者、版本和本地文件权限后安装。新建本地对话，发送「请使用 gitbrain24 的 open_home 打开 GitBrain 首页」。
 
+## 在 GitBrain 首页更新
+
+1. 在本地对话中打开 GitBrain 首页，点击顶部「检查更新」。窗口会显示本机版本、团队最新版本和更新说明。检查使用 Git 读取发行分支，不会发送文稿。
+2. 有新版时先保存其他画布，点击「确认更新」。取消不会安装。确认仅在当前首页生效，五分钟后请重新检查。
+3. 等待「更新已安装」，然后在新对话打开 GitBrain。旧卡片可能继续显示旧界面。若连接中断，重新打开首页检查已安装版本即可，无需先卸载。
+
+0.24.2 及更早版本需要先执行一次下方的市场升级命令，才能看到首页入口。请确保 Git 和 Codex 可用，并已登录有仓库权限的 Git 账号。
+
 ## 管理插件
 
-- 更新时刷新 GitBrain Team 市场并核对 GitBrain 的版本号。客户端若提供更新操作，执行后新开会话。界面入口取决于 Codex 版本。
 - 在 GitBrain 右侧的「…」中打开「设置」，选择右上角「卸载」。保留市场可再次安装。停用只会停止加载。
 - 若客户端未提供对应按钮或仍使用缓存，可按需使用下列命令，完成后重开桌面端。无需重复添加市场。
 
@@ -24,7 +31,6 @@ codex plugin add gitbrain@gitbrain-team
 
 # 更新市场并应用新版
 codex plugin marketplace upgrade gitbrain-team
-codex plugin add gitbrain@gitbrain-team
 
 # 卸载插件，保留市场
 codex plugin remove gitbrain@gitbrain-team
