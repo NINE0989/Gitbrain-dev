@@ -1,0 +1,13 @@
+{
+  "name": "gitbrain",
+  "version": "0.24.0-rc.1",
+  "description": "在 Codex 内编辑多节点文稿，划词追问、吸纳分支并审阅修改。Windows x64，首次运行可能从 nodejs.org 下载运行时。",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "GitBrain",
+    "shortDescription": "本地多节点画布 · Windows x64",
+    "defaultPrompt": [
+      "用 GitBrain 打开首页"
+    ]
+  }
+}

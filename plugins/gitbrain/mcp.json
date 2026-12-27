@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "gitbrain24": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "cwd": ".",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "./start.ps1"
+      ],
+      "startup_timeout_sec": 120
+    }
+  }
+}
