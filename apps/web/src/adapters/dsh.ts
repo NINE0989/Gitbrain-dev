@@ -1,13 +1,14 @@
 import {selection} from '@gitbrain/bridge'
 import type {Capture} from '@gitbrain/core/v1'
-import type {AssistInput} from '@gitbrain/runtime'
+import {requestAssist, type AssistInput, type TopicRequest} from '@gitbrain/runtime'
 import './dsh.css'
 
 export const inDsh=typeof document!=='undefined' && document.documentElement.dataset.dsh==='true'
 export function backToChat(){
   if(inDsh) window.parent.postMessage('gitbrain:back',location.origin)
 }
-export function assistInDsh(input:AssistInput,signal:AbortSignal){
+export function requestInWorkspace(input:AssistInput|TopicRequest,signal:AbortSignal){
+  if(!inDsh)return requestAssist(input,signal)
   return fetch('./assist',{method:'POST',headers:{'content-type':'application/json','x-gitbrain':'panel'},
     body:JSON.stringify(input),signal})
 }

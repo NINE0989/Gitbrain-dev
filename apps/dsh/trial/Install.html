@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>安装 GitBrain · DeepSeek Harness</title>
+<style>
+:root{color-scheme:light dark;--paper:#f9f9f8;--ink:#151515;--soft:#555;--line:#cecece;--field:#fff}
+@media(prefers-color-scheme:dark){:root{--paper:#141414;--ink:#f5f5f5;--soft:#bcbcbc;--line:#474747;--field:#1e1e1e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(850px,90%);margin:auto;padding:clamp(22px,5vh,60px) 0}
+header,.path,.brand,footer{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;flex-wrap:wrap}
+.brand{font-size:22px;letter-spacing:-.04em;font-weight:700}
+img{border:1px solid var(--line);border-radius:9px}
+.version,.num{font:14px/1.4 Consolas,monospace;color:var(--soft)}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.025em;line-height:1.25;text-wrap:balance;margin:clamp(32px,6vh,66px) 0 12px}
+p,li{margin:0;color:var(--soft)}
+strong{color:var(--ink)}
+ol{padding:0;margin:30px 0;border-bottom:1px solid var(--line)}
+li{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line);padding:18px 0;gap:5px}
+.num{padding-top:5px;letter-spacing:.08em}
+h2{font-size:18px;line-height:1.5;margin:0 0 5px;color:var(--ink)}
+.path{margin:14px 0 7px;gap:8px}
+input,button{border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-height:48px}
+input{background:var(--field);color:var(--ink);font:15px/1.5 Consolas,monospace;flex:1;min-width:0}
+button{background:var(--ink);color:var(--paper);line-height:1.5;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;border-color:var(--ink)}
+button:hover{opacity:.83}
+button:disabled{display:none}
+#tip,footer,details p{font-size:14px;color:var(--soft)}
+summary{cursor:pointer;padding:10px 0;font-weight:600}
+details p{padding:0 0 8px}
+footer{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+@media(max-width:570px){li{grid-template-columns:29px minmax(0,1fr)}.path{align-items:stretch;flex-direction:column}input{width:100%}body{font-size:15px}.version{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><img src="./GitBrain/icon.svg" id="mark" width="36" height="36" alt="">GitBrain</div><div class="version">v0.3.0　/　Windows</div></header>
+<h1>把 GitBrain 装进 dsh</h1>
+<p>适用于 DeepSeek Harness 0.3.0-rc.5 和 rc.4。先完整解压，无需安装 Node.js。</p>
+<ol>
+<li><span class="num">01</span><div>
+<h2>复制插件目录</h2>
+<p>此页应与 <strong>GitBrain</strong> 文件夹放在一起。安装后请保留这个文件夹，移动或删除会使插件失效。</p>
+<div class="path"><input id="path" aria-label="GitBrain 文件夹路径" readonly placeholder="在文件资源管理器中打开 GitBrain 文件夹"><button id="copy" disabled>复制路径</button></div>
+<div role="status" id="tip">也可以打开 GitBrain 文件夹，按 Alt + D，再按 Ctrl + C 复制路径。</div>
+</div></li>
+<li><span class="num">02</span><div>
+<h2>在 dsh 中添加插件</h2>
+<p>打开「插件 → 添加插件」，把路径粘贴到上方的<strong>「包名或地址」</strong>输入框。下方「安装源」请用<strong>内置选项</strong>，若已选「自定义地址」，请改回「默认安装源」。此处只接受 npm 源，请勿填插件路径或下载链接。</p>
+</div></li>
+<li><span class="num">03</span><div>
+<h2>安装后点「立即启用」</h2>
+<p>核对插件为 <strong>dsh-gitbrain 0.3.0</strong>，确认来源可信后点「安装」。打开一个 dsh 会话，再从侧栏或「更多」进入 GitBrain。先选「空白写作」试写，调用 dsh 模型可能计费。</p>
+</div></li>
+</ol>
+<details><summary>没装成功，或侧栏没看到 GitBrain</summary>
+<p><strong>提示「未找到相关插件」</strong>　点「更换安装源」，选内置源后重试。若仍失败，请在「查看安装详情」中检查网络和依赖下载情况。dsh 在安装本地插件时也可能联网校验依赖。</p>
+<p><strong>无法识别目录</strong>　请完整解压，核对目标文件夹内有 package.json、index.js 和 web，不要选择 ZIP 或它的上级目录。粘贴路径时请去掉外层引号。</p>
+<p><strong>版本不匹配</strong>　使用与当前 dsh 版本匹配的插件包。安装后若提示重启，请先保存，再按提示重启 dsh。在「插件 → 已安装」中确认 GitBrain 已启用。</p>
+</details>
+<details><summary>升级、卸载与数据保留</summary>
+<p>先保存并导出重要文稿，可在 GitBrain 设置中备份画布。然后在 dsh 的「插件 → 已安装」中停用、卸载 GitBrain。升级时请完整解压新版至新位置，再按以上步骤安装。</p>
+<p>文稿和备份保存在使用时的客户端与工作区。请勿清理站点数据。卸载插件不会主动删除已保留的文稿，导出 Markdown 不含完整画布历史。</p>
+</details>
+<footer>© GitBrain 项目组 · NINE0989 / cxy5721 / Reaor / Unburnt<br>本页离线运行。使用说明和第三方许可见 GitBrain 目录。</footer>
+</main>
+<script>
+const mark=document.querySelector('#mark')
+const box=document.querySelector('#path')
+const copy=document.querySelector('#copy')
+const tip=document.querySelector('#tip')
+function showPath(){
+  const url=new URL('./GitBrain',location.href)
+  if(url.protocol!=='file:' || url.host || !/^\/[a-z]:\//i.test(url.pathname)){
+    tip.textContent='请在 Windows 本地磁盘解压全部文件，再从解压目录打开 Install.html。'
+    return
+  }
+  if(!mark.naturalWidth){
+    tip.textContent='未找到旁边的 GitBrain 文件夹。请先解压全部文件，再打开解压目录中的 Install.html。'
+    return
+  }
+  box.value=decodeURIComponent(url.pathname.slice(1)).replaceAll('/','\\')
+  copy.disabled=false
+}
+function selectPath(){box.focus();box.select()}
+box.addEventListener('click',selectPath)
+copy.addEventListener('click',async()=>{
+  try{
+    await navigator.clipboard.writeText(box.value)
+    tip.textContent='已复制。回到 dsh，在上方的「包名或地址」里按 Ctrl + V 粘贴。'
+  }catch{
+    selectPath()
+    tip.textContent='浏览器未允许自动复制，路径已选中。请按 Ctrl + C 复制。'
+  }
+})
+if(mark.complete)showPath()
+else {mark.addEventListener('load',showPath);mark.addEventListener('error',showPath)}
+</script>
+</body>
+</html>

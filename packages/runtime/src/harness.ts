@@ -64,7 +64,8 @@ export function harness(model?:EmbeddingPort, latency=350) {
   return {warm,rank,prepare,search}
 }
 
-export async function requestAssist(input:AssistInput,signal:AbortSignal) {
+export type TopicRequest={action:'relate';webMode:'off';excerpts:[string,string]}
+export async function requestAssist(input:AssistInput|TopicRequest,signal:AbortSignal) {
   signal.throwIfAborted()
   return fetch('/api/assist',{method:'POST',signal,headers:{'Content-Type':'application/json'},
     body:JSON.stringify(input)})

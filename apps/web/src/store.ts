@@ -18,6 +18,16 @@ interface HistoryDB extends DBSchema {
   versions: { key: number; value: Version }
 }
 
+// Reading the index must never initialise a missing document, even if an
+// outdated recent entry or another tab still refers to its id.
+export async function latestVersion(id:string) {
+  const db=await openDB<HistoryDB>(id==='demo'?'gitbrain-demo-v1':'gitbrain-topic-'+id,undefined,{
+    upgrade(_db,_old,_next,tx) { tx.abort() }
+  })
+  try { return (await db.transaction('versions').store.openCursor(null,'prev'))?.value }
+  finally { db.close() }
+}
+
 // One version history per topic. The read and append share a transaction across tabs.
 export function localDocument(seed: string, name = 'gitbrain-demo-v1', content?: Manuscript, evidence?:Evidence[]) {
   const ready = openDB<HistoryDB>(name, 1, {

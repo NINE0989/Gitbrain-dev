@@ -86,3 +86,18 @@ test('cancelling a panel stream aborts the dsh model request',async()=>{
   await reader.cancel()
   assert.equal(signal.aborted,true)
 })
+
+test('dsh relation requests contain only the chosen excerpts and require web mode off',async()=>{
+  const excerpts=['乘客按下按钮','司机收到停车通知']
+  let sent:string[]=[]
+  const stub=host(async function*(args:any){
+    sent.push(args.messages[0].content[0].text)
+    yield delta('判断'); yield finish
+  })
+  const input={action:'relate',webMode:'off',excerpts}
+  for(const extra of [{webMode:'on'},{context:[]},{excerpts:[excerpts[0]]},{excerpts:['x'.repeat(501),'b']}]){
+    assert.equal((await generate(stub,request({...input,...extra}))).status,400)
+  }
+  assert.deepEqual(await (await generate(stub,request(input))).json(),{answer:'判断'})
+  assert.deepEqual(sent,[JSON.stringify(excerpts)])
+})

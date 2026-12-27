@@ -77,8 +77,12 @@ window.__ModuleLoader__.load({
       const current=()=>activeProject(ctx)?.workspace
       function Panel(){
         const workspace=useSyncExternalStore(subscribe,current)
-        if(!workspace) return h('button',{onClick:()=>ctx.layout.selectPanel(null)},
-          '请先在一个 dsh 工作区选择会话 · 返回聊天')
+        if(!workspace) return h('section',{style:{margin:'auto',width:'100%',maxWidth:440,padding:'min(7vw,40px)',lineHeight:1.7}},
+          h(Icon,{size:34}),
+          h('h2',{style:{margin:'18px 0 8px',fontSize:23,fontWeight:600}},'先选一个工作区'),
+          h('p',{style:{fontSize:15,opacity:.8}},'点左侧「工作区」旁的 + 选择文件夹，再新建或打开会话。回到 GitBrain 后，你就能在这个工作区起稿、追问和保存画布。'),
+          h('button',{onClick:()=>ctx.layout.selectPanel(null),style:{marginTop:20,padding:'8px 18px',border:'1px solid currentColor',
+            borderRadius:12,color:'inherit',background:'transparent',fontSize:14,cursor:'pointer'}},'返回 dsh 聊天'))
         return h(ProjectPanel,{key:workspace,workspace})
       }
       function ProjectPanel({workspace}){

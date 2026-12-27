@@ -105,3 +105,20 @@ test('archive routes stay scoped, metadata omits content, save is append-only, a
   await dispose()
   assert.equal(closes,1)
 })
+
+test('archive accepts known highlight styles and only links inside the current canvas',()=>{
+  const snapshot=example()
+  const from={topic:'demo',node:'demo',quote:'原文',before:'',after:''}
+  const to={...from,node:child}
+  const link={id:crypto.randomUUID(),from,to,via:'手动'}
+  validateSnapshot({...snapshot,points:[link]})
+  for(const end of [{...to,node:crypto.randomUUID()},{...to,topic:crypto.randomUUID()},{...to,quote:'a'.repeat(501)}])
+    assert.throws(()=>validateSnapshot({...snapshot,points:[{...link,to:end}]}))
+  assert.throws(()=>validateSnapshot({...snapshot,points:[link,link]}))
+  const withMark=(mark:unknown)=>({...snapshot,nodes:[{...snapshot.nodes[0],branches:[
+    {id:crypto.randomUUID(),text:'原文',from:1,to:3,before:'',after:'',updated:1,turns:[{question:'问',answer:'答'}],mark}
+  ]}]})
+  validateSnapshot(withMark({style:'underline',tone:'rose'}))
+  assert.throws(()=>validateSnapshot(withMark({style:'fill',tone:'red'})))
+  assert.throws(()=>validateSnapshot(withMark({style:'custom',tone:'mint'})))
+})

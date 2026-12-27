@@ -2,10 +2,10 @@ import {createContext, useContext, useEffect, useSyncExternalStore} from 'react'
 import type {Editor} from '@tiptap/react'
 import {ledger,ledgerVersion} from '../convergence/ledger.ts'
 import {NodeId} from '../convergence/surfaces.ts'
-import {decisionContext,harness, requestAssist, type AssistInput} from '@gitbrain/runtime'
+import {decisionContext,harness, type AssistInput} from '@gitbrain/runtime'
 import {cached, clearVectors, localBge} from '@gitbrain/local-inference'
 import {enabled, preferenceEvent} from './preferences.ts'
-import {assistInDsh,inDsh} from '../../adapters/dsh.ts'
+import {requestInWorkspace} from '../../adapters/dsh.ts'
 import {currentQuery} from '../document/context.ts'
 import type {Scope} from '../document/Manuscript.tsx'
 
@@ -41,6 +41,9 @@ export function runtime(id:string) {
   if (active?.id!==id) active={id,runtime:harness(cached(worker.model,id))}
   return active.runtime
 }
+export function topicEncoder() {
+  if (state!=='missing' && enabled('semantic')) return cached(worker.model,'topic-index')
+}
 
 export function useAssist() {
   const id=useContext(TopicContext)
@@ -64,7 +67,7 @@ export function useAssist() {
     const prepared=await runtime(id).prepare(input,signal,enabled('web'))
     ensureCurrent()
     if (!enabled('web')) prepared.webMode='off'
-    const response=await (inDsh?assistInDsh:requestAssist)(prepared,signal)
+    const response=await requestInWorkspace(prepared,signal)
     try {ensureCurrent()} catch(err) {
       await response.body?.cancel().catch(()=>{})
       throw err

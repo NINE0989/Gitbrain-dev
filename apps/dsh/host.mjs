@@ -10,6 +10,7 @@ const base='/api/gitbrain/'
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.txt':'text/plain'}
 const failure='dsh 未返回完整回答。请检查默认模型与登录状态，再重试。'
+const failureMessage=()=>process.env.GITBRAIN_TRIAL==='1'?'示例服务未返回结果。请使用试用包的默认配置，重新运行 start.cmd。':failure
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}})
 
 export async function generate(ctx,request){
@@ -32,6 +33,11 @@ export async function generate(ctx,request){
   async function* tokens(){
     signal.throwIfAborted()
     const route=ctx.agentDefaultModel.currentSelection()
+    // A signed-in custom provider must never be presented as the local example.
+    if (process.env.GITBRAIN_TRIAL==='1' && (route.provider!=='deepseek-official' ||
+        process.env.DEEPSEEK_BASE_URL!=='http://127.0.0.1:54881/v1')) {
+      throw Error('Unexpected trial model')
+    }
     const options={...route,signal,maxTokens:4096,system:messages[0].content,
       messages:messages.slice(1).map(({role,content})=>({
         role,content:[{type:'text',text:content}],...role==='assistant'?
@@ -56,7 +62,7 @@ export async function generate(ctx,request){
       let answer=''
       for await(const delta of tokens()) answer+=delta
       return json({answer})
-    }catch{return json({error:failure},502)}
+    }catch{return json({error:failureMessage()},502)}
   }
   const encoder=new TextEncoder()
   return new Response(new ReadableStream({
@@ -66,7 +72,7 @@ export async function generate(ctx,request){
       try{
         for await(const delta of tokens()) send({delta})
         send({done:true})
-      }catch{if(!cancelled.signal.aborted)send({error:failure})}
+      }catch{if(!cancelled.signal.aborted)send({error:failureMessage()})}
       finally{if(!cancelled.signal.aborted)controller.close()}
     }
   }),{headers:{'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-store'}})

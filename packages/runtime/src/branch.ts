@@ -1,6 +1,11 @@
 export type Turn = {question:string;answer:string;quote?:string}
+export type BranchMark = {
+  tone:'rose'|'yellow'|'mint'|'blue'|'violet'
+  style:'fill'|'underline'|'wave'
+}
 export type Branch = {
   id:string; text:string; from:number; to:number; before:string; after:string
+  mark?:BranchMark
   turns:Turn[]; updated:number; status?:'pending'|'failed'; detached?:boolean; merged?:boolean
 }
 

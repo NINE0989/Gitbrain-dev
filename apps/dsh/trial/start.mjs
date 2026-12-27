@@ -13,7 +13,7 @@ const webPort = live ? 54882 : 54880
 const modelPort = 54881
 const profile = live ? 'gb-live' : 'gb-trial'
 const plugin = 'dsh-gitbrain'
-const version = '0.2.0'
+const version = '0.3.0'
 const archive = plugin + '-' + version + '.tgz'
 const key = randomUUID()
 const mock = live ? null : exampleServer(key)
@@ -43,10 +43,13 @@ function locateDSH() {
   for (const dir of roots) {
     const exe = resolve(dir, 'DeepSeek Harness.exe')
     const asar = resolve(dir, 'resources', 'app.asar')
-    if (existsSync(exe) && existsSync(asar))
-      return { exe, bin: join(asar, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js') }
+    if (existsSync(exe) && existsSync(asar)) {
+      const bundled=existsSync(join(dir,'resources','runtime','primary-runtime','dependencies','pnpm','bin','pnpm.mjs'))
+      const pkg=bundled?['dsh-desktop-host','lib','cli.js']:['dsh','lib','bin.js']
+      return { exe, bin: join(asar, 'dsh', 'node_modules', '@deepseek-ai', ...pkg) }
+    }
   }
-  throw Error('未找到 DeepSeek Harness。请按 README 设置 GITBRAIN_DSH_DIR，指向 rc.4 安装目录。')
+  throw Error('未找到 DeepSeek Harness。请按 README 设置 GITBRAIN_DSH_DIR，指向 0.3.0-rc.5 或 rc.4 安装目录。')
 }
 
 function launch(browserDir, url) {
@@ -137,11 +140,27 @@ async function main() {
   }
 
   console.log('\nGitBrain × dsh   /   '+(live?'独立工作区 · 真实模型':'本地示例')+'\n' + root)
-  if (await run(['--version']) !== '0.3.0-rc.4') throw Error('本试用包需要 dsh 0.3.0-rc.4，未修改现有配置。')
+  const runtime = await run(['--version'])
+  if (!['0.3.0-rc.4','0.3.0-rc.5'].includes(runtime))
+    throw Error('当前 dsh 版本与试用包不匹配。请使用 0.3.0-rc.5 或 rc.4，已停止安装。')
   const manifest = join(home, 'profiles', profile, 'package.json')
   if (!existsSync(dirname(manifest))) {
     console.log('正在初始化独立配置…')
     await run(['--profile', profile, '--from-default-profile', 'web', '--dump-config'])
+  }
+  // A signed-out Web profile may have no initial project. Give this private
+  // trial a selectable folder without importing any personal workspaces.
+  const store = join(home,'storages')
+  const state = join(store,'workspace.json')
+  if (!existsSync(state)) {
+    mkdirSync(store,{recursive:true})
+    if (realpathSync(store).toLowerCase() !== store.toLowerCase()) throw Error('工作区配置目录存在重定向，已停止。')
+    const id=randomUUID(), now=new Date().toISOString()
+    writeFileSync(state,JSON.stringify({
+      unit:{name:'workspace',version:2},
+      global:{initialized:true,workspaceIds:[id],defaultWorkspaceId:id,pinnedSessionIds:[],archivedSessionIds:[]},
+      tables:{workspaces:{[id]:{title:live?'GitBrain 工作区':'示例工作区',path:cwd,sessionIds:[],createdAt:now,updatedAt:now}}}
+    }),{flag:'wx'})
   }
   if (!existsSync(manifest) || realpathSync(manifest).toLowerCase() !== manifest.toLowerCase())
     throw Error('试用配置不完整或包含重定向。请检查 ' + dirname(manifest))
@@ -152,9 +171,9 @@ async function main() {
   if (!readFileSync(pack).equals(data)) throw Error('试用包副本损坏，未覆盖。请检查 ' + pack)
   const installed = () => {
     const pkg = JSON.parse(readFileSync(manifest, 'utf8'))
-    const spec = pkg.dependencies[plugin]
+    const spec = pkg.dependencies?.[plugin]
     return spec?.endsWith(plugin + '-' + hash + '.tgz') &&
-      pkg.dsh.profile.bundles.includes(plugin) &&
+      pkg.dsh?.profile?.bundles?.includes(plugin) &&
       existsSync(join(dirname(manifest), 'node_modules', plugin, 'package.json'))
   }
   if (!installed()) {

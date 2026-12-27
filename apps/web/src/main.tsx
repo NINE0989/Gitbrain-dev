@@ -12,6 +12,7 @@ import { parseMarkdown, markdownOf, formulas, recoverTables } from './features/d
 import { useWriter } from './features/document/Writer.tsx'
 import { Icon } from './icons.tsx'
 import { BranchMarks, isActive, useBranches, type Branch } from './features/document/branches.ts'
+import { MarkPalette } from './features/document/MarkPalette.tsx'
 import type { Turn } from './features/document/context.ts'
 import { useSelection, type Scope } from './features/document/Manuscript.tsx'
 import { Branches, History, Overlay } from './features/document/Panels.tsx'
@@ -23,7 +24,7 @@ import { integrationTarget } from './features/convergence/integration.ts'
 import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
 import { currentQuery } from './features/document/context.ts'
-import { DisplaySettings } from './DisplaySettings.tsx'
+import {useKnowledgePoints} from './features/intelligence/useKnowledgePoints.ts'
 import '@fontsource-variable/google-sans-flex/standard.css'
 import '@fontsource-variable/noto-sans-sc'
 import './style.css'
@@ -118,6 +119,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     if (locked || picking) setView(undefined)
   },[editor,locked,picking])
   const branches = useBranches(editor,id)
+  useKnowledgePoints(editor,id,draft.body,locked || picking || source!==null || stale)
   useEffect(()=>{recoverTables(editor)},[editor])
   const currentFork=useRef(fork)
   currentFork.current=fork
@@ -299,7 +301,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
           text:b.turns.map(t=>t.question+'\n'+t.answer).join('\n')}))
       ]
     },
-    locate(hit) {
+    locate(hit,offset=0) {
       if(hit.id==='title') return
       setSource(null)
       expand()
@@ -311,7 +313,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       let i=0,position=-1
       editor.state.doc.descendants((n,pos)=>{
         if(!n.isTextblock) return
-        if(i++===Number(hit.id)) position=pos+1
+        if(i++===Number(hit.id)) position=pos+1+Math.min(n.content.size,offset)
         return false
       })
       requestAnimationFrame(()=>{
@@ -352,11 +354,12 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   const size = Array.from(editor.getText().replace(/\s/g, '')).length
   const status = failed ? '草稿未暂存' : stale ? '待核对' : changed ? '未保存' : '已保存'
   return <>
+    {!locked && !picking && !view && source===null && !!branches.rows.length &&
+      <MarkPalette editor={editor} branches={branches}/>}
     <input hidden type="file" ref={picker} multiple accept={imageTypes} aria-label="选择正文图片"
       onChange={e=>{if(e.target.files) void addImages(e.target.files);e.target.value=''}}/>
     {current && createPortal(<>
     {!focus && <header>
-      <a className="brand" title="返回首页" aria-label="返回首页" href="#"><span><Icon name="home" size={21}/></span>GitBrain</a>
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
@@ -372,7 +375,6 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
           <Icon name="converge"/>{synthesis.task?.review?'预览':'收束'}</button>
       </nav>
       <div className="actions">
-          <DisplaySettings/>
           {insertButton}
           <button disabled={locked} title="Markdown 源码" aria-label="Markdown 源码" aria-pressed={source!==null} className="code-toggle"
             onClick={toggleSource}>&lt;/&gt;</button>
@@ -387,8 +389,8 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             onClick={() => void save()}>{busy ? '保存中' : '保存'}</button>
       </div>
     </header>}
-    {focus && <div className="focus-tools"><DisplaySettings/>{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
-    </>,document.body)}
+    {focus && <div className="focus-tools">{insertButton}<button className="exit" onClick={() => { close(); setFocus(false) }}><Icon name="focus"/>退出专注</button></div>}
+    </>,document.getElementById('gb-workspace')!)}
     <main data-unsaved={changed}>
       {branches.failed && <div className="notice" role="alert">分支未能保存到本机，请先复制需要保留的回答。</div>}
       {stale && <div className="notice" role="alert">原稿已变化，草稿仍保留。请先导出备份，再核对 v{head.number}。

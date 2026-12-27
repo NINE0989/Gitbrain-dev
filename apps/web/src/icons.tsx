@@ -18,6 +18,7 @@ const paths = {
   redo: 'M20 9H9a6 6 0 0 0 0 12h4M15 4l5 5-5 5',
   spark: 'M10 4c0 6-3 9-8 9 6 0 8 3 8 9 0-6 3-9 8-9-5 0-8-3-8-9zM19 2v6m-3-3h6',
   down: 'm6 9 6 6 6-6',
+  center: 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
   focus: 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
   chat: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4zM8 8h8M8 13h5',
   page: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6M8 12h8m-8 4h6',
@@ -39,9 +40,12 @@ const paths = {
   copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
   undo: 'M4 10h11a6 6 0 0 1 0 12h-4M9 5l-5 5 5 5',
   layers: 'm12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',
+  links: 'M9.5 14.5l5-5M7.5 11l-2 2a4.25 4.25 0 0 0 6 6l2.5-2.5M10 7.5 12.5 5a4.25 4.25 0 0 1 6 6l-2 2',
   branch: 'M6 8v8M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 16C6 10 18 15 18 8'
 }
 export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} />
+    {name==='center' && <circle cx="12" cy="12" r="2.4" stroke="none" fill="currentColor"/>}
+  </svg>
 }

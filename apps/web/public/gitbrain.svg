@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>GitBrain</title>
+  <style>
+    svg { color: #242526 }
+    @media (prefers-color-scheme: dark) { svg { color: #f6f6f4 } }
+  </style>
+  <g stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 8A24 24 0 1 0 56 32H32"/>
+    <path d="M18 51c8-3 8-15 14-19s14-5 18-17"/>
+  </g>
+  <circle cx="51" cy="12" r="8" fill="#eba927"/>
+  <circle cx="32" cy="32" r="7.5" fill="currentColor"/>
+</svg>

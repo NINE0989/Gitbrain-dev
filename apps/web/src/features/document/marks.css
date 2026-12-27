@@ -1,0 +1,45 @@
+.mark-palette,.paper .branch-mark,.paper .math-view:has(+ .branch-mark) {--tint:#fff3b5;--pen:#e7b107}
+[data-tone=rose],.paper .branch-mark[data-tone=rose],.paper .math-view:has(+ [data-tone=rose]) {--tint:#ffdad9;--pen:#ed7379}
+[data-tone=mint],.paper .branch-mark[data-tone=mint],.paper .math-view:has(+ [data-tone=mint]) {--tint:#cef2da;--pen:#47bf89}
+[data-tone=blue],.paper .branch-mark[data-tone=blue],.paper .math-view:has(+ [data-tone=blue]) {--tint:#d6eaff;--pen:#63a8ef}
+[data-tone=violet],.paper .branch-mark[data-tone=violet],.paper .math-view:has(+ [data-tone=violet]) {--tint:#e8deff;--pen:#ab8afa}
+/* Paint a band per line fragment. The mixed Latin/CJK font box extends
+   farther below the Chinese glyphs. Do not trim the text or change its line box. */
+.board .paper :is(.branch-mark[data-mark=fill],.math-view:has(+ [data-mark=fill]),.branch-pending,.math-view:has(+ .branch-pending)):not(.math-picked) {
+  --band:var(--tint);
+  --band-height:min(100%,1.12em);
+  --band-bottom:.11em;
+  background:linear-gradient(var(--band) 0 0) 0 max(0px,100% - var(--band-bottom)) / 100% var(--band-height) no-repeat;
+  -webkit-box-decoration-break:clone;
+  box-decoration-break:clone;
+}
+.board .paper .branch-mark[data-script=other]:not(.math-picked),
+.board .paper .math-view:has(+ .branch-mark):not(.math-picked) { --band-bottom:.025em }
+.board .paper .math-block:has(+ .branch-mark):not(.math-picked) { --band-height:100% }
+.board .paper :is(.branch-mark[data-mark=fill],.math-view:has(+ [data-mark=fill])):hover:not(.math-picked,.branch-pending) {--band:color-mix(in srgb,var(--tint),var(--pen) 16%)}
+.board .paper :is(.branch-pending,.math-view:has(+ .branch-pending)):not(.math-picked) {
+  background-image:linear-gradient(105deg,var(--tint) 28%,color-mix(in srgb,var(--tint),var(--pen) 40%) 50%,var(--tint) 72%);
+  background-size:220% var(--band-height);
+  animation:branch-glow 1.8s ease-in-out infinite;
+}
+@keyframes branch-glow { from { background-position-x:100% } to { background-position-x:0 } }
+@media(prefers-reduced-motion:reduce) {
+  .board .paper :is(.branch-pending,.math-view:has(+ .branch-pending)):not(.math-picked) { animation:none }
+}
+.board .paper :is(.branch-mark[data-mark=underline],.math-view:has(+ [data-mark=underline]),.branch-mark[data-mark=wave],.math-view:has(+ [data-mark=wave])):not(.math-picked,.branch-pending,:has(+ .branch-pending)) {
+  background:transparent;text-decoration:underline 2px var(--pen);text-underline-offset:.2em
+}
+.board .paper :is(.branch-mark[data-mark=wave],.math-view:has(+ [data-mark=wave])):not(.math-picked,.branch-pending) {text-decoration-style:wavy}
+.mark-palette {
+  position:fixed;z-index:45;display:flex;align-items:center;gap:3px;padding:5px 8px;
+  background:white;border-radius:24px;box-shadow:0 3px 18px #0002,0 0 0 1px #00000008;
+}
+.mark-palette i {height:18px;width:1px;background:#ddd;margin:0 4px}
+body:has(.board) .mark-palette button {padding:0;width:30px;height:30px;border-radius:50%;color:#333;font-size:17px}
+.mark-palette [data-mark][aria-pressed=true] {box-shadow:inset 0 0 0 1.5px #444}
+.mark-palette [data-mark=fill] span {background:var(--tint);line-height:1.05}
+.mark-palette [data-mark=underline] span {text-decoration:underline 2px var(--pen);text-underline-offset:2px}
+.mark-palette [data-mark=wave] span {text-decoration:underline wavy 2px var(--pen);text-underline-offset:2px}
+body:has(.board) .mark-palette button[data-tone] {background:var(--pen);width:24px;height:24px;margin:0 2px}
+.mark-palette button[data-tone=yellow] {--pen:#ffd343}
+.mark-palette button[data-tone]:hover {outline:2px solid var(--tint);outline-offset:1px}

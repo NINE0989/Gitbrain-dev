@@ -12,7 +12,7 @@ import {parseMarkdown} from '../document/markdown.ts'
 export type Destination='new'|'append'|'replace'|'parent'|'rewrite'
 export type Surface={
   fragments:()=>Fragment[]
-  locate:(fragment:Fragment)=>void
+  locate:(fragment:Fragment,offset?:number)=>void
   read:()=>SnapshotNode
   body:(anchor?:Anchor)=>JSONContent|undefined
   integration:(nodes:SnapshotNode[])=>ReturnType<typeof integrationTarget>

@@ -54,18 +54,18 @@ body:has(.board) .brand,.home .brand { font-size:calc(var(--ui-size) + 5px) }
 .assist .bottom .fork-hint { font-size:var(--small-size) }
 .paper .math-view:has(+ .branch-mark) { cursor:pointer }
 .paper .math-view:has(+ .branch-mark):not(.math-picked) { background:var(--highlight); border-radius:4px }
-@media(max-width:1250px) {
+@container workspace (max-width:1250px) {
   body:has(.board) .save-state { display:none }
   body:has(.board) .switch { position:static; transform:none; margin-left:auto }
 }
-@media(max-width:1020px) {
+@container workspace (max-width:1020px) {
   .actions button span { display:none }
   .actions { gap:2px }
   body:has(.board) .switch { margin-left:0 }
 }
-@media(max-width:820px) {
+@container workspace (max-width:820px) {
   body:has(.board) header { gap:5px; padding-inline:12px }
-  body:has(.board) .brand { font-size:0; gap:0 }
+  body:has(.board) .switch svg,body:has(.board) .switch small { display:none }
   body:has(.board) .actions button,body:has(.board) .switch button { padding:7px }
   body:has(.board) .actions .save { padding:7px 10px }
   .actions .primary { margin-left:0 }
@@ -90,7 +90,7 @@ body:has(.board) .brand,.home .brand { font-size:calc(var(--ui-size) + 5px) }
   body:has(.board) .actions .save { padding-inline:5px }
 }
 /* Keep a clear reading column when a desktop screen has room for a side rail. */
-@media(min-width:1020px) {
+@container workspace (min-width:1020px) {
   .tools {
     left:auto; right:18px; bottom:22px; transform:none; flex-direction:column;
     padding:6px; gap:4px; border-radius:24px

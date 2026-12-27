@@ -26,24 +26,45 @@ html[data-dsh] dialog::backdrop {background:#0005;backdrop-filter:blur(3px)}
 html[data-dsh] .assist-head blockquote {min-width:52px}
 html[data-dsh] .gb-archive :is(p,small,[role=status],[role=alert]) {color:var(--ink)}
 html[data-dsh] .gb-archive .archive-item button:first-child {background:var(--soft)}
-html[data-dsh] .paper .prose [data-branch]{text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:.2em}
+html[data-dsh] :is(.paper .branch-pending,.paper .math-view:has(+ .branch-pending)) {--tint:light-dark(#ddd,#383838);--pen:light-dark(#888,#999)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=rose],
+html[data-dsh] .paper .math-view:has(+ [data-tone=rose]) {--tint:light-dark(#eee,#383838);--pen:light-dark(#929292,#858585)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=yellow],
+html[data-dsh] .paper .math-view:has(+ [data-tone=yellow]) {--tint:light-dark(#ddd,#444);--pen:light-dark(#787878,#999)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=mint],
+html[data-dsh] .paper .math-view:has(+ [data-tone=mint]) {--tint:light-dark(#ccc,#505050);--pen:light-dark(#606060,#aaa)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=blue],
+html[data-dsh] .paper .math-view:has(+ [data-tone=blue]) {--tint:light-dark(#bbb,#585858);--pen:light-dark(#444,#ccc)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=violet],
+html[data-dsh] .paper .math-view:has(+ [data-tone=violet]) {--tint:light-dark(#aaa,#606060);--pen:light-dark(#282828,#eee)}
+html[data-dsh] .mark-palette {background:light-dark(white,#292929);box-shadow:0 4px 22px #0002,0 0 0 1px light-dark(#0001,#fff2)}
+html[data-dsh] .mark-palette button {color:var(--ink)}
+html[data-dsh] .mark-palette [data-mark][aria-pressed=true] {box-shadow:inset 0 0 0 1.5px currentColor}
+html[data-dsh] .mark-palette button[data-tone] {color:light-dark(white,#111)}
+html[data-dsh] .mark-palette i {background:light-dark(#ccc,#555)}
+html[data-dsh] ::highlight(assist-target) {background-color:var(--selected)}
 html[data-dsh] dialog[aria-label="带回聊天草稿"] textarea{margin-top:14px;resize:vertical}
 html[data-dsh] dialog[aria-label="带回聊天草稿"] p{margin:14px 0;overflow-wrap:anywhere}
 html[data-dsh] .assist-inner .line button[aria-label="带回 dsh 草稿"]{gap:4px}
+html[data-dsh] .gb-brand :is(.dsh-back,.dsh-more){align-items:center;justify-content:center;padding:0;min-width:32px;min-height:34px;border-radius:9px;color:var(--ink)}
 html[data-dsh] button.dsh-more {display:none}
+html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:224px}
+@media(max-width:1020px){
+  html[data-dsh] #root:has(.board):has(.gb-sidebar[hidden]) .gb-brand b{display:none}
+  html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:100px}
+}
 @media(max-width:720px){
-  html[data-dsh] body:has(.board) header .brand{display:flex;flex:none;font-size:0;gap:0}
+  html[data-dsh] #root:has(.board) .gb-brand{gap:0;left:6px}
+  html[data-dsh] #root:has(.board) button.dsh-more{display:flex}
+  html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:108px;justify-content:space-between;gap:2px}
   html[data-dsh] body:has(.board) header .switch{flex:none;gap:0}
   html[data-dsh] body:has(.board) header .switch button{font-size:14px;padding:8px clamp(4px,1.8vw,12px)}
-  html[data-dsh] body:has(.board) header .switch :is(svg,small){display:none}
-  html[data-dsh] body:has(.board) header .actions button:not(.save){display:flex;min-width:32px;min-height:36px}
-  html[data-dsh] body:has(.board) header .actions:has(.dsh-more[aria-expanded=false]) button:not(.save,.dsh-back,.dsh-more){display:none}
-  html[data-dsh] body:has(.board) header:has(.dsh-more[aria-expanded=true]) :is(.switch,.brand,.actions .dsh-back){display:none}
-  html[data-dsh] body:has(.board) header .actions:has(.dsh-more[aria-expanded=true]){flex:1;gap:0;justify-content:space-between}
-  html[data-dsh] body:has(.board) header .actions .dsh-more[aria-expanded=true]{background:var(--soft)}
-}
-@media(max-width:340px){
-  html[data-dsh] body:has(.board) header .actions button:not(.save){padding-inline:2px;min-width:28px}
+  html[data-dsh] body:has(.board) header :is(.switch svg,.switch small,.save-state){display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=false]) header .actions button:not(.save){display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .switch{display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .actions{flex:1;gap:0;justify-content:space-around}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .actions button:not(.save){display:flex;min-width:28px;min-height:34px;padding-inline:2px}
+  html[data-dsh] .dsh-more[aria-expanded=true]{background:var(--soft)}
 }
 @media(prefers-reduced-motion:reduce){
   html[data-dsh] .links g:last-child path{animation:none}
@@ -53,5 +74,16 @@ html[data-dsh] button.dsh-more {display:none}
 .gb-format input{width:16px;height:16px;margin:0;accent-color:var(--ink)}
 .gb-target select{min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;color:inherit;background:light-dark(#f3f3f3,#343434);border:1px solid light-dark(#ddd,#555)}
 
-html[data-dsh] .dsh-start{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin-top:20px;font-size:14px}
-html[data-dsh] .dsh-start button{padding:8px 16px;background:var(--ink);color:light-dark(white,black);border-radius:12px}
+html[data-dsh] .gb-credits {font-size:.88em;line-height:1.65;margin-block:12px}
+html[data-dsh] .gb-credits summary {cursor:pointer;font-weight:550}
+html[data-dsh] .gb-credits a {color:inherit;text-underline-offset:.25em;margin-right:1em;display:inline-block}
+
+html[data-dsh] .paper .review-prose > .diff-add {
+  --tint:light-dark(#dcdcdc,#444);
+  box-shadow:0 0 0 4px var(--tint),-6px 0 0 2px currentColor;
+}
+html[data-dsh] .paper .review-prose > .diff-remove {
+  --tint:light-dark(#f5f5f5,#272727);
+  text-decoration:line-through;
+  text-decoration-color:light-dark(#888,#aaa);
+}

@@ -9,7 +9,8 @@ async function place(page: Page) {
 test('write directly, preserve undo, refresh and export Markdown', async ({ page }) => {
   await page.goto('/#demo')
   const body = await place(page)
-  await expect(page.locator('aside')).toHaveCount(0)
+  await expect(page.locator('#gb-workspace aside')).toHaveCount(0)
+  await expect(page.locator('#gb-sidebar')).toBeHidden()
   await expect(page.getByRole('button',{name:'保存',exact:true})).toBeDisabled()
   await page.keyboard.press('Control+End')
   await page.keyboard.press('Enter')

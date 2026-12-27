@@ -142,7 +142,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
           </div>}
           {!!result?.off && <small>已停用 {result.off} 项</small>}
           {result?.unchanged && <small>正文无改动</small>}
-          {data.remove.length>0 && <small className="recycle-note">接受后，{data.remove.length} 个来源节点移入「已删除节点」</small>}
+          {!isNew && nodes.length>1 && <small className="source-note">接受后保留 {nodes.length-1} 个来源节点</small>}
         </div>}
         {error && <p role="alert">{error}</p>}
       </div>

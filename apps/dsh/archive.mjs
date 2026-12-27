@@ -93,10 +93,31 @@ function evidence(rows, ids) {
   for (const row of rows) source(row, ids, true)
 }
 export function validateSnapshot(snapshot) {
-  keys(snapshot, 'format root nodes decisions')
+  keys(snapshot, 'format root nodes decisions points')
   const {format,root,nodes,decisions} = snapshot
   check(format === 1 && Array.isArray(nodes) && Array.isArray(decisions))
   const ids = validateLayout(root, nodes.map(n => n.card))
+  if (snapshot.points !== undefined) {
+    const seen = new Set()
+    check(Array.isArray(snapshot.points) && snapshot.points.length <= 5000)
+    for (const link of snapshot.points) {
+      keys(link,'id from to via verdict')
+      check(uuid(link.id) && !seen.has(link.id))
+      seen.add(link.id)
+      check(['引用','共同词','语义相近','手动','模型判断'].includes(link.via))
+      for (const p of [link.from,link.to]) {
+        keys(p,'topic node quote before after')
+        check(p.topic === root && ids.has(p.node) && text(p.quote) && p.quote.length > 0 && p.quote.length <= 500)
+        check(text(p.before) && p.before.length <= 32 && text(p.after) && p.after.length <= 32)
+      }
+      if (link.verdict !== undefined) {
+        keys(link.verdict,'relation reason')
+        const {relation,reason} = link.verdict
+        check(['相互补充','前置知识','概念解释','实际应用','举例说明','反例','条件差异','观点冲突','无关'].includes(relation))
+        check(text(reason) && reason.trim() && reason.length <= 200)
+      }
+    }
+  }
   for (const node of nodes) {
     keys(node, 'card versions branches draft')
     const {card,versions,branches,draft} = node
@@ -121,7 +142,12 @@ export function validateSnapshot(snapshot) {
     }
     const branchIds = new Set()
     for (const branch of branches) {
-      keys(branch, 'id text from to before after turns updated detached merged')
+      keys(branch, 'id text from to before after turns updated detached merged mark')
+      if (branch.mark !== undefined) {
+        keys(branch.mark,'tone style')
+        check(['rose','yellow','mint','blue','violet'].includes(branch.mark.tone))
+        check(['fill','underline','wave'].includes(branch.mark.style))
+      }
       check(uuid(branch.id) && !branchIds.has(branch.id) && text(branch.text) && branch.text.length)
       branchIds.add(branch.id)
       check(integer(branch.updated) && integer(branch.from) && integer(branch.to) && branch.from < branch.to)

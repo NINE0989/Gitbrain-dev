@@ -1,3 +1,5 @@
+import {snapshots,verify,type Registry} from '../features/convergence/surfaces.ts'
+import {connections,notify,pointPrefix,type Connection} from '../features/intelligence/points.ts'
 import {TableKit} from '@tiptap/extension-table'
 import {useEffect, useRef, useState} from 'react'
 import {openDB, deleteDB} from 'idb'
@@ -11,7 +13,7 @@ import {validateLayout, validateSnapshot} from '../../../dsh/archive.mjs'
 
 type Card = {id:string; parent?:string; x:number; y:number; order?:number}
 type SavedNode = {card:Card; versions:Version[]; branches:Branch[]; draft?:Draft}
-type Snapshot = {format:1; root:string; nodes:SavedNode[]; decisions:RecordEntry[]}
+type Snapshot = {format:1; root:string; nodes:SavedNode[]; decisions:RecordEntry[]; points?:Connection[]}
 type Summary = {id:string; title:string; created:number; count:number}
 const dbName = (id:string) => id === 'demo' ? 'gitbrain-demo-v1' : 'gitbrain-topic-'+id
 const draftName = (id:string) => draftKey + (id === 'demo' ? '' : ':'+id)
@@ -32,6 +34,31 @@ function validate(data:Snapshot) {
     }
   } catch {
     throw new ArchiveError('画布格式不兼容或记录不完整，无法安全复制。')
+  }
+}
+
+// Settings live outside Board's context. Keep only the mounted canvas and
+// recheck its live editors after the asynchronous history reads.
+type View = {root:string;registry:Registry;ids:string[];blocked:boolean}
+let mounted:View|undefined
+export function registerArchiveView(view:View) {
+  mounted = view
+  return ()=>{if (mounted===view) mounted=undefined}
+}
+function guard(root:string) {
+  const view = mounted
+  if (!view || view.root!==root || view.blocked) throw new ArchiveError('请先等画布加载完毕，并完成或取消当前收束。')
+  const {registry,ids} = view
+  if (ids.some(id=>!registry.has(id))) throw new ArchiveError('节点还在加载，请稍后重试。')
+  const before = snapshots(registry,ids)
+  if (before.some(n=>n.locked)) throw new ArchiveError('节点正在写入、保存或等待处理。请检查节点，完成后再备份。')
+  return async()=>{
+    try {
+      await verify(registry,before,ids)
+      if (view!==mounted) throw Error()
+    } catch {
+      throw new ArchiveError('画布已变化，请核对最新内容后重新备份。')
+    }
   }
 }
 
@@ -72,13 +99,15 @@ export async function takeSnapshot(root:string):Promise<Snapshot> {
     return {card,versions,draft,branches:records<Branch>(names,branchPrefix(card.id))}
   }))
   const snapshot:Snapshot = {format:1,root,nodes,decisions:JSON.parse(localStorage.getItem(decisionKey(root)) ?? '[]')}
+  const points = connections().filter(link=>link.from.topic===root && link.to.topic===root)
+  if (points.length) snapshot.points = points
   validate(snapshot)
   return snapshot
 }
 
 export async function restoreCopy(snapshot:Snapshot) {
   validate(snapshot)
-  const {root,nodes,decisions} = structuredClone(snapshot)
+  const {root,nodes,decisions,points=[]} = structuredClone(snapshot)
   const ids = new Map(nodes.map(n=>[n.card.id,crypto.randomUUID()]))
   const newRoot = ids.get(root)!
   const created:string[] = []
@@ -126,10 +155,20 @@ export async function restoreCopy(snapshot:Snapshot) {
       entry.sources.forEach(remap)
     }
     if (decisions.length) save(localStorage,decisionKey(newRoot),decisions)
+    for (const link of points) {
+      link.id = crypto.randomUUID()
+      for (const point of [link.from,link.to]) {
+        point.topic = newRoot
+        remap(point)
+      }
+      save(localStorage,pointPrefix+link.id,link)
+    }
     const first = nodes[0]!
     const label = first.draft?.title ?? first.versions.at(-1)?.content?.title ?? demoTitle
     // Publish the recent item last, only after all histories are durable.
     save(localStorage,recentKey(newRoot),{id:newRoot,title:(label.trim()||'未命名文稿')+' · 副本',time:Date.now()})
+    window.dispatchEvent(new Event('gitbrain:recent'))
+    if (points.length) notify()
     return newRoot
   } catch (error) {
     for (const [storage,key] of written) storage.removeItem(key)
@@ -172,7 +211,9 @@ export function Archive({topic,onOpen}:{topic:string;onOpen?:()=>void}) {
   useEffect(()=>{void refresh()},[])
   function backup() {
     void run('正在备份…',async()=>{
+      const recheck = guard(topic)
       const snapshot = await takeSnapshot(topic)
+      await recheck()
       const item = await request<Summary>('save',{snapshot})
       setItems(rows=>[item,...rows])
       setStatus('已在 dsh 中保存 '+item.count+' 个节点。')
@@ -209,7 +250,7 @@ export function Archive({topic,onOpen}:{topic:string;onOpen?:()=>void}) {
     </div>
     <p>备份保存在 dsh 主机，同一数据目录的配置可共享。恢复时会在当前浏览器创建副本，原画布保持不变。</p>
     {topic && <>
-      <p>包含版本、已暂存草稿、布局、回收站、分支问答和决策。请等生成结束再备份。每份上限 8 MiB。</p>
+      <p>备份版本、暂存草稿、布局、分支标记与问答、决策及画布内的双链。跨话题链接不随副本恢复。含图片请改用 Markdown 导出。生成结束后可备份，限 8 MiB。</p>
       <div className="line"><button className="primary" onClick={backup} disabled={!!busy}>备份当前画布</button></div>
     </>}
     {problem && <p role="alert">{problem}</p>}

@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test'
+
+test('motion is visible, pauses across reload and respects the operating system',async({page})=>{
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'no-preference'})
+  await page.goto('/')
+  const canvas=page.locator('canvas.wave')
+  const pixels=()=>canvas.evaluate(c=>(c as HTMLCanvasElement).toDataURL())
+  await expect(canvas).toBeVisible()
+  const moving=await pixels()
+  await expect.poll(async()=>await pixels()!==moving).toBe(true)
+  await page.getByRole('button',{name:'暂停动效'}).click()
+  const still=await pixels()
+  await page.mouse.move(50,50)
+  await page.waitForTimeout(200)
+  expect(await pixels()===still).toBeTruthy()
+  await page.reload()
+  await page.getByRole('button',{name:'播放动效'}).click()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(page.locator('.motion-toggle')).toBeHidden()
+  await expect(page.locator('html')).toHaveCSS('color-scheme','dark')
+})
+
+test('blank writing never requests generation and starts with editable text',async({page})=>{
+  let calls=0
+  await page.route('**/api/assist',route=>{calls++;return route.abort()})
+  await page.goto('/')
+  await page.getByRole('button',{name:'空白写作'}).click()
+  const editor=page.locator('.paper.root .prose')
+  await editor.fill('手写的提案')
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await expect(page.getByRole('button',{name:'版本历史'})).toContainText('v2')
+  await page.reload()
+  await expect(editor).toHaveText('手写的提案')
+  expect(calls).toBe(0)
+})

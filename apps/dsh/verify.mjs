@@ -9,7 +9,7 @@ const out=join(import.meta.dirname,'dist','verification')
 mkdirSync(out,{recursive:true})
 const data=mkdtempSync(join(out,'run-'))
 const live=process.argv.includes('--live')
-// This isolated rc.4 fixture bypasses the native Windows directory chooser.
+// This isolated fixture bypasses the native Windows directory chooser.
 // Data is created exclusively inside mkdtemp; no real profile is read.
 const first=crypto.randomUUID(), second=crypto.randomUUID()
 if(live){
@@ -45,16 +45,24 @@ async function select(el,word){
   await page.waitForTimeout(500)
   const points=await el.evaluate((root,word)=>{
     const texts=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
-    while(texts.nextNode()){
-      const node=texts.currentNode
-      const pos=node.nodeValue.indexOf(word)
-      if(pos<0)continue
-      const range=document.createRange()
-      range.setStart(node,pos);range.setEnd(node,pos+word.length)
-      const rects=Array.from(range.getClientRects())
-      const a=rects[0], b=rects.at(-1)
-      return [a.left+2,a.top+a.height/2,b.right-2,b.top+b.height/2]
+    const nodes=[]
+    while(texts.nextNode())nodes.push(texts.currentNode)
+    const start=nodes.map(n=>n.nodeValue).join('').indexOf(word)
+    if(start<0)return
+    const range=document.createRange()
+    let offset=0
+    for(const node of nodes){
+      const end=offset+node.length
+      if(offset<=start && start<end)range.setStart(node,start-offset)
+      if(offset<start+word.length && start+word.length<=end){
+        range.setEnd(node,start+word.length-offset)
+        break
+      }
+      offset=end
     }
+    const rects=Array.from(range.getClientRects()).filter(r=>r.width>0)
+    const a=rects[0], b=rects.at(-1)
+    return [a.left+2,a.top+a.height/2,b.right-2,b.top+b.height/2]
   },word)
   if(!points)throw Error('Missing text: '+word)
   const box=await el.boundingBox()
@@ -81,7 +89,7 @@ try{
   page.setDefaultTimeout(18000)
   page.on('pageerror',e=>{errors.push(clean(e.message));console.log('pageerror',clean(e.message))})
   page.on('console',m=>{if(m.type()==='error')console.log(clean(m.text()))})
-  page.on('response',r=>{if(r.url().endsWith('/assist'))assists.push(r.status());if(r.status()>=400)console.log(r.status(),clean(r.url()))})
+  page.on('response',r=>{if(r.url().endsWith('/assist'))assists.push(r.status());if(r.url().endsWith('/api/assist'))errors.push('Unexpected Web assist');if(r.status()>=400)console.log(r.status(),clean(r.url()))})
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await btn('继续',page).click({timeout:15000}).catch(()=>{})
   const input=page.locator('[data-composer-input][contenteditable=true]').first()
@@ -104,8 +112,13 @@ try{
   const denied=await fetch(new URL('/api/gitbrain/model',url))
   expect([401,403]).toContain(denied.status)
   console.log('mode',mode,'unauthenticated',denied.status)
-  const enhanced=await frame.locator('.gb-home').count()
-  async function submit(){if(enhanced)await btn('开始起稿').click();else await prompt.press('Enter')}
+  if(!live){
+    const info=await modeRoot.evaluate(async()=>await (await fetch('./model')).json())
+    expect(info.provider).toBe('deepseek-official')
+  }
+  async function submit(){await btn('发送话题').click()}
+  async function menu(){if(!await btn('收起侧边栏').isVisible())await btn('打开侧边栏').click()}
+  async function settings(){await menu();await btn('设置').click()}
   if(live){
     // Never send a paid request in this test.
     await shot('live-home')
@@ -119,7 +132,7 @@ try{
     await expect(doc).toHaveText('独立工作区的手写文稿')
     const panel=page.locator('iframe[title=GitBrain]')
     await expect(panel).toHaveAttribute('data-workspace',first)
-    await btn('设置').click()
+    await settings()
     await btn('画布备份').click()
     await btn('备份当前画布').click()
     await expect(frame.locator('.gb-archive')).toContainText('保存 1 个节点')
@@ -131,11 +144,10 @@ try{
     await open.click()
     await expect(panel).toHaveAttribute('data-workspace',second)
     await prompt.waitFor()
-    await btn('最近话题').click()
-    await expect(frame.locator('.topics a')).toHaveCount(1)
-    await expect(frame.locator('.topics a')).toHaveAttribute('href','#demo')
-    await btn('最近话题').click()
-    await btn('设置').click()
+    await menu()
+    await expect(frame.locator('.gb-history a')).toHaveCount(1)
+    await expect(frame.locator('.gb-history a')).toHaveAttribute('href','#demo')
+    await settings()
     await btn('画布备份').click()
     await expect(frame.locator('.gb-archive')).toContainText('暂无备份')
     await btn('关闭').click()
@@ -181,7 +193,9 @@ try{
           expect(await original.innerText()).toBe(before)
         }
       }
-      await expect(branch).toHaveCount(0)
+      await expect(branch).toHaveCount(1)
+      await expect(branch.locator('.prose')).toContainText('168 小时')
+      await expect(frame.getByLabel('收束结果')).toHaveCount(0)
       await expect(original).toContainText('168 小时')
       await expect(original.locator('p').filter({hasText:untouched})).toHaveText(untouched)
       await btn('保存').click()
@@ -194,13 +208,15 @@ try{
         await expect(original).toContainText(untouched)
       }
       console.log('PRD merge reject + accept, preserved accessibility, reopen 3/3')
+      await menu()
       await frame.getByTitle('返回首页').click()
       await prompt.waitFor()
     }
+    await page.waitForTimeout(2100)
     await shot('home-'+mode)
     await page.setViewportSize({width:390,height:844})
     await expect(prompt).toBeInViewport()
-    if(enhanced)await expect(btn('开始起稿')).toBeInViewport()
+    await expect(btn('发送话题')).toBeInViewport()
     await expect.poll(()=>modeRoot.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
     await shot('narrow-'+mode)
     await page.setViewportSize({width:1440,height:900})
@@ -227,7 +243,13 @@ try{
     await btn('展开为节点').click()
     await expect(frame.locator('.paper.child .prose')).toContainText('司机')
     await shot('fork-'+mode)
-    await btn('设置').click()
+    await settings()
+    await btn('模型配置').click()
+    await frame.locator('.gb-credits summary').click()
+    await expect(frame.locator('.gb-credits')).toContainText('NINE0989')
+    await expect(frame.locator('.gb-credits')).toContainText('Unburnt')
+    await expect.poll(()=>modeRoot.evaluate(async()=>await (await fetch('./assets/THIRD-PARTY.txt')).text())).toContain('## katex')
+    await shot('about-'+mode)
     await btn('画布备份').click()
     await btn('备份当前画布').click()
     await expect(frame.locator('.gb-archive')).toContainText('保存 2 个节点')
@@ -324,7 +346,7 @@ try{
     await page.waitForTimeout(400)
     for(const width of [320,390]){
       await page.setViewportSize({width,height:844})
-      await expect(frame.getByTitle('返回首页')).toBeInViewport()
+      await expect(btn('打开侧边栏')).toBeInViewport()
       for(const name of ['画布','分支','收束','返回 dsh 聊天','保存']){
         await expect(btn(name)).toBeInViewport({ratio:.95})
         expect(await btn(name).evaluate(el=>el.clientWidth)).toBeGreaterThan(24)
@@ -348,6 +370,29 @@ try{
     await expect(frame.getByLabel('要带回的内容')).toHaveCount(0)
     await expect(root).toContainText('图书馆闭馆后')
     expect(assists.length).toBe(requests+1)
+    await page.setViewportSize({width:1440,height:900})
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Escape')
+    await root.click()
+    await select(root,'按需停靠')
+    await btn('关联知识点').click()
+    const picker=frame.getByRole('dialog',{name:'关联知识点'})
+    await picker.getByLabel('搜索知识点').fill('车载设备')
+    await picker.locator('.point-option').filter({hasText:'车载设备'}).getByText('选这段').first().click()
+    await picker.getByText('模型判断',{exact:true}).click()
+    await expect(picker).toContainText('相互补充')
+    await shot('relation-'+mode)
+    await picker.getByText('建立双链').click()
+    await expect(picker).toBeHidden()
+    await menu()
+    await btn('知识图谱').click()
+    await expect(frame.locator('.knowledge-graph [data-edge]').first()).toBeVisible()
+    await page.waitForTimeout(800)
+    await btn('知识点').click()
+    await expect(frame.locator('.knowledge-graph [data-node]')).toHaveCount(2)
+    await page.waitForTimeout(600)
+    await shot('graph-'+mode)
+    expect(assists.length).toBe(requests+2)
     expect(errors).toEqual([])
     console.log('global synthesis + copy + new topic',assists)
   }

@@ -47,6 +47,14 @@ export function exampleAnswer({ messages, system }) {
   const last = content(messages.findLast(m => m.role === 'user')?.content)
   if (/session title|conversation title|会话标题/i.test(prompt) && !/GitBrain|可编辑的 Markdown 文稿/.test(prompt))
     return '校园夜间巴士 · 示例'
+  if (prompt.includes('判断两段学习材料')) {
+    let pair
+    try { pair=JSON.parse(last) } catch {}
+    const bus=Array.isArray(pair) && pair.length===2 && pair.every(text=>/站台|司机|车载|请求|停靠|末班车/.test(text)) &&
+      pair.some(text=>/司机|车载/.test(text)) && pair.some(text=>/请求|按需停靠|按钮/.test(text))
+    return JSON.stringify(bus ? {relation:'相互补充',reason:'一处说明何时需要停车，另一处从司机一侧补充了停靠条件。'} :
+      {relation:'无关',reason:'本地示例只演示校园巴士案例，请核对这两段原文后自行决定。'})
+  }
   if (prompt.includes('只提交增量修改')) {
     const block = last.match(/【(\d+) · 可替换】/)
     if (block && last.includes('七天'))

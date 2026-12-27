@@ -52,6 +52,9 @@ export function candidateFor(task: Task, active: Task | null, text: string): Can
   return { attemptId: task.attemptId, context: copyContext(task.context), text }
 }
 export * from './harness.ts'
+export * from './topics.ts'
+export * from './knowledge.ts'
 export * from './branch.ts'
 export * from './convergence.ts'
 export * from './integration.ts'
+export * from './formulas.ts'
