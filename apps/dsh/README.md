@@ -1,12 +1,12 @@
-# GitBrain × dsh　0.3.0
+# GitBrain × dsh　0.3.1
 
 在 DeepSeek Harness 里，把一次局部追问展开成独立分支。并排查看两版文字，挑选要用的改动，确认后再写回正文。文稿保留版本，结论可以带回原会话的输入框。
 
 ## 一条链接安装
 
-在 Windows 版 dsh 打开「插件 → 添加插件」，把下一行粘贴到**上方包名框**，下方保留内置安装源。若已选「自定义地址」，请改回「默认安装源」。核对 dsh-gitbrain 0.3.0，点「安装 → 立即启用」。先选工作区和会话，再从侧栏或「更多」打开 GitBrain。已有旧版时先导出重要文稿、备份画布，按下方升级说明处理。
+在 Windows 版 dsh 打开「插件 → 添加插件」，把下一行粘贴到**上方包名框**，下方保留内置安装源。若已选「自定义地址」，请改回「默认安装源」。核对 dsh-gitbrain 0.3.1，点「安装 → 立即启用」。先选工作区和会话，再从侧栏或「更多」打开 GitBrain。已有旧版时先导出重要文稿、备份画布，按下方升级说明处理。
 
-    https://github.com/NINE0989/Gitbrain-dev/releases/download/dsh-v0.3.0/dsh-gitbrain-0.3.0.tgz
+    https://github.com/NINE0989/Gitbrain-dev/releases/download/dsh-v0.3.1/dsh-gitbrain-0.3.1.tgz
 
 如果网络无法访问 GitHub 下载服务，请使用下方 ZIP 方案。
 
@@ -14,9 +14,9 @@
 
 适用于 Windows 上的 DeepSeek Harness 0.3.0-rc.5 和 0.3.0-rc.4。正常安装不需要 Node.js、命令行或独立的 GitBrain 服务。请只安装可信来源的文件，插件使用本机权限运行。
 
-1. 完整解压 `GitBrain-dsh-0.3.0.zip` 到准备长期保留的位置。打开其中的 `Install.html`，点「复制路径」。也可在资源管理器中进入 `GitBrain` 文件夹，确认能看到 `package.json`、`index.js` 和 `web`，按 Alt + D 再按 Ctrl + C 复制完整路径。
+1. 完整解压 `GitBrain-dsh-0.3.1.zip` 到准备长期保留的位置。打开其中的 `Install.html`，点「复制路径」。也可在资源管理器中进入 `GitBrain` 文件夹，确认能看到 `package.json`、`index.js` 和 `web`，按 Alt + D 再按 Ctrl + C 复制完整路径。
 2. 在 dsh 点「插件 → 添加插件」。把路径粘贴到上方的「包名或地址」框。下方「安装源」选 内置选项。这个选项只控制依赖下载，切勿在「自定义地址」里填写插件目录或安装包网址。
-3. 核对名称 `dsh-gitbrain`、版本 `0.3.0`，点「安装」，完成后点「立即启用」。如提示重启，先保存当前工作再重启 dsh。
+3. 核对名称 `dsh-gitbrain`、版本 `0.3.1`，点「安装」，完成后点「立即启用」。如提示重启，先保存当前工作再重启 dsh。
 4. 在 dsh 中先选一个工作区并打开会话。若没有工作区，在侧栏「工作区」旁点添加并选一个文件夹。再点侧栏或「更多」里的 GitBrain。选择「空白写作」，写两句并保存。返回聊天后重新打开，检查相同内容仍在。使用模型时由 dsh 处理登录和默认模型设置，可能产生费用。
 
 安装后请保留解压目录。dsh 会引用本地插件文件，移动或删除可能导致下次启动失败。
@@ -52,7 +52,7 @@
 
 ## 试用包与源码
 
-可选的 `GitBrain-dsh-0.3.0-trial.zip` 提供预设回答及独立真实模型入口，优先使用 dsh 自带运行时。若安装包没有附带 Node.js，需要系统已安装 Node.js 24 或更新版本。两种配置均与原 dsh 个人配置分开，详见试用包内的 README。
+可选的 `GitBrain-dsh-0.3.1-trial.zip` 提供预设回答及独立真实模型入口，优先使用 dsh 自带运行时。若安装包没有附带 Node.js，需要系统已安装 Node.js 24 或更新版本。两种配置均与原 dsh 个人配置分开，详见试用包内的 README。
 
 维护者在仓库根目录安装锁定依赖后，运行以下命令生成并验证安装包。自动验收使用独立的临时 dsh Web 配置和 Microsoft Edge，请预留本机端口 54921。验收依次从界面安装、启用、打开面板、手写并保存文稿、卸载、换目录重装并检查文稿。
 
@@ -72,12 +72,12 @@ node apps/dsh/promo/build.mjs
 .\apps\dsh\deliver.ps1
 ```
 
-成品位于 `output/GitBrain-dsh-0.3.0`。请按需分发主 ZIP 和附加 ZIP，`SHA256SUMS.txt` 可用于检查传输完整性。不要分发测试目录、配置文件或临时登录地址。
+成品位于 `output/GitBrain-dsh-0.3.1`。请按需分发主 ZIP 和附加 ZIP，`SHA256SUMS.txt` 可用于检查传输完整性。不要分发测试目录、配置文件或临时登录地址。
 
 ## 创作者与使用范围
 
-© GitBrain 项目组 · 网络应用开发第四组。NINE0989 牵头产品设计、Web 本体与集成，cxy5721 负责节点排布，Reaor 负责 dsh 插件与首页，Unburnt 负责 ChatGPT 方向与编辑器。完整贡献记录见 [团队仓库](https://github.com/NINE0989/Gitbrain-dev)。本包对应 dsh-v0.3.0 课堂预发布。
+© GitBrain 项目组 · 网络应用开发第四组。NINE0989 牵头产品设计、Web 本体与集成，cxy5721 负责节点排布，Reaor 负责 dsh 插件与首页，Unburnt 负责 ChatGPT 方向与编辑器。完整贡献记录见 [团队仓库](https://github.com/NINE0989/Gitbrain-dev)。本包对应 dsh-v0.3.1 预发布。
 
-欢迎下载安装、学习和课堂演示。展示或引用时请标注 GitBrain 项目组和原项目地址，保留作者与版本信息。请勿冒名提交。其他再发布、改编分发或商业使用请先联系项目组确认授权。本说明仅针对团队原创部分，不改变第三方组件的许可，也不涉及用户自己的文稿。
+欢迎下载安装、学习和演示。展示或引用时请标注 GitBrain 项目组和原项目地址，保留作者与版本信息。请勿冒名提交。其他再发布、改编分发或商业使用请先联系项目组确认授权。本说明仅针对团队原创部分，不改变第三方组件的许可，也不涉及用户自己的文稿。
 
 随包组件的许可及版权声明见 web/assets/THIRD-PARTY.txt。字体许可另见 web/fonts/。本插件由课程项目组制作，未随附 DeepSeek Harness 或模型权重。

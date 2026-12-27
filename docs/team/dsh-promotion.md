@@ -6,15 +6,15 @@
 
 <img src="media/dsh-workspace/GitBrain.png" width="480" alt="GitBrain 与 dsh，分开想，写在一起。用校园夜班车案例展示分支和归并。">
 
-## 课堂安装
+## 安装指引
 
-[打开预发布下载页](https://github.com/NINE0989/Gitbrain-dev/releases/tag/dsh-v0.3.0)。在 dsh「插件 → 添加插件」上方粘贴下行网址，保留内置安装源。核对名称、版本后安装并立即启用。使用真实模型可能计费。网络不便时可提前转发主 ZIP，完整解压后打开 Install.html。
+[打开预发布下载页](https://github.com/NINE0989/Gitbrain-dev/releases/tag/dsh-v0.3.1)。在 dsh「插件 → 添加插件」上方粘贴下行网址，保留内置安装源。核对名称、版本后安装并立即启用。使用真实模型可能计费。网络不便时可提前转发主 ZIP，完整解压后打开 Install.html。
 
-    https://github.com/NINE0989/Gitbrain-dev/releases/download/dsh-v0.3.0/dsh-gitbrain-0.3.0.tgz
+    https://github.com/NINE0989/Gitbrain-dev/releases/download/dsh-v0.3.1/dsh-gitbrain-0.3.1.tgz
 
 ## 现场演示　先改一句
 
-在装有 dsh 的 Windows 电脑上完整解压附加试用包 GitBrain-dsh-0.3.0-trial.zip，运行 `start.cmd`。演示使用本地预设回答，适合给全组展示相同的修改。改用 `start-live.cmd` 时需在独立 dsh 配置中设置模型，回复可能不同，生成可能计费。
+在装有 dsh 的 Windows 电脑上完整解压附加试用包 GitBrain-dsh-0.3.1-trial.zip，运行 `start.cmd`。演示使用本地预设回答，适合给全组展示相同的修改。改用 `start-live.cmd` 时需在独立 dsh 配置中设置模型，回复可能不同，生成可能计费。
 
 | 操作 | 请观众检查 |
 | --- | --- |

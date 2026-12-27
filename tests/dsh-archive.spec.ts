@@ -147,7 +147,7 @@ test('dsh cannot archive partial streaming output',async({page})=>{
   })
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   await page.goto('/')
-  await page.getByLabel('开启话题').fill('课堂示例')
+  await page.getByLabel('开启话题').fill('夜班车示例')
   await button('发送话题').click()
   try {
     await expect(page.getByLabel('停止写入')).toBeVisible()
