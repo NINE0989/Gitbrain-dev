@@ -1,5 +1,22 @@
-# GitBrain 在 ChatGPT 内的画布原型
+# GitBrain 在 Codex 和 ChatGPT 中的内联画布
 
+## Codex 桌面端免终端安装与使用
+
+适用于 Windows x64、已安装 Git 且支持本地插件和 MCP Apps 的 Codex。先确认当前 Git 账号可以读取[团队发行分支](https://github.com/NINE0989/Gitbrain-dev/tree/codex/gitbrain-marketplace)。组员使用市场版无需克隆仓库、执行 npm 命令或另行注册 MCP。
+
+1. 打开「插件」→「添加 ▾」→「添加插件市场」。在「来源」粘贴 `https://github.com/NINE0989/Gitbrain-dev.git`，在「Git 引用」粘贴 `codex/gitbrain-marketplace`，将「稀疏路径」留空，点击「添加市场」。每台电脑只需添加一次。
+2. 搜索 GitBrain，核对开发者为 **GitBrain Team**。点击「安装」，在「设置」中可核对版本 0.24.3 和服务名 `gitbrain24`。首次启动会校验 Node.js 24.22.0，缺少匹配版本时从 nodejs.org 下载并校验，不更改系统 PATH 或脚本执行策略。
+3. 点击详情页第一条建议，或新建本地对话发送「请使用 gitbrain24 的 open_home 打开 GitBrain 首页」。在首页输入「求解 x² = x，条件是 x > 0」，点击「开始起稿」。
+4. 在原题划选 `x > 0`，发送「改成 x ≥ 0 呢？」。预期分支给出 0 和 1。先核对来源与差异，再决定是否采纳。保存编辑，返回原首页，从「最近话题」重开。起稿和追问使用当前宿主模型，会发送相关文字。请勿提交敏感材料。
+
+### 更新与数据
+
+- 0.24.3 起在 GitBrain 首页点击「检查更新」，核对版本及说明后点击「确认更新」。如遇中断，先重新检查。安装成功后在新对话打开首页。Codex 插件列表的刷新按钮可能只更新列表。旧版本若没有入口，可在允许执行本地命令的对话中请 Codex 运行 `codex plugin marketplace upgrade gitbrain-team` 并核对版本。
+- 从「旧版文稿」选择可信的 v23 本地数据库 `GitBrain-Local/data/codex.sqlite`，确认后复制默认项目的正文、分支、决策、草稿、历史和已完成附件。已有文稿按 ID 跳过，原库保留。旧会话、未完成上传和独立导出文件不迁移。导入后可从其他首页的「旧版文稿」重开，两个库后续修改互不联动。
+- 数据目录为 `%LOCALAPPDATA%\GitBrainTeam\documents`。在插件设置中卸载会保留文稿和已下载的运行时。换机前请关闭相关服务并备份数据目录。若 Windows 拒绝移除旧版缓存，先保存编辑并完全退出 Codex，重开后重试。
+- 搜不到市场时先核对 Git 引用和仓库访问权限。首次启动失败时检查 Git、PowerShell 脚本策略和 nodejs.org 网络访问。若装有手动注册的 `gitbrain`，请明确指定 `gitbrain24`。开发者可参阅[打包和隔离验收](server/marketplace/README.md)。
+
+## ChatGPT 网页端
 对照 [03 任务书](../../docs/team/chatgpt.md) 和 [插件指南](../../docs/team/plugins.md)。已在 Edge 的 ChatGPT Plus 网页端跑通一次真实划词追问和审阅流程，详见[测试报告](REPORT.md)。临时隧道已关闭。请勿将日常开发服务直接暴露到公网。
 
 ## 在节点中吸纳下级内容
@@ -14,7 +31,7 @@
 - 重试先读取文稿。若已有提案或文稿版本已变化，展示最新状态，不再发送。未保存的正文会阻止刷新和重试。
 - 打开画布时读取失败最多自动重试两次。组件已加载却未收到初始数据时，12 秒后显示重新加载入口。若宿主未加载组件本身，需在宿主中重开会话。临时服务结束后内存文稿无法恢复。
 
-## Codex 桌面内联画布（v23）
+## 桌面画布操作
 
 ### 文稿工具
 
@@ -49,7 +66,7 @@
 - Codex 接收追问后显示临时节点与等待动画，模型回传后自动展示可审阅的分支。宽视图尽量保留父节点，窄视图优先显示新节点。临时节点不写入文稿。停止轮询后可点刷新取回结果。本地独立预览仍需复制追问文本。
 - 构建时读取主项目 canvas.css，限定到工作区内，并复用 Icon 和 nodeLayout。插件的连线、标题概览和浮动工具栏适配保留在 inline-canvas.css 内。保留插件原题、解答和审阅协议。导出和历史版本集中在文稿工具。
 
-## Codex 首页（v11）
+## 首页起稿和恢复
 
 在新对话里说「用 GitBrain 的 open_home 打开首页」。已有题目和完整回答时可直接使用 open_workspace，原工作区入口保持不变。
 
@@ -61,7 +78,7 @@
 - 加号仅支持把 TXT 或 Markdown 读入输入框。语音按钮提供系统听写提示。图片和 PDF 请在画布内打开文稿工具，未接入录音转写和模型设置。
 - 运行 `node apps/chatgpt/server/home-edge.mjs` 复测首页。测试宿主使用内存数据库和固定回复，不发送真实模型请求。
 
-## 本地 Codex 接入
+## 开发者手动注册本地 Codex 服务（可选）
 
 使用 Node 24 和已登录的 Codex。下列 PowerShell 命令在仓库根目录运行。已注册同名服务时，只需检查 `codex mcp get gitbrain`，不要重复添加。
 
@@ -78,7 +95,7 @@ node --test apps/chatgpt/server/*.test.mjs
 
 如果聊天中没有出现组件，可在安装了 stdio.mjs 的同一目录运行 `node local-view.mjs "桌面聊天实测"`，将标题换成目标文稿的完整标题。使用与 STDIO 相同的数据目录和项目配置。打开终端输出的本机地址即可编辑同名文稿中最近写入的一份，保存会修改原稿。仅限可信本机环境，预览一小时后关闭，也可按 Ctrl+C 提前结束。划词后点「生成追问文本」，核对内容后复制到已接入 GitBrain 的原聊天。该模式不会代发消息。用 `node local-edge.mjs` 在临时库验证流程。
 
-STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、notebook.mjs、home-store.mjs、local-view.mjs、两份 npm 清单和 dist/workspace-v23.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
+STDIO 由客户端启动，无需隧道或 HTTP 监听。默认数据库为入口同目录下的 data/codex.sqlite，可用 GITBRAIN_DATA_DIR 指定独立目录。此服务供单个本地用户使用。全局注册后多个本机会话可能共用数据库，写入时通过 SQLite 事务复核版本。切换到不含插件代码的分支时，先从仓库根目录运行 `node apps/chatgpt/server/build-widget.mjs`，将 server 下的 stdio.mjs、index.mjs、workspace.mjs、notebook.mjs、home-store.mjs、local-view.mjs、marketplace/legacy.mjs、marketplace/update.mjs、两份 npm 清单和 dist/workspace-v23.html 按原目录结构复制到固定位置。在该位置安装锁定的服务依赖并将注册路径指向副本。更新源码后重新构建、同步并重启插件。移除注册用 `codex mcp remove gitbrain`，不会删除数据库。
 
 ## 在仓库根目录运行 HTTP 演示
 

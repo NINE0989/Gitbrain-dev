@@ -10,6 +10,41 @@
 - **接手开发**　看 [Web 实现与数据流](docs/exploration.md#实现与数据流) 和 [编辑器模块说明](apps/web/src/features/document/README.md)。[应用内插件规划](docs/team/plugins.md)覆盖 dsh 主面板与 ChatGPT 内嵌画布，现有[摘录桥接](packages/bridge/src/index.ts)仅负责可选导入。
 - **查阅原方案**　[PRD v0.3](docs/GitBrain-PRD-v0.3.md) 和 [M0 工程交接手册](docs/M0.md) 记录最初的产品决策与跨宿主契约。新模块的 v1 接口见 [联调用例](tests/m0/handoff.test.ts)。
 
+## 在 Codex 中安装和使用 GitBrain（免终端）
+
+**适用版本：GitBrain v24.3（插件版本 0.24.3），Windows x64。** 使用支持本地插件和 MCP Apps 的 Codex 桌面端。电脑需要安装 Git，当前 Git 账号需要有[团队仓库](https://github.com/NINE0989/Gitbrain-dev/tree/codex/gitbrain-marketplace)读取权限。无需克隆项目或手动安装 Node.js。首次启动时，插件会按需从 nodejs.org 下载并校验运行时。
+
+### 添加市场并安装
+
+1. 在 Codex 左侧打开「插件」，点击右上角「添加 ▾」→「添加插件市场」。
+2. 按下表填写，点击「添加市场」。如果提示已添加，直接继续。
+3. 搜索 `GitBrain`，选择开发者为 **GitBrain Team** 的条目，核对来源后点击「安装」。看到「立即试用」表示已经安装。
+
+| 弹窗字段 | 填写内容 |
+| --- | --- |
+| 来源 | `https://github.com/NINE0989/Gitbrain-dev.git` |
+| Git 引用 | `codex/gitbrain-marketplace` |
+| 稀疏路径 | 留空 |
+
+发行文件在指定分支的根目录。若搜不到插件，请检查「Git 引用」有没有误用主分支，以及 Git 是否有仓库权限。添加成功后仍看不到时，重开 Codex 再搜索。
+
+### 从起稿到采纳
+
+1. 在插件详情页点击第一条快捷提示，或新建本地对话发送「请使用 gitbrain24 的 open_home 打开 GitBrain 首页」。
+2. 输入「求解 x² = x，条件是 x > 0」，点击「开始起稿」。等待 AI 回传后，画布会显示原题和解答。只想体验布局可点「看示例画布」。
+3. 在原题中划选 `x > 0`，输入「改成 x ≥ 0 呢？」并发送。新分支应说明增加了解 x = 0。核对修改建议后再采纳或拒绝。直接编辑节点正文后，点击「保存」。
+4. 需要整合讨论时，在目标节点点击「吸纳」，核对高亮的来源后确认，再到目标节点审阅结果。只整合部分分支时选择「收束」。
+
+返回同一张首页，可从「最近话题」继续写。新首页有独立的话题列表。文稿保存在本机，起稿、追问和收束会把相关内容发送给当前 AI 对话，发送前请检查选区和来源。
+
+### 更新、迁移和卸载
+
+- **更新**　保存编辑后，点击 GitBrain 首页顶部的「检查更新」，阅读版本说明并点击「确认更新」。安装完成后在新对话打开首页。旧卡片可能仍使用旧版界面。
+- **导入 v23**　在首页点「旧版文稿」→「选择 v23 数据库」，选择自己可信的 `GitBrain-Local/data/codex.sqlite` 并确认。导入会跳过已有文稿，保留原库。后续从「旧版文稿」打开。
+- **卸载**　在 Codex 插件列表点 GitBrain Team 条目旁的「…」→「设置」→「卸载」。本机文稿保留在 `%LOCALAPPDATA%\GitBrainTeam\documents`，卸载不会自动清除。换机前请先备份。
+
+参阅[插件使用与排障](apps/chatgpt/README.md)、[成员 03 验收报告](apps/chatgpt/REPORT.md)和[发行包构建说明](apps/chatgpt/server/marketplace/README.md)。以下启动步骤面向主项目开发者。
+
 ## 启动
 
 使用 Node.js 24 和 npm。在仓库根目录运行以下命令。
