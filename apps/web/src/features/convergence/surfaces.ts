@@ -7,6 +7,7 @@ import {closeHistory} from '@tiptap/pm/history'
 import type {Anchor, Branch, SnapshotNode, SourceRef} from '@gitbrain/runtime'
 import type {Evidence} from '../../store.ts'
 import {isActive} from '../document/branches.ts'
+import {traceInsertion,withSources,type referenceSet} from '../document/provenance.ts'
 import {parseMarkdown} from '../document/markdown.ts'
 
 export type Destination='new'|'append'|'replace'|'parent'|'rewrite'
@@ -17,8 +18,8 @@ export type Surface={
   body:(anchor?:Anchor)=>JSONContent|undefined
   integration:(nodes:SnapshotNode[])=>ReturnType<typeof integrationTarget>
   verify:()=>Promise<boolean>
-  write:(mode:Destination,markdown:string,refs:SourceRef[],anchor?:Anchor,body?:JSONContent)=>void
-  create:(title:string,markdown:string,refs:SourceRef[],body?:JSONContent)=>void
+  write:(mode:Destination,markdown:string,refs:SourceRef[],anchor?:Anchor,body?:JSONContent,explicit?:boolean)=>void
+  create:(title:string,markdown:string,refs:SourceRef[],body?:JSONContent,explicit?:boolean)=>void
   reveal:()=>void
 }
 export type Registry=Map<string,Surface>
@@ -57,7 +58,7 @@ export function evidence(refs:SourceRef[],value:string):Evidence[] {
   }))
 }
 
-export function writeTo(editor:Editor, rows:Branch[], mode:Destination, value:string, anchor?:Anchor, body?:JSONContent) {
+export function writeTo(editor:Editor, rows:Branch[], mode:Destination, value:string, set:ReturnType<typeof referenceSet>, anchor?:Anchor, body?:JSONContent) {
   const before=editor.state.doc
   const range=mode==='parent' || mode==='replace'
   const branch=anchor?.branch ? rows.find(b=>b.id===anchor.branch && isActive(before,b)) : undefined
@@ -67,7 +68,7 @@ export function writeTo(editor:Editor, rows:Branch[], mode:Destination, value:st
   if (mode==='rewrite' && body) {
     // One undo group, but only touch the ranges that survived review.
     // ProseMirror can then map branch marks on unchanged blocks precisely.
-    const next=editor.schema.nodeFromJSON(body)
+    const next=editor.schema.nodeFromJSON(withSources(editor,body,set,before))
     next.check()
     const a=blocks(before),b=blocks(next)
     const tr=closeHistory(editor.state.tr)
@@ -91,7 +92,11 @@ export function writeTo(editor:Editor, rows:Branch[], mode:Destination, value:st
   const content=inline ? parsed[0]!.content??[] : parsed
   // Keep the accepted patch in a separate undo group, even right after typing.
   editor.view.dispatch(closeHistory(editor.state.tr))
-  if (!editor.commands.insertContentAt(target,content) || before.eq(editor.state.doc))
+  const inserted=editor.chain().insertContentAt(target,content).command(({tr})=>{
+    traceInsertion(tr,set)
+    return true
+  }).run()
+  if (!inserted || before.eq(editor.state.doc))
     throw Error('未能写入，请检查正文和目标内容。')
   editor.view.dispatch(closeHistory(editor.state.tr))
   return {before,branch:range?branch:undefined}

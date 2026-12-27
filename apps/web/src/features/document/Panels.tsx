@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type {Trace} from './provenance.ts'
 import { Icon } from '../../icons.tsx'
 import type { Version } from '../../store.ts'
 import { cleanTitle, contentOf, type Clip } from './workspace.ts'
@@ -63,6 +64,15 @@ export function History({ versions, restore, changed }: {
         v.number === 1 ? '初始文稿' : cleanTitle(contentOf(v).title)}
         {v.timestamp && <small>{new Date(v.timestamp).toLocaleString('zh-CN')}</small>}</summary>
       <pre>{v.content && '# ' + cleanTitle(v.content.title) + '\n\n'}{v.text}</pre>
+      {v.content?.body.content?.map((block,index)=>{
+        const trace:Trace|undefined=block.attrs?.trace
+        const materials=trace && v.content?.materials?.[trace.key]
+        if (!trace || !materials) return null
+        return <details key={index}>
+          <summary>第 {index+1} 块 · {trace.original.slice(0,32)}</summary>
+          {materials.map((ref,i)=><blockquote key={i}>{trace.chosen.includes(i)?'来源':'参考材料'} · {ref.label} · v{ref.revision}<br/>{ref.text}</blockquote>)}
+        </details>
+      })}
       {v.change && <p>原文　{v.change.target.original}<br/>写入　{v.change.replacement}</p>}
       {!!v.evidence?.length && <small>本次编辑中使用过的材料（正文可能已手改或撤销）</small>}
       {(v.change?.sources ?? v.evidence ?? []).map((s, i) => <blockquote key={i}>{s.label} · {s.text}</blockquote>)}

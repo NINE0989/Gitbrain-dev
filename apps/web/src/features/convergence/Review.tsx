@@ -17,7 +17,7 @@ type Props={
 export function Review({data,minimized,minimize,reject,apply,check,finish}:Props) {
   const topic=useContext(TopicContext)
   const {nodes,plan,label,original,refs}=data
-  const isNew=plan.range==='global'
+  const isNew=plan.range==='global' && !data.appendTo
   const target=nodes[0]!.title||'未命名文稿'
   const [title,setTitle]=useState('整理 · '+target)
   const [result,setResult]=useState<Result>()
@@ -30,7 +30,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
   const [error,setError]=useState('')
   const [log,setLog]=useState(data.log)
   const [decisions,setDecisions]=useState(data.decisions)
-  const [decision,setDecision]=useState(data.decisions?'':data.result)
+  const [decision,setDecision]=useState(data.result)
   const [reason,setReason]=useState('')
   const [replaces,setReplaces]=useState('')
   const [withdraw,setWithdraw]=useState('')
@@ -127,7 +127,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
             }}>{decisions?'返回差异':'记为决策'}</button>}
             <button className="reject" onClick={reject} disabled={busy}>{decisions?'取消':'拒绝'}</button>
             <button className="primary" disabled={busy || blocked} onClick={()=>void save()}>
-              <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':'接受'}
+              <Icon name="check" size={16}/>{decisions?replaces?'确认替代':'确认决策':isNew?'接受并新建':data.appendTo?'确认追加':'接受'}
             </button>
           </div>
           <button disabled={busy} onClick={close} aria-label={data.decisions?'关闭决策记录':'暂时收起预览'}><Icon name="down"/></button>
@@ -142,7 +142,7 @@ export function Review({data,minimized,minimize,reject,apply,check,finish}:Props
           </div>}
           {!!result?.off && <small>已停用 {result.off} 项</small>}
           {result?.unchanged && <small>正文无改动</small>}
-          {!isNew && nodes.length>1 && <small className="source-note">接受后保留 {nodes.length-1} 个来源节点</small>}
+          {!isNew && !data.appendTo && nodes.length>1 && <small className="source-note">接受后保留 {nodes.length-1} 个来源节点</small>}
         </div>}
         {error && <p role="alert">{error}</p>}
       </div>
