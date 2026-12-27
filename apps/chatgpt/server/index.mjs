@@ -8,7 +8,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createStore, schemas } from './workspace.mjs'
 
-const defaultUri = 'ui://gitbrain/workspace-v23.html'
+const defaultUri = 'ui://gitbrain/workspace-v23-absorb.html'
 const descriptions = {
   open_home:'打开 GitBrain 首页，提供最近话题、开始起稿、空白写作和示例画布。用户只要求打开 GitBrain 时使用。',
   get_home:'只读恢复当前 GitBrain 首页或文稿',
@@ -29,7 +29,7 @@ const descriptions = {
   decide_proposal: '在原画布确认或拒绝'
 }
 export function createMcp(store, html, trace = () => {}, inlineReplies = false) {
-  const uri = inlineReplies ? 'ui://gitbrain/workspace-v23-inline.html' : defaultUri
+  const uri = inlineReplies ? 'ui://gitbrain/workspace-v23-inline-absorb.html' : defaultUri
   const server = new McpServer({ name: 'gitbrain', version: '0.1.0' })
   registerAppResource(server, 'workspace', uri, {mimeType: RESOURCE_MIME_TYPE}, async () => {
     trace('resource/read workspace-v23')

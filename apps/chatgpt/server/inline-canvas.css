@@ -300,3 +300,27 @@ body:has(#workspace:not([hidden])){padding:0;background:white}
 
 /* Keep the inline frame independent of host auto-height feedback. */
 .inline-chat #workspace .board{height:420px}
+
+/* Keep confirmation at host zoom, independent of the canvas transform. */
+#workspace .paper[data-absorb]{outline:4px solid #13785c;outline-offset:2px}
+#workspace .paper[data-absorb="目标"]{outline-color:#3a58bb}
+#workspace .paper[data-absorb] .grip{background:#def5ea}
+#workspace .paper[data-absorb="目标"] .grip{background:#e5ebff}
+#workspace .paper[data-absorb] .absorb-label{font-weight:600;white-space:nowrap}
+#workspace .absorb-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(460px,94vw);max-height:92vh;overflow:auto;overscroll-behavior:contain;padding:20px;border:1px solid #ddd;border-radius:20px;background:white;color:#252825;box-shadow:0 15px 60px #0003;font:14px/1.5 var(--sans);overflow-wrap:anywhere}
+#workspace .absorb-dialog[open]{display:flex;flex-direction:column;gap:10px}
+#workspace .absorb-dialog::backdrop{background:#19262133}
+#workspace .absorb-dialog :is(.absorb-top,footer,.absorb-target,li){display:flex;align-items:center;gap:8px}
+#workspace .absorb-dialog .absorb-top{font-size:18px;justify-content:space-between}
+#workspace .absorb-dialog .absorb-target{padding:9px 12px;color:#2f4698;background:#edf1ff;border-radius:10px;max-height:14vh;overflow:auto}
+#workspace .absorb-dialog b{flex:none}
+#workspace .absorb-dialog ol{min-height:38px;max-height:24vh;overflow:auto;padding:0;margin:0}
+#workspace .absorb-dialog li{padding:5px 0}
+#workspace .absorb-dialog li b{background:#def5ea;color:#116349;min-width:24px;text-align:center;line-height:24px;border-radius:12px}
+#workspace .absorb-dialog input{box-sizing:border-box;margin:0;padding:10px 12px;border:1px solid #ddd;border-radius:10px;font:inherit;width:100%}
+#workspace .absorb-dialog p{font-size:13px;color:#59625f;margin:0}
+#workspace .absorb-dialog :is(.absorb-warning,[role=alert]){color:#9c460c}
+#workspace .absorb-dialog footer{flex-wrap:wrap;gap:4px}
+#workspace .absorb-dialog button{padding:8px 10px;border-radius:12px}
+#workspace .absorb-dialog .absorb-cancel{margin-left:auto}
+#workspace .absorb-dialog button.primary{background:#202622;color:white;padding-inline:15px}

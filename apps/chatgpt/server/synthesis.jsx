@@ -86,6 +86,45 @@ function Review({draft,branch,title,content,decide,focus,minimized,setMinimized,
   </section>
 }
 
+function AbsorbDialog({target,sources,title,instruction,write,submit,reset,record,replace}){
+  const dialog=useRef(null)
+  const [sending,setSending]=useState(false)
+  const [error,setError]=useState('')
+  useLayoutEffect(()=>{
+    const el=dialog.current
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  async function confirm(manual){
+    if(sending)return
+    setSending(true)
+    setError('')
+    try {
+      await submit(false,manual)
+      // Successful creation remounts Synthesis for the new request.
+      if(dialog.current)setError($('status').textContent || '未能开始吸纳，请重试')
+    } finally { setSending(false) }
+  }
+  return <dialog className="absorb-dialog" ref={dialog} aria-labelledby="absorb-title"
+    onCancel={e=>{e.preventDefault();if(!sending)reset()}}>
+    <div className="absorb-top"><strong id="absorb-title">确认吸纳</strong>
+      <button aria-label="关闭吸纳窗口" disabled={sending} onClick={reset}><Icon name="close"/></button></div>
+    <div className="absorb-target"><b>目标</b>{title(target)}</div>
+    <strong className="absorb-count">全部下级节点 · {sources.length} 个来源</strong>
+    <ol>{sources.map((id,i)=><li key={id}><b>{i+1}</b>{title(id)}</li>)}</ol>
+    <input aria-label="收束要求" placeholder="补充要求（可选）" maxLength={500} value={instruction} disabled={sending} onChange={e=>write(e.target.value)}/>
+    <p>AI 将读取原题、目标和来源。结果先在目标节点预览，接受后才更新正文，来源节点保留。</p>
+    {replace&&<p className="absorb-warning">发送后，当前未处理的建议将过期。</p>}
+    {error&&<p role="alert">{error}</p>}
+    <footer>
+      <button disabled={sending} onClick={record}>决策记录</button>
+      <button disabled={sending} onClick={()=>confirm(true)}>手写</button>
+      <button disabled={sending} className="absorb-cancel" onClick={reset}>取消</button>
+      <button disabled={sending} className="primary" onClick={()=>confirm(false)}>{sending?'提交中…':'确认吸纳'}</button>
+    </footer>
+  </dialog>
+}
+
 function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expired,saveDecision}){
   const [record,setRecord]=useState(null)
   const [pick,select]=useState(null)
@@ -117,11 +156,16 @@ function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expir
       return start(target,sources,prompt,{createNode,manual})
     }
     const prompt=labels[pick.kind]+' · 将 '+sources.length+' 个来源整理到「'+title(target)+'」'+(instruction.trim()?'。'+instruction.trim():'')
-    start(target,sources,prompt)
+    return start(target,sources,prompt)
   }
   useLayoutEffect(()=>{
     for(const id of ids){
       const el=paper(id)
+      delete el.dataset.absorb
+      if(pick?.kind==='absorb'){
+        if(id===target)el.dataset.absorb='目标'
+        else if(sources.includes(id))el.dataset.absorb='来源 '+(sources.indexOf(id)+1)
+      }
       delete el.dataset.picked
       delete el.dataset.synth
       const included=id===target || sources.includes(id)
@@ -132,7 +176,7 @@ function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expir
     $('workspace').classList.toggle('picking',!!pick)
   })
   useEffect(()=>{
-    if(!pick||record)return
+    if(!pick||record||pick.kind==='absorb')return
     function key(e){if(e.key==='Escape'&&!e.isComposing)reset()}
     function click(e){
       const el=e.target.closest('.paper')
@@ -152,7 +196,8 @@ function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expir
     {links.map(({id,parent})=>{
       const picked=id===target || sources.includes(id)
       return createPortal(<>
-        {pick && <button className="pick-node" aria-label={id===target?'目标节点':'选择节点'} aria-pressed={picked}
+        {pick?.kind==='absorb' && picked && <span className="absorb-label">{id===target?'目标':'来源 '+(sources.indexOf(id)+1)}</span>}
+        {pick && pick.kind!=='absorb' && <button className="pick-node" aria-label={id===target?'目标节点':'选择节点'} aria-pressed={picked}
           disabled={!choosing || id===target} onClick={()=>toggle(id)}>{picked&&<Icon name="check" size={15}/>}</button>}
         {!pick && !task && <>
           {links.some(link=>link.parent===id)&&<button className="synth-action" title="将全部下级节点整合到本节点，保留下级节点" onClick={()=>choose('absorb',id)}>吸纳</button>}
@@ -163,7 +208,9 @@ function Synthesis({draft,board,ids,title,content,start,decide,focus,clear,expir
     })}
     {!pick&&!task&&ids.map(id=>createPortal(<><button className="pick-start" onClick={()=>choose('selection',id)}><Icon name="converge" size={15}/>收束</button>
       <button className="write-start" onClick={()=>start(id,[],'手写 · '+title(id),{manual:true})}><Icon name="edit" size={15}/>手写</button></>,paper(id).querySelector('.pick-slot'),id+'pick'))}
-    {pick&&<div className="synth-bar pick-bar" aria-label="选择收束节点">
+    {pick?.kind==='absorb'&&<AbsorbDialog {...{target,sources,title,instruction,write,submit,reset}}
+      replace={['waiting','review'].includes(b?.status)} record={()=>setRecord({nodes:[target,...sources],value:''})}/>}
+    {pick&&pick.kind!=='absorb'&&<div className="synth-bar pick-bar" aria-label="选择收束节点">
       <div className="pick-info"><strong>已选 {sources.length+1} 个节点</strong>
         <small>目标 · {title(target)}</small></div>
       <div className="pick-sources">{sources.length?sources.map(id=><button key={id} title={title(id)} onClick={()=>choosing?toggle(id):focus(id)}>{title(id)}{choosing?' ×':''}</button>):'点击画布中的来源节点'}</div>
