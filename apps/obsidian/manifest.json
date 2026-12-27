@@ -1,9 +1,9 @@
 {
   "id": "gitbrain",
   "name": "GitBrain",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "minAppVersion": "1.8.7",
-  "description": "Review a proposed change to selected text before applying it.",
+  "description": "在笔记和白板中划词追问，关联本地笔记，对照分支并审阅收束。",
   "author": "GitBrain",
   "isDesktopOnly": true
 }

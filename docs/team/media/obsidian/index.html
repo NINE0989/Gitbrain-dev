@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitBrain × Obsidian · 实机图解</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f9;color:#262335;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:1400px;margin:auto;padding:24px 3vw}header,nav,.meta{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding-bottom:18px;border-bottom:1px solid #dedbe7}strong{letter-spacing:.025em}small,.meta{font-size:13px;color:#746e82}article{display:grid;grid-template-columns: minmax(215px,23%) 1fr;align-items:start;gap:3vw;margin-top:28px}aside{padding-top:5px}h1{font-size:clamp(23px,2vw,32px);line-height:1.36;letter-spacing:-.03em;margin:22px 0 14px}p{color:#555061;line-height:1.85;margin-bottom:28px}button,a{font:inherit;border:0;color:inherit;cursor:pointer}button{border-radius:8px;padding:8px 14px;background:#eae7f1}button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:2px solid #7250ce}#next{background:#6844bd;color:white}#steps{display:flex;gap:4px;margin:24px 0}#steps button{padding:0;height:16px;background:transparent;flex:1;border-radius:0;border-top:4px solid #dad5e4}#steps [aria-current=true]{border-color:#7045cc}#mode{color:#6844bd}img{display:block;width:100%;height:auto;border:1px solid #dedbe7;border-radius:10px;box-shadow:0 6px 24px #1f133509}figure{margin:0}figcaption{font-size:12px;text-align:center;margin:12px 0;color:#756f82}a{text-decoration:none} @media(max-width:760px){article{display:flex;flex-direction:column;gap:14px}header small{display:none}aside{width:100%}p,h1{margin:10px 0}#steps{margin:14px 0 0}nav{justify-content:start}main{padding:16px}}
+</style>
+<main><header><strong>GitBrain × Obsidian</strong><small>桌面版 1.16.2　 /　插件验证　 /　实机截图</small><button id="play">自动播放</button></header>
+<article><aside><div class="meta"><span id="mode"></span><span id="num"></span></div><h1></h1><p id="copy"></p><nav><button id="prev">上一步</button><button id="next">下一步 →</button></nav><div id="steps"></div><small>← → 翻页　·　点击图片看原图</small></aside>
+<figure><a target="_blank" rel="noopener"><img alt=""></a><figcaption>原生应用截图，取自多次独立测试。可在随包体验库中实际操作。</figcaption></figure></article></main>
+<script>
+const slides=[
+['00','从一句话开始','在《两杯之间》选中「生命的精华」。追问入口紧跟选文，读者可以留在原段。'],
+['01','回答留在原文旁','点开预写问答，继续选「节制美德」还能再问一层。此时正文没有改动。'],
+['02','哪些联系值得保留？','插件在本库匹配原句和相关用词。勾选两篇参考笔记，先看将要追加的链接，确认才写入。'],
+['03','双链在这里生效','打开《韦特与节制》。右侧的原生反向链接面板出现了《两杯之间》和刚写入的那一行。'],
+['04','把线索摊开看','原笔记、回答和两篇参考资料进入原生白板。悬停回答，紫色辅助线指回具体词句。'],
+['05','从回答再问下去','在《克劳利与艺术》里选「水与火」，再从回答里选「转化」。每次追问都生成一张可编辑的原生卡片。'],
+['06','并排读两种解释','选中两张文件卡，对照韦特与克劳利的表述。用户可以手动整理，也可生成一份草稿。'],
+['07','先审阅，再保存','检查正文、文件名和来源。默认新建笔记，也能追加到选中的笔记中。返回对照不会写入。'],
+['08','下一次可以沿来源读回来','保存的 Markdown 有两篇来源笔记和白板链接。回到白板，收束稿本身也是一张文件卡。'],
+['09','停用插件后还剩什么？','卡片、连线、笔记与内部链接都留下。行内回答、划词浮条和原句辅助线需要插件。'],
+['context','真实模型能看到什么？','本机 Qwen 测试。默认只发问题和选文。勾选「附上原段」后，发送前能核对这次补充的文字。'],
+['with-context','相同问题，两种答案','上方仅发「水与火」，误答成燃烧。下方附上原段后，回答提到了蒸发和熄灭。单次对照不能代表准确率。'],
+['real-review','为什么保留审阅？','真实模型生成了草稿，但漏掉了一位作者的解释。这次退回了草稿。前面完整的离线流程使用预写示例。'],
+['real-md','笔记里也能使用模型','同一测试库中，第一条标明离线示例，第二条由本机模型生成。模型服务需单独配置。']
+]
+const q=s=>document.querySelector(s);let at=0,timer
+function draw(i){
+ at=(i+slides.length)%slides.length
+ const [file,title,caption]=slides[at],path=file+'.png'
+ q('#mode').textContent=at<10?'离线体验 · 原生操作':'本机模型 · 实际生成'
+ q('#num').textContent=String(at+1).padStart(2,'0')+' / '+slides.length
+ q('h1').textContent=title;q('#copy').textContent=caption;q('img').src=path;q('img').alt=title;q('a').href=path
+ q('#prev').disabled=!at;q('#next').textContent=at===slides.length-1?'回到开头':'下一步 →'
+ Array.from(q('#steps').children).forEach((b,j)=>b.setAttribute('aria-current',String(j===at)))
+}
+function stop(){clearInterval(timer);timer=null;q('#play').textContent='自动播放'}
+function go(i){stop();draw(i)}
+slides.forEach((s,i)=>{let b=document.createElement('button');b.title=s[1];b.setAttribute('aria-label',s[1]);b.onclick=()=>go(i);q('#steps').append(b)})
+q('#prev').onclick=()=>go(at-1);q('#next').onclick=()=>go(at+1)
+q('#play').onclick=()=>{if(timer)return stop();if(at===slides.length-1)draw(0);q('#play').textContent='暂停';timer=setInterval(()=>{draw(at+1);if(at===slides.length-1)stop()},6000)}
+document.onkeydown=e=>{if(e.key==='ArrowLeft'&&at)go(at-1);if(e.key==='ArrowRight')go(at+1)}
+draw(0)
+</script></html>

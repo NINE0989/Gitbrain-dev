@@ -7,6 +7,7 @@ await build({
   format: 'cjs',
   bundle: true,
   target: 'es2022',
-  external: ['obsidian']
+  external: ['obsidian', '@codemirror/*', 'node:*']
 })
 await copyFile('manifest.json', 'dist/manifest.json')
+await copyFile('styles.css', 'dist/styles.css')
