@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'GitBrain requires Windows x64.' }
+if (-not $env:LOCALAPPDATA) { $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData') }
 if (-not $env:LOCALAPPDATA) { throw 'No local application data directory.' }
 $homeDir = Join-Path $env:LOCALAPPDATA 'GitBrainTeam'
 $runtime = Join-Path $homeDir 'runtime'

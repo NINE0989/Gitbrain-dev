@@ -38079,7 +38079,7 @@ function createStore(file2, user, project) {
 }
 
 // index.mjs
-var pluginVersion = "0.24.0-rc.1";
+var pluginVersion = "0.24.0";
 var defaultUri = pluginVersion ? "ui://gitbrain/workspace-" + pluginVersion + ".html" : "ui://gitbrain/workspace-v23-absorb.html";
 var descriptions = {
   open_home: "\u6253\u5F00 GitBrain \u9996\u9875\uFF0C\u63D0\u4F9B\u6700\u8FD1\u8BDD\u9898\u3001\u5F00\u59CB\u8D77\u7A3F\u3001\u7A7A\u767D\u5199\u4F5C\u548C\u793A\u4F8B\u753B\u5E03\u3002\u7528\u6237\u53EA\u8981\u6C42\u6253\u5F00 GitBrain \u65F6\u4F7F\u7528\u3002",
