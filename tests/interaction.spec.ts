@@ -211,3 +211,119 @@ test('keyboard selection waits for Shift release and Escape returns to the edito
   await expect(body).toBeFocused()
   await expect(page.getByLabel('选区操作')).toHaveCount(0)
 })
+
+test('failed selection can be retried without editing the document', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const sent:string[]=[]
+  await page.route('**/api/assist',async route=>{
+    if (route.request().method()==='GET') return route.fulfill({json:{ready:true,model:'test'}})
+    sent.push(route.request().postDataJSON().instruction)
+    return sent.length===1 ? route.fulfill({status:503,json:{error:'服务暂不可用'}})
+      : route.fulfill({json:{answer:'目标用户'}})
+  })
+  await page.goto('/#demo')
+  const body=await highlight(page)
+  await page.keyboard.press('Tab')
+  await page.getByLabel('指令').fill('缩短')
+  await page.getByLabel('指令').press('Enter')
+  await expect(page.locator('.assist [role=alert]')).toContainText('追问失败')
+  await expect(page.getByLabel('指令')).toHaveValue('缩短')
+  await page.getByRole('button',{name:'重试'}).press('Enter')
+  await expect(page.locator('.assist .response')).toContainText('目标用户')
+  await expect(page.locator('.assist [role=alert]')).toHaveCount(0)
+  expect(sent).toEqual(['缩短','缩短'])
+  await expect(body.locator('h2').first()).toHaveText('用户需求')
+})
+
+test('closing the popover keeps the pending highlight and answer',async ({page})=>{
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  let count=0
+  await page.route('**/api/assist',async route=>{
+    if (route.request().method()==='GET') return route.fulfill({json:{ready:true,model:'test'}})
+    count++
+    await gate
+    await route.fulfill({json:{answer:'后台结果'}})
+  })
+  await page.goto('/#demo')
+  const body=await highlight(page)
+  await page.keyboard.press('Enter')
+  try {
+    await expect(page.locator('.assist [role=status]')).toContainText('收起后继续生成')
+    await page.getByTitle('收起，继续后台追问').click()
+    await expect(page.locator('.assist')).toBeHidden()
+    await expect(body.locator('.branch-mark')).toHaveText('用户需求')
+    await body.locator('.branch-mark').click()
+    await expect(page.getByTitle('收起，继续后台追问')).toBeVisible()
+    await expect(page.locator('.assist .waiting')).not.toContainText('收起后继续生成')
+    await page.getByTitle('收起，继续后台追问').click()
+  } finally { release() }
+  await body.locator('.branch-mark').click()
+  await expect(page.getByLabel('选区答复')).toContainText('后台结果')
+  expect(count).toBe(1)
+})
+
+test('background hint is shown once per browser; close and stop stay distinct across reloads',async({page})=>{
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/assist',async route=>{
+    if (route.request().method()==='GET') return route.fulfill({json:{ready:true,model:'test'}})
+    await gate
+    await route.fulfill({json:{answer:'已停止的回答'}}).catch(()=>{})
+  })
+  await page.goto('/#demo')
+  try {
+    for (const first of [true,false]) {
+      if (!first) await page.reload()
+      const body=await highlight(page)
+      await page.keyboard.press('Enter')
+      const waiting=page.locator('.assist .waiting')
+      await expect(waiting).toContainText('等待')
+      await expect(waiting.getByText(/收起后继续生成/)).toHaveCount(first?1:0)
+      await expect(page.getByTitle('收起，继续后台追问')).toBeVisible()
+      await page.getByRole('button',{name:'停止生成'}).click()
+      await expect(waiting).toHaveCount(0)
+      await expect(body.locator('.branch-mark')).toHaveCount(0)
+      await expect(page.getByTitle('关闭 (Esc)')).toBeVisible()
+    }
+  } finally { release() }
+})
+
+for (const action of ['Enter','重试','发送','修改指令']) {
+  test('failed expansion preserves its intent until edited · '+action,async({page})=>{
+    const sent:string[]=[]
+    await page.route('**/api/assist',route=>{
+      sent.push(route.request().postDataJSON().instruction)
+      if (sent.length===2) return route.fulfill({status:503,json:{error:'请稍后重试'}})
+      return route.fulfill({json:{answer:sent.length===1?'初始回答':'再次回答'}})
+    })
+    await page.goto('/#demo')
+    const body=await highlight(page)
+    await page.keyboard.press('Enter')
+    const panel=page.getByLabel('选区操作')
+    await expect(panel.locator('.response')).toContainText('初始回答')
+    const field=panel.getByLabel('指令')
+    await field.fill('补充例子')
+    await panel.getByRole('button',{name:'追问并展开'}).click()
+    await expect(panel.getByRole('alert')).toContainText('追问失败')
+    await panel.getByLabel('关闭',{exact:true}).click()
+    await body.locator('.branch-mark').first().click()
+    await expect(field).toHaveValue('补充例子')
+    const changed=action==='修改指令'
+    if (changed) {
+      await field.fill('只在这里回答')
+      await expect(panel.getByRole('alert')).toHaveCount(0)
+    }
+    if (changed || action==='Enter') await field.press('Enter')
+    else await panel.getByRole('button',{name:action,exact:true}).click()
+    if (changed) {
+      await expect(panel.locator('.response')).toContainText('再次回答')
+      await expect(page.locator('.paper.child')).toHaveCount(0)
+    } else {
+      await expect(page.locator('.paper.child .prose')).toContainText('再次回答')
+      await expect(page.locator('.paper.child')).toHaveCount(1)
+    }
+    expect(sent.slice(1)).toEqual(['补充例子',changed?'只在这里回答':'补充例子'])
+    await expect(body.locator('h2').first()).toHaveText('用户需求')
+  })
+}

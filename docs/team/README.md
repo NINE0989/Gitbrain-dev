@@ -1,6 +1,6 @@
 # GitBrain 团队交接
 
-[画布与并排阅读更新报告](reports/canvas-reading-update.md) 汇总了本轮逐项取舍、复测方法和后续验收安排，当前集成分支为 `feat/convergence`。
+当前集成分支为 `feat/convergence`。逐项决策和复测方法见[划词追问与正文续写更新报告](reports/editor-ui-update.md)及[画布与并排阅读更新报告](reports/canvas-reading-update.md)。
 
 **顺着一句话深入探索，改了主意也能回到原文，写出自己认可的文稿。** Web 画布是交互基准。两个插件方向都以在宿主内完成探索与收束为目标。
 
