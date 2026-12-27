@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type {Trace} from './provenance.ts'
 import { Icon } from '../../icons.tsx'
 import type { Version } from '../../store.ts'
 import { cleanTitle, contentOf, type Clip } from './workspace.ts'
@@ -20,15 +21,24 @@ export function Overlay({ name, heading, close, children }: { name: string; head
   </dialog>
 }
 
-export function Branches({rows,legacy,open,remove}:{
-  rows:Branch[]; legacy:Clip[]; open:(row:Branch)=>void; remove:(id:string)=>void
+export function ArchivedAnswers({rows,legacy,remove}:{
+  rows:Branch[]; legacy:Clip[]; remove:(id:string)=>void
 }) {
   const [confirm,setConfirm]=useState<string>()
-  return <div className="branch-list">
-    {!rows.length && <div className="branch-empty"><Icon name="branch" size={26}/>
-      <h3>还没有局部分支</h3>
-      <p>划选一句话并提问，收到的答复会自动保存在这里。点击正文中高亮的文字即可继续。</p></div>}
-    {rows.map(row=><details key={row.id}>
+  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
+  const archived=rows.filter(row=>row.merged || row.detached)
+  if(!archived.length && !legacy.length)return null
+  return <div className="branch-list" role="region" aria-label="历史问答">
+    <h3>历史问答</h3>
+    {archived.map(row=><details key={row.id} onToggle={e=>{
+      const open=e.currentTarget.open
+      setExpanded(previous=>{
+        const next=new Set(previous)
+        if(open) next.add(row.id)
+        else next.delete(row.id)
+        return next
+      })
+    }}>
       <summary><span><QuotePreview text={row.text}/></span><small>{row.status==='pending'?'正在生成':row.status==='failed'?'生成失败':row.merged?'已合并':row.detached?'原文已变':'未合并'} · {row.turns.length} 轮</small></summary>
       <div className="line">
         {confirm===row.id ? <>
@@ -36,12 +46,11 @@ export function Branches({rows,legacy,open,remove}:{
           <button onClick={()=>setConfirm(undefined)}>取消</button>
           <button className="danger" onClick={()=>remove(row.id)}>确认删除</button>
         </> : <>
-          {!row.merged && !row.detached ? <button className="outline" onClick={()=>open(row)}>回到原文</button> :
-            <small>{row.merged?'已并入草稿，保留问答记录':'未找到原选区，仍可查看答复'}</small>}
+          <small>{row.merged?'已并入草稿，保留问答记录':'未找到原选区，仍可查看答复'}</small>
           <button className="danger" onClick={()=>setConfirm(row.id)}>删除分支</button>
         </>}
       </div>
-      {row.turns.map((turn,i)=><div className="branch-turn" key={i}>
+      {expanded.has(row.id) && row.turns.map((turn,i)=><div className="branch-turn" key={i}>
         {turn.quote && <blockquote><QuotePreview text={turn.quote}/></blockquote>}
         <div className="branch-question"><QuotePreview text={turn.question}/></div>
         <Answer value={turn.answer}/>
@@ -63,6 +72,15 @@ export function History({ versions, restore, changed }: {
         v.number === 1 ? '初始文稿' : cleanTitle(contentOf(v).title)}
         {v.timestamp && <small>{new Date(v.timestamp).toLocaleString('zh-CN')}</small>}</summary>
       <pre>{v.content && '# ' + cleanTitle(v.content.title) + '\n\n'}{v.text}</pre>
+      {v.content?.body.content?.map((block,index)=>{
+        const trace:Trace|undefined=block.attrs?.trace
+        const materials=trace && v.content?.materials?.[trace.key]
+        if (!trace || !materials) return null
+        return <details key={index}>
+          <summary>第 {index+1} 块 · {trace.original.slice(0,32)}</summary>
+          {materials.map((ref,i)=><blockquote key={i}>{trace.chosen.includes(i)?'来源':'参考材料'} · {ref.label} · v{ref.revision}<br/>{ref.text}</blockquote>)}
+        </details>
+      })}
       {v.change && <p>原文　{v.change.target.original}<br/>写入　{v.change.replacement}</p>}
       {!!v.evidence?.length && <small>本次编辑中使用过的材料（正文可能已手改或撤销）</small>}
       {(v.change?.sources ?? v.evidence ?? []).map((s, i) => <blockquote key={i}>{s.label} · {s.text}</blockquote>)}

@@ -1,0 +1,17 @@
+.source-lens{position:absolute;inset:0;width:100%;height:100%;z-index:175;pointer-events:none;overflow:hidden}
+.lens-active .lens-mute{opacity:.19}
+.lens-active .links{opacity:.08}
+.lens-active :is(.layout-controls,.tools,.group-tools){visibility:hidden}
+.lens-active .scene .paper{pointer-events:none}
+.lens-active .scene .paper .source-badge{pointer-events:auto}
+.lens-tools{position:absolute;bottom:10px;z-index:184;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:6px;background:white;color:#272829;border-radius:24px;padding:9px 14px;box-shadow:0 8px 36px #0001;font-size:15px}
+.lens-tools strong{padding:0 8px}
+.lens-tools span{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.lens-tools button{border-radius:32px;padding:7px 12px}
+.lens-tools button[aria-pressed]{background:#f5f6f8}
+.lens-tools button[aria-pressed=true]{background:#e1eaff}
+.lens-tools b{background:#305cce;display:grid;place-items:center;border-radius:50%;width:20px;height:20px;color:white;font:600 13px var(--sans)}
+.lens-tools button:nth-of-type(even) b{background:#067975}
+.lens-tools .back-lens{background:#222;color:white}
+.lens-tools small{color:#906819}
+@media(max-width:700px){.lens-tools span,.lens-tools strong{display:none}.lens-tools{font-size:14px;gap:0;padding:7px}.lens-tools button{padding:6px 8px}}

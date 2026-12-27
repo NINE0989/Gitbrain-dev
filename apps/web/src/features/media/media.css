@@ -34,7 +34,7 @@
   .media-buttons button {width:30px; height:30px}
 }
 @container workspace (max-width:680px) {
-  body:has(.board) .switch button {font-size:0; gap:0}
+  body:has(.board) .switch button {font-size:0; gap:0; min-width:38px; min-height:38px}
   body:has(.board) .actions {overflow-x:auto; scrollbar-width:thin}
   body:has(.board) header .switch button svg {display:block}
 }

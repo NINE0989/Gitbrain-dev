@@ -5,6 +5,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { createPortal } from 'react-dom'
 import { Board, type NodeProps } from './Board.tsx'
 import { Topics, remember } from './Topics.tsx'
+import {ParagraphSources} from './features/document/ParagraphSources.tsx'
 import { Outline, SectionButtons } from './features/document/Outline.tsx'
 import { documentExtensions } from './features/document/editor.ts'
 import { QuotePreview } from './features/document/QuotePreview.tsx'
@@ -15,7 +16,7 @@ import { BranchMarks, isActive, useBranches, type Branch } from './features/docu
 import { MarkPalette } from './features/document/MarkPalette.tsx'
 import type { Turn } from './features/document/context.ts'
 import { useSelection, type Scope } from './features/document/Manuscript.tsx'
-import { Branches, History, Overlay } from './features/document/Panels.tsx'
+import { ArchivedAnswers, History, Overlay } from './features/document/Panels.tsx'
 import { Assistant } from './features/document/Assistant.tsx'
 import { cleanTitle, clipKey, dirty, draftKey, fromHead, persistDraft, loadClips, loadDraft,
   type Draft } from './features/document/workspace.ts'
@@ -23,6 +24,7 @@ import {openBranches} from '@gitbrain/runtime'
 import { integrationTarget } from './features/convergence/integration.ts'
 import { LocalReview, ReviewSlot } from './features/convergence/LocalReview.tsx'
 import { useSurface, writeTo, evidence } from './features/convergence/surfaces.ts'
+import {keepSources,referenceSet,traceInsertion,usedMaterials,withSources} from './features/document/provenance.ts'
 import { currentQuery } from './features/document/context.ts'
 import {useKnowledgePoints} from './features/intelligence/useKnowledgePoints.ts'
 import '@fontsource-variable/google-sans-flex/standard.css'
@@ -31,6 +33,7 @@ import './style.css'
 import './canvas.css'
 import './display.css'
 import './features/convergence/converge.css'
+import './features/convergence/compare.css'
 import { downloadNode, localImages, storeImages, insertImages, imageTypes } from './features/media/images.ts'
 import './features/media/media.css'
 
@@ -44,10 +47,10 @@ document.addEventListener('click',event=>{
   if (['https:','http:'].includes(link.protocol)) window.open(link.href,'_blank','noopener,noreferrer')
 },true)
 
-type View = { mode: 'assist'; scope: Scope } | { mode: 'branches' } | { mode: 'history' }
+type View = { mode:'sources';pos:number } | { mode: 'assist'; scope: Scope } | { mode: 'history' }
 const extensions = [...documentExtensions, BranchMarks, Outline, ReviewSlot]
 
-function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, doc, prompt, takeFiles, current, child, overview, focus, setFocus, fork, collapsed, folds, fold, expand }: NodeProps) {
+function NodeEditor({ id, synthesis, parent, origin, citation, inspect, reveal, present, initial, doc, prompt, takeFiles, current, child, overview, focus, setFocus, followSource, fork, collapsed, folds, fold, expand }: NodeProps) {
   const locked=synthesis.locked.has(id)
   const review=synthesis.task?.plan.current===id?synthesis.review:undefined
   const anchor=synthesis.task?.plan.anchor
@@ -223,7 +226,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
   }
   function changeSource(value:string) {
     setSource(value)
-    editor.commands.setContent(parseMarkdown(editor,value),{emitUpdate:false})
+    editor.commands.setContent(keepSources(editor,parseMarkdown(editor,value)),{emitUpdate:false})
     const body=editor.getJSON()
     setDraft(d=>({...d,body,source:value}))
     setPrevious(undefined)
@@ -236,7 +239,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
     active.current = true
     setBusy(true)
     try {
-      const next = await doc.publish(head, { title: draft.title, body: draft.body, directions:draft.directions, source:draft.source },
+      const next = await doc.publish(head, { title: draft.title, body: draft.body, materials:usedMaterials(draft.body,draft.materials), directions:draft.directions, source:draft.source },
         draft.source ?? markdownOf(editor), draft.evidence, draft.restoredFrom)
       setVersions(v => [next, ...v])
       setDraft(d => ({ ...d, base: next.number, restoredFrom: undefined,
@@ -282,15 +285,22 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       ? parsed[0].content ?? [] : parsed
     const target=append ? scope.snapshot.resolve(scope.to).after(1) : {from:scope.from,to:scope.to}
     const prior=editor.state.doc
-    const ok=editor.chain().insertContentAt(target,content).run()
+    const set=referenceSet([{node:id,label:turn.question,revision:head.number,branch:row.id,
+      text:scope.text+'\n\n'+turn.answer}],true)
+    const ok=editor.chain().insertContentAt(target,content).command(({tr})=>{
+      traceInsertion(tr,set)
+      return true
+    }).run()
     if (!ok || editor.state.doc.eq(prior)) {setMessage('无法合并，请检查选区和内容。');return}
     branches.merge(row,prior)
-    setDraft(d=>({...d,evidence:[...d.evidence,{label:turn.question,text:scope.text,inserted:turn.answer}]}))
+    setDraft(d=>({...d,materials:{...d.materials,[set.key]:set.refs},
+      evidence:[...d.evidence,{label:turn.question,text:scope.text,inserted:turn.answer}]}))
     close()
     setMessage('已合并到草稿，可用 Ctrl + Z 撤销正文修改')
     requestAnimationFrame(()=>{if (!editor.isDestroyed) editor.commands.focus(undefined,{scrollIntoView:true})})
   }
   useSurface(id,{
+    editor,
     fragments:()=>{
       const label=draft.title||'未命名文稿'
       const {passages}=currentQuery(editor.state.doc,label,[])
@@ -338,15 +348,18 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       revision:head.number,branches:branches.rows,
       locked:busy || failed || stale || writer.running || branches.rows.some(row=>row.status==='pending') || editor.isDestroyed}),
     verify:async()=>!editor.isDestroyed && !editor.view.composing && (await doc.history())[0]?.number===head.number && present(),
-    write(mode,value,refs,anchor,body) {
-      const {before,branch}=writeTo(editor,branches.rows,mode,value,anchor,body)
+    write(mode,value,refs,anchor,body,explicit) {
+      const set=referenceSet(refs,explicit)
+      const {before,branch}=writeTo(editor,branches.rows,mode,value,set,anchor,body)
       if (branch) branches.merge(branch,before)
       setSource(null)
-      setDraft(d=>({...d,evidence:[...d.evidence,...evidence(refs,value)]}))
+      setDraft(d=>({...d,materials:{...d.materials,[set.key]:refs},evidence:[...d.evidence,...evidence(refs,value)]}))
       expand()
     },
-    create(title,markdown,refs,body=parseMarkdown(editor,markdown,true)) {
-      currentFork.current({content:{title,body},markdown,evidence:evidence(refs,markdown),
+    create(title,markdown,refs,body=parseMarkdown(editor,markdown,true),explicit) {
+      const set=referenceSet(refs,explicit)
+      const content={title,body:withSources(editor,body,set),materials:{[set.key]:refs}}
+      currentFork.current({content,markdown,evidence:evidence(refs,markdown),
         quote:title,branch:'',turn:0},false)
     },
     reveal
@@ -363,12 +376,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       <div className="save-state" title="版本保存在当前浏览器">
         <Icon name={changed ? 'pen' : 'check'} size={15}/>{status}</div>
       <nav className="switch" aria-label="工作视图">
-        <button aria-pressed={view?.mode!=='branches' && !synthesis.choices && !synthesis.task} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
-        <button disabled={locked} aria-pressed={view?.mode==='branches'} onClick={()=>{
-          writer.interrupt()
-          setSource(null)
-          setView({mode:'branches'})
-        }}><Icon name="branch"/>分支{branches.rows.length>0 && <small>{branches.rows.length}</small>}</button>
+        <button aria-pressed={!synthesis.choices && !synthesis.task} onClick={()=>{close();overview()}}><Icon name="board"/>画布</button>
         <button className="converge-trigger" aria-pressed={!!synthesis.choices || !!synthesis.task}
           disabled={!!synthesis.task && !synthesis.task.review}
           title="整理当前节点，或点选多个节点合成新稿" onClick={()=>{close();synthesis.picker(id)}}>
@@ -406,6 +414,7 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             else e.currentTarget.closest('article')?.querySelector<HTMLTextAreaElement>('.md-source')?.focus() }}/>
         <span aria-hidden="true" className="title title-rendered"><QuotePreview text={draft.title}/></span>
         </div>
+        {!focus && !collapsed && citation}
         {review && (anchor?<LocalReview editor={editor} anchor={anchor} visible={synthesis.reviewing}>{review}</LocalReview>:review)}
         <div className="document-body" hidden={source!==null || replacing}
           onPasteCapture={e=>{
@@ -432,7 +441,17 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
             void addImages(e.dataTransfer.files,pos)
           }}>
           <EditorContent editor={editor}/>
-          <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}/>
+          <SectionButtons editor={editor} collapsed={collapsed} folds={folds} fold={fold}
+            canAdd={current && !view && !locked && !picking && synthesis.canCompare}
+            onSources={locked || picking || collapsed || stale ? undefined : pos=>{
+              writer.interrupt()
+              const block=editor.state.doc.nodeAt(pos)
+              const trace=block?.attrs.trace
+              const refs=trace?draft.materials?.[trace.key]:undefined
+              const manage=()=>setView({mode:'sources',pos})
+              if(!trace || !refs?.length || !trace.chosen.length){manage();return}
+              inspect({id,pos,refs:refs.filter((_,i)=>trace.chosen.includes(i)),review:trace.original!==block?.textContent,manage})
+            }}/>
           {writer.progress}
         </div>
         {source!==null && !replacing && <textarea ref={sourceField} autoFocus readOnly={locked} className="md-source" aria-label="Markdown 正文" value={source} spellCheck={false}
@@ -442,12 +461,13 @@ function NodeEditor({ id, synthesis, parent, origin, reveal, present, initial, d
       {!focus && <footer><span>{size} 字</span><span>{failed ? '暂存失败，请导出' : ''}</span></footer>}
     </main>
     {!focus && source===null && !stale && !collapsed && !replacing && writer.dock}
+    {current && view?.mode==='sources' && <ParagraphSources editor={editor} id={id} pos={view.pos}
+      materials={draft.materials} follow={followSource} close={close}
+      save={materials=>setDraft(d=>({...d,materials:{...d.materials,...materials}}))}/>}
     {current && createPortal(<>
-    {view?.mode==='branches' && <Overlay name="局部分支" close={close}>
-      <Branches rows={branches.rows} legacy={legacy} open={row=>openBranch(row,true)} remove={removeBranch}/>
-    </Overlay>}
     {view?.mode === 'history' && <Overlay name="版本历史" close={close}>
       <History versions={versions} changed={changed} restore={restore}/>
+      <ArchivedAnswers rows={branches.rows} legacy={legacy} remove={removeBranch}/>
     </Overlay>}
     {assisting && !locked && <Assistant reviewing={!!synthesis.task} converge={(instruction,turn,quote)=>{
       const {text,from,to,snapshot}=view.scope

@@ -347,7 +347,7 @@ test('reverse creation, reflow, section folds and manual placement preserve sour
   await lower.locator('input.title').click()
   const active=page.locator('.links [data-active=true]')
   await expect(active).toHaveAttribute('data-child',(await lower.getAttribute('data-id'))!)
-  await expect(active.locator('path')).toHaveCSS('stroke','rgb(48, 91, 234)')
+  await expect(active.locator('path')).toHaveCSS('stroke','rgb(49, 93, 223)')
   await root.locator('input.title').click()
   await expect(active).toHaveCount(0)
   await lower.locator('input.title').fill('首期产品形态与验证方法')

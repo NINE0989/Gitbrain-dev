@@ -9,7 +9,7 @@
   --band:var(--tint);
   --band-height:min(100%,1.12em);
   --band-bottom:.11em;
-  background:linear-gradient(var(--band) 0 0) 0 max(0px,100% - var(--band-bottom)) / 100% var(--band-height) no-repeat;
+  background:linear-gradient(var(--linked-bg,var(--band)) 0 0) 0 max(0px,100% - var(--band-bottom)) / 100% var(--band-height) no-repeat;
   -webkit-box-decoration-break:clone;
   box-decoration-break:clone;
 }
@@ -27,7 +27,7 @@
   .board .paper :is(.branch-pending,.math-view:has(+ .branch-pending)):not(.math-picked) { animation:none }
 }
 .board .paper :is(.branch-mark[data-mark=underline],.math-view:has(+ [data-mark=underline]),.branch-mark[data-mark=wave],.math-view:has(+ [data-mark=wave])):not(.math-picked,.branch-pending,:has(+ .branch-pending)) {
-  background:transparent;text-decoration:underline 2px var(--pen);text-underline-offset:.2em
+  background:var(--linked-bg,transparent);text-decoration:var(--linked-decoration,underline) 2px var(--pen);text-underline-offset:.2em
 }
 .board .paper :is(.branch-mark[data-mark=wave],.math-view:has(+ [data-mark=wave])):not(.math-picked,.branch-pending) {text-decoration-style:wavy}
 .mark-palette {
@@ -43,3 +43,10 @@ body:has(.board) .mark-palette button {padding:0;width:30px;height:30px;border-r
 body:has(.board) .mark-palette button[data-tone] {background:var(--pen);width:24px;height:24px;margin:0 2px}
 .mark-palette button[data-tone=yellow] {--pen:#ffd343}
 .mark-palette button[data-tone]:hover {outline:2px solid var(--tint);outline-offset:1px}
+
+.board:not(.solo) .paper .prose :is(.branch-mark,.math-view:has(+ .branch-mark)):not(.math-picked,.branch-pending,.branch-failed) {
+  color:var(--linked-ink,inherit);
+}
+.board:not(.solo) .paper .prose :is(.branch-mark[data-custom-mark=false],.math-view:has(+ [data-custom-mark=false])) {
+  --tint:var(--linked-default,#fff3b5)
+}

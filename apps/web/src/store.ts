@@ -1,9 +1,10 @@
+import type {Materials} from './features/document/provenance.ts'
 import { openDB, type DBSchema } from 'idb'
 import { Conflict, propose, resolveChange, select, type Proposal, type Snapshot } from '@gitbrain/core'
 import type { JSONContent } from '@tiptap/react'
 
 export type Evidence = { label: string; text: string; inserted: string; node?:string; branch?:string }
-export type Manuscript = { title: string; body: JSONContent; directions?: string[]; source?: string }
+export type Manuscript = { title: string; body: JSONContent; materials?:Materials; directions?: string[]; source?: string }
 
 export type Version = Snapshot & {
   number: number

@@ -107,9 +107,9 @@ test('anchor follows inserts, stays out of the export and becomes detached when 
   await source.fill('## 全新标题\n\n另一处用户需求。')
   await page.getByLabel('Markdown 源码').click()
   await expect(mark).toHaveCount(0)
-  await page.getByRole('button',{name:/分支/}).click()
+  await page.getByRole('button',{name:'版本历史'}).click()
   await page.getByText(/原文已变/).click()
-  await expect(page.getByLabel('局部分支').locator('strong')).toHaveText('联合分布')
+  await expect(page.getByLabel('历史问答').locator('strong')).toHaveText('联合分布')
 })
 
 test('direct append preserves the original, archives the branch and clears the active highlight',async({page})=>{
@@ -119,7 +119,7 @@ test('direct append preserves the original, archives the branch and clears the a
   await expect(body.locator('strong')).toHaveText('联合分布')
   await expect(body.locator('.katex')).toHaveCount(2)
   await expect(mark).toHaveCount(0)
-  await page.getByRole('button',{name:/分支/}).click()
+  await page.getByRole('button',{name:'版本历史'}).click()
   await expect(page.getByText('已合并 · 1 轮')).toBeVisible()
   await page.getByLabel('关闭').click()
   await body.press('Control+z')

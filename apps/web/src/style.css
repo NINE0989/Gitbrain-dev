@@ -267,9 +267,7 @@ main:not(:has(.progress)) .prose:has(>p:only-child>br:only-child)::before { cont
 .assist .answer-actions { flex-wrap:wrap }
 .assist .answer-actions .danger:first-child { margin-right:auto; color:#87869b }
 button.danger:hover:not(:disabled),.assist .answer-actions .danger:first-child:hover { color:#b33344; background:#fff0f2 }
-.branch-empty { text-align:center; margin:32px auto; width:min(310px,95%); color:var(--gray) }
-.branch-empty svg { color:var(--accent) }
-.branch-empty h3 { margin:10px 0 5px; color:var(--ink) }
+.branch-list h3 {margin:22px 0 8px; font-size:var(--ui-size)}
 .branch-list>details { border-top:1px solid var(--rule); margin-top:12px }
 .branch-list summary { display:flex; align-items:center; gap:12px; padding:12px 0 }
 .branch-list summary::before { content:'›'; font-size:18px; color:var(--accent) }

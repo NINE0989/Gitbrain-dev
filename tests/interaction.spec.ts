@@ -50,7 +50,8 @@ test('merge a branch, save and restore a previous version', async ({page}) => {
   await page.keyboard.press('Control+s')
   await expect(page.getByLabel('版本历史')).toContainText('v2')
   await page.getByLabel('版本历史').click()
-  await expect(page.locator('blockquote')).toContainText('用户需求')
+  await expect(page.locator('.timeline > details > blockquote')).toContainText('用户需求')
+  await expect(page.locator('.timeline details details blockquote')).toContainText('用户需求')
   await page.getByText(/初始文稿/).click()
   await page.getByText('恢复为草稿').click()
   await expect(body.locator('h2').first()).toHaveText('用户需求')
@@ -58,13 +59,13 @@ test('merge a branch, save and restore a previous version', async ({page}) => {
   await expect(page.getByLabel('版本历史')).toContainText('v3')
 })
 
-test('recover old uncommitted text in the branch list and keep the document intact', async ({page}) => {
+test('recover old uncommitted text in version history and keep the document intact', async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem('gitbrain:demo:workspace:1', JSON.stringify({
     active: {target: {base: {revision:'3'}, original: '原句'}, text: '未提交的旧版草稿'},
     saved: [], custom: [{label:'资料', text:'讨论摘录', id:'custom'}]
   })))
   await page.goto('/#demo')
-  await page.getByRole('button', {name:/分支/}).click()
+  await page.getByRole('button',{name:'版本历史'}).click()
   await page.getByText(/旧版素材/).click()
   await expect(page.locator('.previous-clips')).toContainText('未提交的旧版草稿')
   await expect(page.locator('.previous-clips')).toContainText('讨论摘录')
