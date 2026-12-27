@@ -17,12 +17,13 @@ json('plugin.json',meta)
 json('.codex-plugin/plugin.json',{...meta,mcpServers:'./.mcp.json',interface:{
   displayName:'GitBrain',developerName:'GitBrain Team',category:'Productivity',
   brandColor:'#285348',logo:'./gitbrain.svg',composerIcon:'./gitbrain.svg',
-  shortDescription:'多节点画布 · Windows x64 · '+version,
-  defaultPrompt:['请使用 gitbrain24 的 open_home 打开 GitBrain 首页']
+  shortDescription:'多节点画布 · 支持导入旧稿 · Windows x64 · '+version,
+  defaultPrompt:['请使用 gitbrain24 的 open_home 打开 GitBrain 首页','请使用 gitbrain24 打开首页，我要导入旧版文稿']
 }})
 const server={type:'stdio',command:'powershell.exe',cwd:'.',args:['-NoLogo','-NoProfile','-NonInteractive','-File','./start.ps1'],startup_timeout_sec:120}
 for(const f of ['.mcp.json','mcp.json'])json(f,{mcpServers:{gitbrain24:server}})
 copyFileSync('marketplace/start.ps1',join(dest,'start.ps1'))
+copyFileSync('marketplace/pick.ps1',join(dest,'pick.ps1'))
 copyFileSync('../../web/public/gitbrain.svg',join(dest,'gitbrain.svg'))
 const files=[]
 const html=widgetHtml(files)

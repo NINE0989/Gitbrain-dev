@@ -1,7 +1,35 @@
+import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HomeView} from './Home.tsx'
 import {HomeHandoff} from './HomeHandoff.tsx'
 import './inline.css'
+
+function LegacyDialog({call,close}){
+  const dialog=useRef(null)
+  const [items,setItems]=useState([])
+  const [busy,setBusy]=useState(true)
+  const [message,setMessage]=useState('正在读取…')
+  async function run(action,id){
+    setBusy(true)
+    setMessage(action==='import'?'请在 Windows 窗口选择数据库并确认导入…':'正在读取…')
+    try{
+      const data=await call(action,id)
+      setItems(data.items)
+      setMessage(data.cancelled?'已取消，未导入。':action==='import'?
+        '已导入 '+data.imported+' 份，跳过 '+data.skipped+' 份。':'已导入 '+data.items.length+' 份文稿')
+    }catch(e){setMessage(e.message)}
+    finally{setBusy(false)}
+  }
+  useEffect(()=>{dialog.current.showModal();run('list')},[])
+  return <dialog className="gb-legacy" ref={dialog} aria-label="旧版文稿" onCancel={e=>busy?e.preventDefault():close()}>
+    <h2>旧版文稿</h2>
+    <p>选择 GitBrain-Local 下的 data/codex.sqlite，复制文稿、草稿、历史和附件到本机。已有文稿会跳过，原文件保持不变。</p>
+    <div><button disabled={busy} onClick={()=>run('import')}>选择 v23 数据库</button>
+      <button disabled={busy} onClick={close}>返回首页</button></div>
+    <p role="status">{message}</p>
+    <section>{items.map(row=><button disabled={busy} key={row.id} onClick={()=>run('open',row.id)}>{row.title}</button>)}</section>
+  </dialog>
+}
 
 // Route model replies into this card without putting its read capability in the chat.
 export function mountHome({app,token,enter,back,fullscreen}) {
@@ -96,7 +124,17 @@ export function mountHome({app,token,enter,back,fullscreen}) {
       poll()
     }else{
       back()
-      root.render(<HomeView initial={initial} recents={recent} problem="" open={navigate} fullscreen={fullscreen}/>)
+      function render(panel=''){
+        root.render(<><HomeView initial={initial} recents={recent} problem="" open={navigate} fullscreen={fullscreen}
+          library={data.legacy?()=>render('library'):undefined}/>
+          {panel==='library'&&<LegacyDialog close={()=>render()} call={async(action,id)=>{
+            const result=await app.callServerTool({name:'legacy_documents',arguments:{token,action,...(id?{id}:{})}},{timeout:105000})
+            if(result.isError||!result._meta?.library)throw Error(result.content?.[0]?.text||'连接失败，请重试')
+            if(action==='open')await navigate('read')
+            return result._meta.library
+          }}/>}</>)
+      }
+      render()
       report('home','#home .wave')
     }
   }

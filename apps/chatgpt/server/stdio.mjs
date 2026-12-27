@@ -4,10 +4,15 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createMcp, widgetHtml } from './index.mjs'
 import { createStore } from './workspace.mjs'
 
+import {legacyLibrary} from './marketplace/legacy.mjs'
+
 // STDOUT is reserved for MCP. This adapter never starts an HTTP listener.
 const dir = process.env.GITBRAIN_DATA_DIR || join(import.meta.dirname, 'data')
 mkdirSync(dir, {recursive:true})
 const store = createStore(join(dir,'codex.sqlite'), 'local', process.env.GITBRAIN_PROJECT || 'codex')
+if(import.meta.gitbrainVersion){
+  store.legacy=legacyLibrary(join(dir,'codex.sqlite'))
+}
 // Opt-in diagnostics never record the manuscript, arguments, identifiers or key.
 function trace(event) {
   try {

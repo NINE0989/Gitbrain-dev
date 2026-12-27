@@ -64,3 +64,13 @@ body:has(#workspace[hidden]) #home{min-height:420px}
 #home .home-error div{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 #home .home-error button.primary{background:light-dark(#222,#eee);color:light-dark(#fff,#222)}
 #home .gb-handoff-status[role=timer]{font-size:14px;font-variant-numeric:tabular-nums}
+#home .gb-legacy{background:light-dark(#fff,#202122);color:light-dark(#242526,#eee);border:1px solid #8885;border-radius:20px;width:min(480px,84vw);padding:24px;margin:auto;max-height:82vh;overflow:auto}
+#home .gb-legacy::backdrop{background:#0007}
+#home .gb-legacy h2{font-size:20px;margin:0}
+#home .gb-legacy p{font-size:14px;line-height:1.6;margin:14px 0}
+#home .gb-legacy button{color:inherit;border:1px solid #8885;padding:9px 13px;border-radius:12px;background:none;cursor:pointer}
+#home .gb-legacy button:disabled{opacity:.55;cursor:wait}
+#home .gb-legacy div button:first-child{background:light-dark(#202122,#eee);color:light-dark(white,#202122);margin-right:8px}
+#home .gb-legacy section{display:grid;gap:6px;max-height:36vh;overflow:auto}
+#home .gb-legacy section button{text-align:left;overflow-wrap:anywhere}
+#home .gb-legacy section button:hover{background:#8882}

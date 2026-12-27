@@ -57,7 +57,7 @@ export function createMcp(store, html, trace = () => {}, inlineReplies = false) 
         const data = store.run(name, args, {resume})
         trace(name)
         if(name==='get_home' && args.rendered)trace('rendered '+args.rendered)
-        if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:data}}
+        if(home)return {...(name==='open_home'?{structuredContent:{view:'home'}}:{}),content:[{type:'text',text:'GitBrain 首页已就绪'}],_meta:{home:store.legacy?{...data,legacy:true}:data}}
         if(name==='fail_draft')return {content:[{type:'text',text:'已通知首页，未创建文稿。'}]}
         if(name==='submit_draft')return {content:[{type:'text',text:'首答已保存，原画布可读取。'}]}
         if (name === 'get_workspace' && args.rendered) {
@@ -74,6 +74,15 @@ export function createMcp(store, html, trace = () => {}, inlineReplies = false) 
       }
     })
   }
+  if(store.legacy)registerAppTool(server,'legacy_documents',{
+    description:'在本机选择、导入或打开旧版文稿',
+    inputSchema:{token:z.uuid(),action:z.enum(['list','import','open']),id:z.uuid().optional()},
+    _meta:{ui:{visibility:['app']}},
+    annotations:{destructiveHint:false,openWorldHint:false}
+  },async args=>{
+    try{return {content:[{type:'text',text:'本地文稿操作完成'}],_meta:{library:await store.legacy(args)}}}
+    catch(e){return {isError:true,content:[{type:'text',text:e.message}]}}
+  })
   return server
 }
 

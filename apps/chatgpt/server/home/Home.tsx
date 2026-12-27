@@ -12,9 +12,9 @@ export function Brand(){
 }
 
 type Topic={id:string,title:string}
-export function HomeView({open,recents,initial,problem,fullscreen}:{
+export function HomeView({open,recents,initial,problem,fullscreen,library}:{
   open:(action:'start'|'blank'|'demo'|'resume',value?:string)=>void
-  recents:Topic[],initial:string,problem:string,fullscreen:()=>void
+  library?:()=>void,recents:Topic[],initial:string,problem:string,fullscreen:()=>void
 }){
   const [value,setValue]=useState(initial)
   const [paused,setPaused]=useState(motionPaused)
@@ -192,6 +192,7 @@ export function HomeView({open,recents,initial,problem,fullscreen}:{
       <footer className="gb-footer">
         <button type="button" onClick={()=>open('blank')} title="从空白文稿开始，不调用模型"><Icon name="pen" size={17}/>空白写作</button>
         <a className="gb-example-link" href="#demo" aria-label="不知道怎么开始？先看示例文稿"><Icon name="board" size={17}/>看示例画布</a>
+        {library && <button type="button" onClick={library}><Icon name="history" size={17}/>旧版文稿</button>}
       </footer>
       {mine[0] && <a className="gb-continue" href={'#'+mine[0].id} title={mine[0].title}><Icon name="history" size={16}/>接着写<span>{mine[0].title}</span>→</a>}
     </main>
