@@ -3,6 +3,7 @@ import { attachFiles, transcribe } from '../../packages/providers/src/media.mjs'
 import { messagesFor, completion, sourceNotes, providerRequest, requestError, statusError, publicTokens } from '../../packages/providers/src/index.mjs'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
 
@@ -112,5 +113,10 @@ function install(server) {
 }
 export default defineConfig({
   worker: { format: "es" },
+  build: {
+    rolldownOptions: {
+      input: ['index.html','arcana.html'].map(file=>fileURLToPath(new URL(file,import.meta.url)))
+    }
+  },
   plugins: [{ name: 'gitbrain-local-assist', configureServer: install, configurePreviewServer: install }]
 })

@@ -1,3 +1,4 @@
+import {Provenance} from './provenance.ts'
 import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
 import {TableKit} from '@tiptap/extension-table'
@@ -10,7 +11,7 @@ function extensions(fragment=false) {
   return [StarterKit.configure({
     trailingNode:fragment?false:{},
     heading:{levels:[1,2,3,4,5,6]},link:{openOnClick:false},underline:false
-  }),DocumentImage,TableKit.configure({table:{renderWrapper:true}}),Markdown,LiveMarkdown]
+  }),Provenance,DocumentImage,TableKit.configure({table:{renderWrapper:true}}),Markdown,LiveMarkdown]
 }
 export const documentExtensions=extensions()
 // A review can be a single heading. Do not append an editable spacer

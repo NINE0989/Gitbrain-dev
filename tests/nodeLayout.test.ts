@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { arrange, gutter, type Geometry } from '../apps/web/src/nodeLayout.ts'
+import { arrange, avoidOverlap, gutter, type Geometry } from '../apps/web/src/nodeLayout.ts'
 
 function card(id:string,props:Partial<Geometry>={}):Geometry {
   return {id,x:0,y:0,width:500,height:200,entry:60,source:100,rank:0,auto:true,parent:'root',...props}
@@ -36,5 +36,45 @@ test('later manual obstacles stay fixed, including after removing a parent',()=>
       if (a===b || Math.abs(a.x-b.x)>=(a.width+b.width)/2) continue
       assert.ok(a.y+a.height<=b.y || b.y+b.height<=a.y)
     }
+  }
+})
+
+test('dropping a parent only displaces automatic neighbours that it overlaps',()=>{
+  const a={...first,resting:true,x:600,y:100}
+  const b={...last,resting:true,x:600,y:500}
+  const c={...nested,resting:true,x:1200,y:600}
+  const free=arrange([{...root,x:-60,y:280},a,b,c])
+  for (const n of [a,b,c]) assert.deepEqual(free.get(n.id),n)
+  const drop=arrange([{...root,x:520,y:95},a,b,c])
+  assert.equal(drop.get('first')!.y,95+root.height+32)
+  assert.equal(drop.get('last')!.y,95+root.height+32+a.height+32)
+  assert.deepEqual(drop.get('nested'),c)
+})
+
+test('V4 drag reflows automatic cards down the same column with no drift',()=>{
+  const nodes=[root,card('a',{y:232}),card('b',{y:464}),card('c',{x:600})]
+  const drag=(y:number)=>avoidOverlap(nodes,['root'],{x:0,y})
+  const preview=drag(90)
+  assert.equal(preview.get('a')!.y,322)
+  assert.equal(preview.get('b')!.y,554)
+  assert.equal(preview.get('c')!.x,600)
+  assert.equal(drag(250).get('a')!.y,482)
+  const clear=drag(-10)
+  for (const n of nodes.slice(1)) {
+    assert.equal(clear.get(n.id)!.x,n.x)
+    assert.equal(clear.get(n.id)!.y,n.y)
+  }
+})
+
+test('V4 pins manual positions and reserves the whole selection before reflow',()=>{
+  const nodes=[root,card('a',{x:560}),card('b',{x:560,y:232}),card('c',{x:1120})]
+  for (const x of [-90,90]) {
+    const result=avoidOverlap(nodes,['a','b'],{x,y:10})
+    assert.equal(result.get('a')!.x,560+x)
+    assert.equal(result.get('b')!.y,242)
+    assert.equal(result.get('root')!.x,0)
+    assert.equal(result.get('root')!.y,0)
+    assert.equal(result.get('c')!.x,1120)
+    assert.equal(result.get('c')!.y,x>0?474:0)
   }
 })
