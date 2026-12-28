@@ -1,0 +1,310 @@
+/* The home and submit transition use the same geometry and colour space. */
+.home.gb-home,.gb-handoff {
+  --gb-paper:light-dark(#f9f9f9,#141414); --gb-ink:light-dark(#1b1b1b,#f5f5f5);
+  --gb-rule:light-dark(#dedede,#383838); --gb-wash:light-dark(#eee,#343434);
+  --gb-ink-muted:light-dark(#636363,#aaa); --gb-paper-raised:light-dark(#fff,#232323);
+  --gb-focus:light-dark(#333,#eee); --gb-art:clamp(172px,36dvh,480px);
+  --gb-top:clamp(0px,calc(8dvh - 46px),72px);
+  --gb-small-size:calc(14px + (var(--ui-size,16px) - 16px)*.65);
+  --gb-prompt-size:calc(24px + (var(--ui-size,16px) - 16px)*1.1);
+  --gb-bar:72px;
+  background:radial-gradient(ellipse 55% 45% at 50% 30%,light-dark(#eee,#222),transparent),var(--gb-paper);
+  color:var(--gb-ink);
+}
+.home.gb-home {min-height:100dvh;position:relative;isolation:isolate}
+.home.gb-home header,.gb-handoff .gb-handoff-head {
+  position:relative;z-index:10;gap:8px;background:transparent;
+  border:0;padding:0 clamp(18px,3vw,44px);height:var(--gb-bar)
+}
+.home.gb-home header .brand,.gb-handoff .brand {
+  display:flex;color:var(--gb-ink);font-size:calc(var(--ui-size) + 6px);letter-spacing:-.7px;gap:10px
+}
+.home.gb-home .brand span,.gb-handoff .brand span {
+  background:light-dark(#303030,#f0f0f0);color:light-dark(#fff,#161616);border-radius:50%
+}
+.home.gb-home .recent {margin-left:auto;position:static;color:inherit}
+.home.gb-home header button,.home.gb-home .gb-footer :is(a,button),.home.gb-home .gb-continue {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:0 12px;min-height:44px;border:0;border-radius:11px;
+  background:transparent;color:light-dark(#505050,#c7c7c7);font-size:var(--gb-small-size);font-weight:480;text-decoration:none
+}
+.home.gb-home header .settings-button,.home.gb-home header .motion-toggle{width:40px;padding:0}
+.home.gb-home header button:hover,.home.gb-home .recent>button[aria-expanded=true],
+.home.gb-home .gb-footer :is(a,button):hover,.home.gb-home .gb-continue:hover{color:var(--gb-ink);background:var(--gb-wash)}
+.home.gb-home :is(button,a):focus-visible {outline:2px solid var(--gb-focus);outline-offset:2px}
+
+.home.gb-home main,.gb-handoff-body {
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  width:min(760px,calc(100vw - 40px));margin:0 auto;
+  min-height:calc(100dvh - var(--gb-bar));padding:var(--gb-top) 0 36px;
+}
+.home.gb-home .wave,.gb-handoff .wave {
+  width:100vw;height:var(--gb-art);display:block;align-self:center;
+  margin:0 0 clamp(6px,1.5dvh,24px);pointer-events:none;flex:none;max-width:none;
+}
+.home.gb-home h1 {
+  text-align:center;letter-spacing:.06em;font-size:calc(clamp(32px,2.85vw,44px) + var(--ui-size) - 16px);
+  font-weight:520;line-height:1.4;color:var(--gb-ink);
+}
+.home.gb-home .gb-promise{
+  font-size:var(--ui-size);line-height:1.66;text-align:center;text-wrap:balance;
+  color:var(--gb-ink-muted);margin:12px 0 clamp(22px,3.6dvh,42px)
+}
+.home.gb-home .gb-promise{transition:opacity .32s}
+.home.gb-home .gb-promise[data-writing=true]{opacity:0}
+.home.gb-home .gb-composer {padding:clamp(8px,1.3dvh,16px) 0 0}
+.home.gb-home .prompt-entry{display:grid;line-height:1.6;font-size:var(--gb-prompt-size);font-weight:420}
+.home.gb-home .prompt-entry>textarea,.home.gb-home .prompt-hint{
+  display:block;position:static;grid-area:1/1;text-align:center;font:inherit;
+  letter-spacing:inherit;line-height:inherit;margin:0;padding:0;min-width:0;
+}
+.home.gb-home .prompt-entry>textarea {
+  width:100%;outline:none;color:var(--gb-ink);caret-color:var(--gb-ink);max-height:min(24dvh,220px);
+  min-height:1.6em;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;
+}
+.home.gb-home .prompt-entry:has(.prompt-hint)>textarea {caret-color:transparent}
+.home.gb-home .prompt-hint {color:light-dark(#707070,#aaa)}
+.home.gb-home .prompt-hint::before {
+  display:inline-block;vertical-align:-.15em;background:var(--gb-ink);margin:0 .2em 0 0;
+}
+.home.gb-home .prompt-entry::after {
+  width:min(100%,640px);height:1px;bottom:-14px;
+  background:linear-gradient(90deg,transparent,var(--gb-ink-muted) 42%,var(--gb-ink-muted) 58%,transparent);
+  transform:translateX(-50%) scaleX(.68);transition:transform .44s ease,opacity .3s
+}
+.home.gb-home .prompt-entry:focus-within::after{transform:translateX(-50%)}
+.home.gb-home ::selection {background:var(--gb-ink);color:var(--gb-paper)}
+.home.gb-home .media-buttons button{width:44px;height:44px;color:var(--gb-ink)}
+.home.gb-home .media-buttons button:disabled{opacity:.48}
+.home.gb-home .media-shelf :is(.attachment,.media-status,.media-error),
+.home.gb-home .media-buttons button[aria-pressed=true],
+.home.gb-home .media-buttons button:hover:not(:disabled) {color:var(--gb-ink);background:var(--gb-wash)}
+.home.gb-home .media-shelf button{color:var(--gb-ink)}
+.home.gb-home .media-shelf .media-status i{background:var(--gb-ink)}
+.home.gb-home .media-shelf :is(.media-status,.media-error){min-width:0;overflow-wrap:anywhere}
+.home.gb-home .media-shelf + .gb-controls {margin-top:6px}
+
+.home.gb-home .gb-controls {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;width:min(100%,550px);margin:34px auto 0;
+  font-size:var(--gb-small-size);min-height:44px
+}
+.gb-model {display:inline-flex;align-items:center;gap:9px;font-size:.95em;color:var(--gb-ink-muted);margin-right:auto;max-width:48%;overflow-wrap:anywhere}
+.gb-model i {width:6px;height:6px;background:var(--gb-ink-muted);border-radius:50%;margin:0}
+.gb-notice {color:var(--gb-ink)}
+.gb-notice:empty {display:none}
+.gb-button {min-height:44px;border-radius:14px;font-weight:550;padding:0 16px;justify-content:center;
+  border:0;transition:background .16s,box-shadow .2s}
+.home.gb-home .gb-button-primary{background:var(--gb-ink);color:var(--gb-paper);gap:12px}
+.home.gb-home .gb-button-primary[aria-disabled=true]{background:light-dark(#373737,#d5d5d5);color:var(--gb-paper)}
+.home.gb-home .gb-button-primary:hover {background:light-dark(#000,#fff);box-shadow:0 2px 14px #7773}
+.home.gb-home .gb-button-secondary{color:var(--gb-ink-muted);background:none;font-weight:450}
+.home.gb-home .gb-button-secondary:hover{background:var(--gb-wash)}
+.gb-button kbd {font:inherit;font-size:.9em;opacity:.8}
+.gb-button-primary kbd{font-size:1.2em}
+.home.gb-home .gb-footer{
+  display:flex;position:static;flex-wrap:wrap;align-items:center;justify-content:center;
+  width:100%;margin:clamp(14px,3.2dvh,28px) 0 0;padding:0;gap:4px 16px;border:0;
+  font-size:var(--gb-small-size);height:auto;background:transparent
+}
+.home.gb-home .gb-footer svg {color:var(--gb-ink-muted)}
+.home.gb-home .gb-continue {margin:16px auto 0;max-width:100%;color:var(--gb-ink-muted);white-space:nowrap}
+.gb-continue span {max-width:min(380px,45vw);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--gb-ink)}
+
+.home.gb-home .gb-topics {
+  position: absolute;
+  top: 64px;
+  right: calc(clamp(18px, 3vw, 44px) + 58px);
+  z-index: 30;
+  display: block;
+  width: min(320px, calc(100vw - 16px));
+  max-height: min(70dvh, 540px);
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--gb-rule);
+  border-radius: 14px;
+  background: var(--gb-paper-raised);
+  box-shadow: 0 18px 44px rgba(35, 33, 31, 0.10), 0 2px 8px rgba(35, 33, 31, 0.05);
+  color: var(--gb-ink);
+  text-align: left;
+}
+
+.home.gb-home .gb-topics section + section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gb-rule);
+}
+
+.home.gb-home .gb-topics-label {
+  margin: 4px 10px;
+  color: var(--gb-ink-muted);
+  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.4);
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+}
+
+.home.gb-home .gb-topics-empty {
+  margin: 0 10px;
+  padding: 4px 0 8px;
+  color: var(--gb-ink-muted);
+  font-size: calc(14px + (var(--ui-size, 16px) - 16px) * 0.5);
+  line-height: 1.6;
+}
+
+.home.gb-home .gb-topics a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--gb-ink);
+  font-size: calc(15.5px + (var(--ui-size, 16px) - 16px) * 0.55);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.home.gb-home .gb-topics a:hover {
+  background: var(--gb-wash);
+  color: var(--gb-ink);
+}
+
+.home.gb-home .gb-topics a:focus-visible {
+  outline: 2px solid var(--gb-focus);
+  outline-offset: -2px;
+}
+
+.home.gb-home .gb-topic-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home.gb-home .gb-topics a > .gb-demo-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  white-space: normal;
+}
+
+.home.gb-home .gb-demo-title {
+  font-weight: 500;
+}
+
+.home.gb-home .gb-demo-sub {
+  color: var(--gb-ink-muted);
+  font-size: calc(12.5px + (var(--ui-size, 16px) - 16px) * 0.35);
+  line-height: 1.55;
+}
+
+
+.gb-handoff{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;user-select:none;transition:opacity .18s ease-out}
+.gb-handoff.is-leaving{opacity:0}
+.gb-handoff-visual{display:flex;flex-direction:column;align-items:center}
+.gb-handoff-title{font-size:var(--gb-prompt-size);font-weight:520;overflow-wrap:anywhere;text-align:center}
+.gb-handoff-rule{width:90px;height:2px;background:linear-gradient(90deg,transparent,var(--gb-ink),transparent);margin:20px auto}
+.gb-handoff-status{text-align:center;color:var(--gb-ink-muted)}
+@media(max-width:760px){
+  .home.gb-home,.gb-handoff{--gb-bar:60px;--gb-art:clamp(128px,32dvh,340px);
+    --gb-prompt-size:calc(17px + (var(--ui-size) - 16px)*1.05)}
+  .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 14px;gap:1px}
+  .home.gb-home header .brand,.gb-handoff .brand {font-size:18px;gap:7px}
+  .home.gb-home .brand span,.gb-handoff .brand span{width:28px;height:28px;border-radius:9px}
+  .home.gb-home .gb-topics{right:10px;top:52px}
+  .home.gb-home header button {padding:0 8px;gap:5px}
+  .home.gb-home h1{font-size:calc(clamp(23px,6.5vw,32px) + var(--ui-size) - 16px)}
+  .home.gb-home .gb-promise{font-size:calc(var(--ui-size) - 1px);margin:10px auto 20px;max-width:24em}
+  .gb-button{padding:0 12px;border-radius:11px}
+  .home.gb-home .gb-controls{gap:4px;margin-top:27px}
+  .gb-button kbd{display:none}
+  .gb-notice:not(:empty){order:3;width:100%;font-size:13px}
+  .home.gb-home .gb-footer{gap:0 6px}
+  .home.gb-home .gb-footer :is(a,button){padding:0 5px;gap:5px}
+}
+@media(max-width:540px){
+  .home.gb-home .gb-controls .gb-model{font-size:12px;line-height:1.45;max-width:calc(100% - 158px);overflow-wrap:anywhere}
+  .gb-model i{flex:none}
+  .home.gb-home .media-buttons + .gb-model{display:none}
+  .home.gb-home .media-buttons{margin-right:auto}
+  .home.gb-home .media-shelf .attachment span{max-width:min(14em,50vw)}
+  .home.gb-home header .settings-button,.home.gb-home header .motion-toggle{width:34px}
+  .home.gb-home .recent>button svg:last-child{display:none}
+}
+@media(max-width:370px){
+  .home.gb-home .prompt-entry{min-height:3.2em}
+  .home.gb-home header,.gb-handoff .gb-handoff-head{padding:0 8px}
+  .home.gb-home header button{padding:0 6px}
+  .gb-button{padding:0 9px;font-size:14px}
+  .home.gb-home .gb-footer :is(a,button){font-size:13px;padding:0 3px;gap:4px}
+}
+@media(max-height:740px){
+  .home.gb-home,.gb-handoff{--gb-art:28dvh;--gb-top:0px}
+  .home.gb-home .gb-promise{margin:6px auto 12px}
+  .home.gb-home .gb-controls{margin-top:24px}
+  .home.gb-home .prompt-entry>textarea{max-height:21dvh}
+}
+@media(max-height:560px){
+  .home.gb-home,.gb-handoff{--gb-art:21dvh;--gb-bar:50px}
+  .home.gb-home h1{font-size:24px}
+  .home.gb-home .gb-promise{font-size:14px;margin:4px auto 10px}
+  .home.gb-home .prompt-entry>textarea{max-height:15dvh}
+  .home.gb-home .gb-composer{padding:0}
+  .home.gb-home .prompt-entry::after{bottom:-10px}
+  .home.gb-home .gb-footer{margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb-handoff,.gb-button,.home.gb-home .gb-promise,.home.gb-home .prompt-entry::after{transition:none}
+  .home.gb-home .prompt-hint::before{animation:none}
+  .home.gb-home .motion-toggle{display:none}
+}
+
+:root:has(.gb-home,.gb-handoff) {color-scheme:light}
+:root[data-mode="dark"]:has(.gb-home,.gb-handoff) {color-scheme:dark}
+:root:not([data-mode="dark"]) :is(.gb-home,.gb-handoff) .wave {filter:invert(1)}
+@media(prefers-color-scheme:dark){
+  :root:not([data-mode]):has(.gb-home,.gb-handoff) {color-scheme:dark}
+  :root:not([data-mode]) :is(.gb-home,.gb-handoff) .wave {filter:none}
+}
+
+/* Web overlays are rendered through a portal. Keep this theme local to the
+   home screen and defer to the host when the dsh build supplies its own. */
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] {
+  --highlight:light-dark(#dedede,#505050);
+  --gray:light-dark(#636363,#c2c2c2);
+  --accent:light-dark(#303030,#eee);
+  --rule:light-dark(#dedede,#444);
+  --home-control:light-dark(#f3f3f3,#333);
+  --home-hover:light-dark(#e4e4e4,#484848);
+  background:light-dark(white,#222);color:light-dark(#232323,#eee);
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"]::backdrop {background:#0005}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.settings-nav,.type-preview,.size-input button,.model-settings input,.model-settings select) {
+  background:var(--home-control)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.size-control output,.settings-nav button,.settings-end button:first-child,.intelligence p,.model-status span,.model-settings p){
+  color:var(--gray)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] :is(.settings-nav button[aria-pressed=true],button:hover:not(:disabled)) {
+  background:var(--home-hover);color:inherit
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button.primary:not(:disabled) {
+  background:var(--accent); color:light-dark(#fff,#202020)
+}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button.primary:hover:not(:disabled) {background:light-dark(#111,#fff)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] button:disabled {background:var(--home-control);color:light-dark(#777,#999)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] input {accent-color:var(--accent)}
+:root:not([data-dsh]):has(.gb-home) dialog[aria-label="设置"] [role=alert] {background:var(--home-control);color:inherit}
+@media(max-width:540px) {
+  :root:has(.gb-home) dialog[aria-label="设置"] .window {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:16px;padding:16px
+  }
+  :root:has(.gb-home) .settings-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px}
+  :root:has(.gb-home) .settings-nav button {padding:10px 0}
+}
