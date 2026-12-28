@@ -5,7 +5,7 @@ export function graphite(){
     postcssPlugin:'gitbrain-dsh-theme',
     Declaration(decl){
       const source=decl.source?.input.file?.replaceAll('\\','/')||''
-      if(!/\/apps\/web\/src\/(style|display|canvas|features\/media\/media|features\/convergence\/converge|features\/intelligence\/(?:graph|graphPanel|points|topics))\.css$/.test(source)||
+      if(!/\/apps\/web\/src\/(style|display|canvas|lens|features\/media\/media|features\/convergence\/(?:converge|compare|reading)|features\/intelligence\/(?:graph|graphPanel|points|topics))\.css$/.test(source)||
         decl.value.includes('light-dark(')) return
       decl.value=decl.value.replace(/#[0-9a-f]{3,8}\b|\bwhite\b|\bblack\b/ig,token=>{
         let hex=token==='white'?'fff':token==='black'?'000':token.slice(1)

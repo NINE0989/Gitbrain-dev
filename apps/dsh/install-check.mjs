@@ -1,5 +1,5 @@
 // Exercise the normal plugin manager with the local ZIP or a trusted, public
-// --url=https://.../dsh-gitbrain-0.3.1.tgz. Keep the exact release tarball
+// --url=https://.../dsh-gitbrain-0.3.2.tgz. Keep the exact release tarball
 // in dist/ to verify pnpm's integrity record before enabling the plugin.
 // Local HTTP is for tests only.
 // --reinstall moves the local folder or uses the same public tarball again.

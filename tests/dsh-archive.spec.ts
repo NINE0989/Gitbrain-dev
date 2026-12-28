@@ -1,7 +1,7 @@
-import {test,expect} from '@playwright/test'
+import {test,expect,type Page} from '@playwright/test'
 import {pack} from '@gitbrain/bridge'
 
-test('dsh restores an independent canvas, remaps references and rolls back failed copies',async({page})=>{
+async function mountArchive(page:Page) {
   const packets:unknown[] = []
   const path = '../apps/dsh/archive.mjs'
   const {registerArchive} = await import(path)
@@ -26,6 +26,11 @@ test('dsh restores an independent canvas, remaps references and rolls back faile
     await route.fulfill({status:response.status,json:await response.json()})
   })
   await page.goto('/#demo')
+  return {packets,records}
+}
+
+test('dsh restores an independent canvas, remaps references and rolls back failed copies',async({page})=>{
+  const {packets,records}=await mountArchive(page)
   const button = (name:string)=>page.getByRole('button',{name,exact:true})
   const root = page.locator('.paper.root .prose')
   await expect(root).toContainText('用户需求')
@@ -126,6 +131,71 @@ test('dsh restores an independent canvas, remaps references and rolls back faile
   await expect(page).not.toHaveURL(new RegExp('#'+topic+'$'))
   await expect(root).toHaveText('尚未发布的总稿')
   await expect(button('版本历史')).toContainText('v2')
+})
+
+test('restored paragraph sources point to the copied node in both saved versions and pending edits',async({page})=>{
+  const {records}=await mountArchive(page)
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const root=page.locator('.paper.root')
+  const child=page.locator('.paper.child')
+  await expect(root.locator('.prose')).toContainText('用户需求')
+  await page.getByLabel('Markdown 源码').click()
+  await page.getByLabel('Markdown 正文').fill('总稿结论')
+  await page.getByLabel('Markdown 源码').click()
+  await page.evaluate(raw=>{
+    const data=new DataTransfer()
+    data.setData('text/plain',raw)
+    window.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}))
+  },pack({version:1,title:'依据',text:'在场记录'}))
+  await button('导入为节点').click()
+  await expect(child.locator('.prose')).toHaveText('在场记录')
+  const original=await child.getAttribute('data-id')
+  await page.getByTitle('适应全部节点').click()
+  await root.getByTitle('居中阅读').click()
+  const line=root.locator('.prose p').first()
+  await line.click()
+  await button('为本段添加来源').click()
+  await page.locator('.trace-picker button').filter({hasText:'在场记录'}).click()
+  await button('确认来源').click()
+  const badge=root.locator('.source-badge')
+  await expect(badge).toHaveText('来源 1')
+  await button('保存').click()
+  await expect(button('版本历史')).toContainText('v2')
+  await line.click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('补充')
+  await expect(badge).toHaveText('待核对')
+  const archive=async()=>{
+    await button('打开侧边栏').click()
+    await button('设置').click()
+    await button('画布备份').click()
+    await button('备份当前画布').click()
+  }
+  await archive()
+  await button('恢复为副本').click()
+  await button('打开副本').click()
+  await button('保留草稿离开').click()
+  await expect(page).not.toHaveURL(/#demo$/)
+  await expect(child.locator('.prose')).toHaveText('在场记录')
+  const copy=await child.getAttribute('data-id')
+  expect(copy).not.toBe(original)
+  await expect(badge).toHaveText('待核对')
+  await badge.click()
+  await expect(page.locator('.source-lens path')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await archive()
+  await expect(page.locator('.gb-archive')).toContainText('已在 dsh 中保存 2 个节点')
+  // Re-export exercises the data actually read back from IndexedDB and storage.
+  const items=[...records.values()]
+  expect(items).toHaveLength(2)
+  for (const [i,nodeId] of [original,copy].entries()) {
+    const first=items[i].snapshot.nodes[0]
+    for (const doc of [first.versions[1].content, first.draft]) {
+      const trace=doc.body.content[0].attrs.trace
+      expect(trace).toMatchObject({original:'总稿结论',chosen:[0]})
+      expect(doc.materials[trace.key]).toMatchObject([{node:nodeId,text:'在场记录'}])
+    }
+  }
 })
 
 test('dsh cannot archive partial streaming output',async({page})=>{

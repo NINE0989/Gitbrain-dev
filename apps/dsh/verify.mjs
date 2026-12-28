@@ -239,10 +239,38 @@ try{
     await frame.getByLabel('指令',{exact:true}).fill('司机怎么做？')
     await btn('发送').click()
     await btn('展开为节点').waitFor()
+    const mark=frame.locator('.paper.root .branch-mark').first()
+    const assertMark=async()=>expect.poll(()=>mark.evaluate(el=>getComputedStyle(el).backgroundImage))
+      .toContain(mode==='dark'?'rgb(73, 73, 73)':'rgb(222, 222, 222)')
+    await assertMark()
     await shot('ask-'+mode)
     await btn('展开为节点').click()
     await expect(frame.locator('.paper.child .prose')).toContainText('司机')
     await shot('fork-'+mode)
+    // A branch now lives on its paper. Check both the two-paper comparison
+    // and the dynamically painted source text inside the actual plugin build.
+    await frame.getByTitle('适应全部节点').click()
+    const papers=frame.locator('.paper')
+    await expect(papers).toHaveCount(2)
+    const neutral=async (el,property)=>{
+      const rgb=await el.evaluate((node,key)=>getComputedStyle(node)[key],property)
+      const [r,g,b]=rgb.match(/[0-9]+/g).map(Number)
+      expect([g,b]).toEqual([r,r])
+      return r
+    }
+    await assertMark()
+    for (const paper of [papers.first(),papers.last()]) {
+      await paper.locator('.handle').click({modifiers:['Control']})
+    }
+    await frame.getByRole('toolbar',{name:'多选工具栏'}).getByText('并排阅读').click()
+    const reading=frame.locator('.parallel-reading')
+    await expect(reading.locator('.reading-col')).toHaveCount(2)
+    expect(await neutral(reading,'backgroundColor')).toBe(mode==='dark'?33:255)
+    await expect(reading).toContainText('司机')
+    await shot('compare-'+mode)
+    await btn('退出并排阅读').click()
+    await expect(reading).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await settings()
     await btn('模型配置').click()
     await frame.locator('.gb-credits summary').click()
@@ -347,7 +375,8 @@ try{
     for(const width of [320,390]){
       await page.setViewportSize({width,height:844})
       await expect(btn('打开侧边栏')).toBeInViewport()
-      for(const name of ['画布','分支','收束','返回 dsh 聊天','保存']){
+      await expect(frame.getByRole('navigation',{name:'工作视图'}).getByRole('button',{name:/分支/})).toHaveCount(0)
+      for(const name of ['画布','收束','返回 dsh 聊天','保存']){
         await expect(btn(name)).toBeInViewport({ratio:.95})
         expect(await btn(name).evaluate(el=>el.clientWidth)).toBeGreaterThan(24)
       }

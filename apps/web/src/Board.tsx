@@ -644,8 +644,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     const branch='[data-branch="'+CSS.escape(c.branch!)+'"]'
     const match='.board:not(.solo) .paper[data-id="'+CSS.escape(c.parent!)+'"] .prose '
     const active=hover===c.id||flash===c.id
-    const rule=active?'--linked-ink:#224fc6;--linked-bg:#dce6ff;--linked-decoration:none;':
-      '--linked-default:#fff3b5;'
+    const rule=active?'--linked-ink:var(--linked-active-ink,#224fc6);--linked-bg:var(--linked-active-bg,#dce6ff);--linked-decoration:none;':
+      '--linked-default:var(--linked-resting-bg,#fff3b5);'
     return match+':is(.branch-mark'+branch+',.math-view:has(+ '+branch+')){'+rule+'}'
   }).join('\n')
   return <div ref={stage} tabIndex={-1} className={'board'+(focus?' solo':'')+(hand?' panning':'')+(multi?' selectable':'')} aria-label="话题画布"

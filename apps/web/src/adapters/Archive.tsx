@@ -7,6 +7,7 @@ import {getSchema, type JSONContent} from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import type {Branch, RecordEntry} from '@gitbrain/runtime'
 import type {Version} from '../store.ts'
+import {Provenance,type Materials} from '../features/document/provenance.ts'
 import {draftKey, title as demoTitle, unsaved, type Draft} from '../features/document/workspace.ts'
 // @ts-expect-error The same runtime validators run in the JavaScript dsh host.
 import {validateLayout, validateSnapshot} from '../../../dsh/archive.mjs'
@@ -27,7 +28,7 @@ class ArchiveError extends Error {}
 function validate(data:Snapshot) {
   try {
     validateSnapshot(data)
-    const schema = getSchema([TableKit,StarterKit.configure({underline:false})])
+    const schema = getSchema([Provenance,TableKit,StarterKit.configure({underline:false})])
     for (const {draft,versions} of data.nodes) {
       if (draft) schema.nodeFromJSON(draft.body).check()
       for (const v of versions) if (v.content) schema.nodeFromJSON(v.content.body).check()
@@ -122,6 +123,11 @@ export async function restoreCopy(snapshot:Snapshot) {
   function remap(ref:{node?:string}) {
     if (ref.node) ref.node = ids.get(ref.node)!
   }
+  // Keep each trace key and its selection order. Only the node IDs in its
+  // material list change, including references in older saved versions.
+  function remapMaterials(materials?:Materials) {
+    if (materials) for (const refs of Object.values(materials)) refs.forEach(remap)
+  }
   try {
     for (const {card,versions,draft,branches} of nodes) {
       card.id = ids.get(card.id)!
@@ -137,6 +143,7 @@ export async function restoreCopy(snapshot:Snapshot) {
         created.push(name)
         const tx = db.transaction('versions','readwrite')
         await Promise.all([tx.done,...versions.map(v=>{
+          remapMaterials(v.content?.materials)
           v.evidence?.forEach(remap)
           return tx.store.add({...v,id:name})
         })])
@@ -144,6 +151,7 @@ export async function restoreCopy(snapshot:Snapshot) {
       save(localStorage,canvasPrefix(newRoot)+card.id,card)
       for (const branch of branches) save(localStorage,branchPrefix(card.id)+branch.id,branch)
       if (draft) {
+        remapMaterials(draft.materials)
         draft.evidence.forEach(remap)
         save(localStorage,'gitbrain:recovery:'+draftName(card.id),draft)
         save(sessionStorage,draftName(card.id),draft)

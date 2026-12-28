@@ -87,3 +87,26 @@ html[data-dsh] .paper .review-prose > .diff-remove {
   text-decoration:line-through;
   text-decoration-color:light-dark(#888,#aaa);
 }
+
+/* The Web canvas emits per-branch rules and SVG attributes at runtime.
+   Use the host contrast scheme for those as well as the reading view. */
+html[data-dsh] .board {
+  --linked-active-ink:light-dark(#fff,#101010);
+  --linked-active-bg:light-dark(#303030,#e6e6e6);
+  --linked-resting-bg:light-dark(#dedede,#494949);
+  --linked-default:var(--linked-resting-bg);
+}
+html[data-dsh] .source-lens :is(rect,circle) {fill:var(--ink)}
+html[data-dsh] .source-lens path {stroke:var(--ink)}
+html[data-dsh] .source-lens text {fill:light-dark(#fff,#111)}
+html[data-dsh] .lens-tools button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-dsh] .reading-divider:focus-visible {outline:2px solid var(--ink);outline-offset:-2px}
+html[data-dsh] .reading-line :is(.reading-limited,.clip-now) {
+  color:light-dark(#fff,#111);background:light-dark(#292929,#eee)
+}
+html[data-dsh] .reading-actions select {color:var(--ink)}
+html[data-dsh] .reading-line > button {flex:none}
+html[data-dsh] .reading-text ::selection {background:var(--selected);color:var(--ink)}
+html[data-dsh] :is(.reading-top span,.reading-closed span,.reading-actions span,.reading-clips div) {
+  color:light-dark(#616161,#c8c8c8)
+}

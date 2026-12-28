@@ -47,6 +47,51 @@ test('archive keeps TableKit cells but rejects unsafe attributes and project-loc
   for(const type of ['image','documentImage'])assert.throws(()=>check({type,attrs:{id:crypto.randomUUID()}}))
 })
 
+test('archive accepts legacy and current layouts and default paragraph metadata',()=>{
+  const legacy=example()
+  validateSnapshot(legacy)
+  const item=legacy.nodes[1]!
+  const withLayout=(resting:unknown)=>({...legacy,nodes:[legacy.nodes[0],{
+    ...item,card:{...item.card,resting},
+    draft:{...item.draft,body:{type:'doc',content:[{type:'paragraph',attrs:{trace:null}}]}}
+  }]})
+  for(const resting of [true,false]) validateSnapshot(withLayout(resting))
+  for(const resting of [1,'false',null,{}]) assert.throws(()=>validateSnapshot(withLayout(resting)))
+})
+
+test('archive validates paragraph sources in each draft and revision against its own materials',()=>{
+  const snapshot=example()
+  const item=snapshot.nodes[1]!
+  const key=crypto.randomUUID()
+  const ref={node:'demo',revision:1,label:'原稿',text:'原文'}
+  const refs=[ref,{...ref,node:child,branch:crypto.randomUUID()}]
+  const trace={key,original:'修改前',chosen:[1,0]}
+  function doc(t:unknown,materials:unknown,type='paragraph') {
+    return {...manuscript,materials,body:{type:'doc',content:[
+      {type,attrs:{trace:t},content:[{type:'text',text:'修订后'}]}
+    ]}}
+  }
+  const valid=doc(trace,{[key]:refs})
+  const pack=(content:unknown,draft:unknown)=>({...snapshot,nodes:[snapshot.nodes[0],{
+    ...item,versions:[{...item.versions[0],content}],draft:{...item.draft,...draft as object}
+  }]})
+  validateSnapshot(pack(valid,doc({...trace,chosen:[]},{[key]:refs})))
+  for(const bad of [
+    doc(trace,undefined),doc(trace,{}),doc(trace,[]),doc(trace,null),
+    doc(trace,{[key]:refs,['__proto__']:refs}),doc(trace,{[key]:refs},'listItem'),
+    doc(trace,{[key]:[{...ref,node:crypto.randomUUID()},ref]}),
+    doc(trace,{[key]:[ref,{...ref,unexpected:1}]}),
+    doc(trace,{[key]:[ref,{...ref,branch:'outside'}]}),
+    doc(trace,{[key]:[ref,{...ref,revision:-1}]}),
+    ...[{original:42},{key:'constructor'},{key:crypto.randomUUID()},{chosen:[0,0]},
+      {chosen:[2]},{chosen:[0.5]},{chosen:[-1]},{chosen:['1']},{extra:true}]
+      .map(fields=>doc({...trace,...fields},{[key]:refs}))
+  ]) {
+    assert.throws(()=>validateSnapshot(pack(bad,valid)))
+    assert.throws(()=>validateSnapshot(pack(valid,bad)))
+  }
+})
+
 test('archive routes stay scoped, metadata omits content, save is append-only, and storage failures are recoverable',async()=>{
   let handler!:(request:Request)=>Promise<Response>
   let dispose!:()=>Promise<void>

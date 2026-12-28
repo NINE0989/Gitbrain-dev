@@ -21,13 +21,13 @@ export function validateLayout(root, cards) {
   check((uuid(root) || root === 'demo') && cards.length > 0 && cards.length <= 128)
   const ids = new Set()
   for (const card of cards) {
-    keys(card, 'id x y order width stack deleted deletedTitle collapsed folds parent quote branch turn title')
+    keys(card, 'id x y order width stack resting deleted deletedTitle collapsed folds parent quote branch turn title')
     check(!ids.has(card.id) && (ids.size ? uuid(card.id) && ids.has(card.parent) : card.id === root && !card.parent))
     check(Number.isFinite(card.x) && Number.isFinite(card.y) && Math.max(Math.abs(card.x), Math.abs(card.y)) < 1e6)
     optional(card, 'order turn', integer)
     optional(card, 'width', Number.isFinite)
     optional(card, 'title deletedTitle quote', text)
-    optional(card, 'stack deleted collapsed', x => typeof x === 'boolean')
+    optional(card, 'stack resting deleted collapsed', x => typeof x === 'boolean')
     optional(card, 'folds', strings)
     optional(card, 'branch', x => x === '' || uuid(x))
     ids.add(card.id)
@@ -35,10 +35,23 @@ export function validateLayout(root, cards) {
   return ids
 }
 
+// Matches the editor's Provenance extension. References are scoped to one
+// manuscript, not the latest version or another node with the same key.
+const traceBlocks = new Set(['paragraph','heading','blockquote','bulletList','orderedList','codeBlock','table'])
+function checkTrace(trace, materials) {
+  if (trace === null) return
+  keys(trace, 'key original chosen')
+  check(uuid(trace.key) && text(trace.original) && materials && Object.hasOwn(materials,trace.key))
+  const {chosen} = trace
+  const refs = materials[trace.key]
+  check(Array.isArray(chosen) && chosen.length <= refs.length &&
+    chosen.every(index => integer(index) && index < refs.length) && new Set(chosen).size === chosen.length)
+}
+
 // Accept the text editor's StarterKit and TableKit nodes. Images refer to
 // non-portable local blobs and must not be accepted as complete backups.
 // The panel also checks nesting against the editor's actual ProseMirror schema.
-function body(node, depth = 0) {
+function body(node, materials, depth = 0) {
   keys(node, 'type content attrs text marks')
   check(depth < 64 && (depth ? ['text','paragraph','heading','blockquote','bulletList','orderedList',
     'listItem','codeBlock','hardBreak','horizontalRule','table','tableRow','tableHeader','tableCell']
@@ -52,7 +65,11 @@ function body(node, depth = 0) {
     optional(attrs, 'colwidth', widths => widths === null ||
       Array.isArray(widths) && widths.length <= (attrs.colspan ?? 1) && widths.every(w => integer(w) && w <= 100000))
   } else if (node.attrs) {
-    keys(node.attrs, 'level language start type')
+    keys(node.attrs, 'level language start type trace')
+    if (node.attrs.trace !== undefined) {
+      check(traceBlocks.has(node.type))
+      checkTrace(node.attrs.trace, materials)
+    }
     optional(node.attrs, 'level', n => integer(n) && n >= 1 && n <= 6)
     optional(node.attrs, 'start', Number.isSafeInteger)
     optional(node.attrs, 'type language', x => x === null || text(x))
@@ -72,12 +89,20 @@ function body(node, depth = 0) {
   }
   if (node.content !== undefined) {
     check(Array.isArray(node.content))
-    for (const child of node.content) body(child, depth + 1)
+    for (const child of node.content) body(child, materials, depth + 1)
   }
 }
-function manuscript(row) {
+function manuscript(row, ids) {
   check(text(row.title))
-  body(row.body)
+  const {materials} = row
+  if (materials !== undefined) {
+    check(materials && typeof materials === 'object' && !Array.isArray(materials))
+    for (const [key,refs] of Object.entries(materials)) {
+      check(uuid(key) && Array.isArray(refs) && refs.length > 0)
+      for (const ref of refs) source(ref, ids, false)
+    }
+  }
+  body(row.body, materials)
   optional(row, 'directions', strings)
   optional(row, 'source', text)
 }
@@ -128,16 +153,16 @@ export function validateSnapshot(snapshot) {
       check(v.number === i + 1 && v.revision === String(i + 1) && text(v.text))
       optional(v, 'timestamp restoredFrom', integer)
       if (v.content !== undefined) {
-        keys(v.content, 'title body directions source')
-        manuscript(v.content)
+        keys(v.content, 'title body directions source materials')
+        manuscript(v.content, ids)
       }
       if (v.evidence !== undefined) evidence(v.evidence, ids)
     }
     if (draft !== undefined) {
-      keys(draft, 'title body directions source base restoredFrom evidence')
+      keys(draft, 'title body directions source materials base restoredFrom evidence')
       check(draft.base === versions.length)
       optional(draft, 'restoredFrom', integer)
-      manuscript(draft)
+      manuscript(draft, ids)
       evidence(draft.evidence, ids)
     }
     const branchIds = new Set()
