@@ -5,6 +5,9 @@ import type {Capture,WorkspaceBridge} from '@gitbrain/core/v1'
 import {localDocument,type Manuscript,type Evidence} from '../../store.ts'
 import {Overlay} from '../document/Panels.tsx'
 
+// Windows clipboard events can turn the protocol header's LF into CRLF.
+const windowsPrefix=prefix.replace('\n','\r\n')
+
 type Imported={content:Manuscript;markdown:string;evidence:Evidence[]}
 function material(value:Capture):Imported {
   const title=value.title || '外部摘录'
@@ -30,7 +33,8 @@ export function PasteBridge({topic='',snapshot=()=>[],create}:{
   useEffect(()=>{
     function paste(event:ClipboardEvent) {
       if (document.querySelector('dialog[open]')) return
-      const text=event.clipboardData?.getData('text/plain')
+      const raw=event.clipboardData?.getData('text/plain')
+      const text=raw?.startsWith(windowsPrefix) ? prefix+raw.slice(windowsPrefix.length) : raw
       if (!text?.startsWith(prefix)) return
       event.preventDefault()
       event.stopPropagation()
