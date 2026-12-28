@@ -7,7 +7,7 @@ import {recognize,record} from './audio.ts'
 type Phase='idle'|'reading'|'permission'|'recording'|'recognizing'
 export const defaultInstruction='请分析所附材料，整理其中的要点。'
 
-export function useMedia(field:RefObject<HTMLTextAreaElement|null>,write:Dispatch<SetStateAction<string>>,disabled=false,scope?:object) {
+export function useMedia(field:RefObject<HTMLTextAreaElement|null>,write:Dispatch<SetStateAction<string>>,disabled=false,scope?:object,onEdit?:()=>void) {
   const [files,setFiles]=useState<Attachment[]>([])
   const [phase,setPhase]=useState<Phase>('idle')
   const [seconds,setSeconds]=useState(0)
@@ -44,7 +44,10 @@ export function useMedia(field:RefObject<HTMLTextAreaElement|null>,write:Dispatc
       if (added) {
         setPhase('reading')
         const result=await attach(files,added)
-        if (!signal.aborted) setFiles(result)
+        if (!signal.aborted) {
+          onEdit?.()
+          setFiles(result)
+        }
       } else {
         setPhase('permission')
         const audio=await record(signal,stop=>{
@@ -54,7 +57,10 @@ export function useMedia(field:RefObject<HTMLTextAreaElement|null>,write:Dispatc
         signal.throwIfAborted()
         setPhase('recognizing')
         const text=await recognize(audio,signal)
-        if (!signal.aborted) write(previous=>previous+(previous && !/\s$/.test(previous)?' ':'')+text)
+        if (!signal.aborted) {
+          onEdit?.()
+          write(previous=>previous+(previous && !/\s$/.test(previous)?' ':'')+text)
+        }
       }
       if (!signal.aborted && (document.activeElement===document.body ||
           input.current?.parentElement?.contains(document.activeElement))) {
@@ -92,6 +98,7 @@ export function useMedia(field:RefObject<HTMLTextAreaElement|null>,write:Dispatc
       {file.kind==='image'?<img alt="" src={file.data}/>:<Icon name="page" size={16}/>}
       <span>{file.name}</span>
       <button disabled={busy || disabled} aria-label={'移除 '+file.name} onClick={()=>{
+        onEdit?.()
         setFiles(files.filter((_,index)=>index!==i))
         setError('')
       }}><Icon name="close" size={14}/></button>

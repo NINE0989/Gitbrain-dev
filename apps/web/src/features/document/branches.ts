@@ -3,12 +3,17 @@ import { Extension, type Editor, type EditorEvents } from '@tiptap/react'
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import type { Attachment, Branch, BranchMark } from '@gitbrain/runtime'
 import type { Scope } from './Manuscript.tsx'
 import type { Turn } from './context.ts'
 
 type Doc=Editor['state']['doc']
-type Job={anchor:Branch; controller:AbortController; input:string; quote:string; excerpt:string; error?:string}
-import type { Branch, BranchMark } from '@gitbrain/runtime'
+// Keep the retry inputs on the in-memory job. Never spread them into a Branch
+// (branches are persisted and can also be included in later model context).
+type Question={
+  input:string; quote:string; excerpt:string; turn:number; expand:boolean; files:Attachment[]
+}
+type Job=Question & {anchor:Branch; controller:AbortController; error?:string}
 export type { Branch } from '@gitbrain/runtime'
 
 const key = new PluginKey<DecorationSet>('gitbrain-branches')
@@ -24,7 +29,7 @@ export const BranchMarks=Extension.create({
           if (!rows) return marks.map(tr.mapping,tr.doc)
           return DecorationSet.create(tr.doc,rows.filter(b=>isActive(tr.doc,b)).map(b=>
             Decoration.inline(b.from,b.to,{class:'branch-mark'+(b.status?' branch-'+b.status:''),'data-branch':b.id,
-              'data-tone':b.mark?.tone??'yellow','data-mark':b.mark?.style??'fill',
+              'data-custom-mark':b.mark?'true':'false','data-tone':b.mark?.tone??'yellow','data-mark':b.mark?.style??'fill',
               'data-script':/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(b.text)?'cjk':'other',
               'aria-description':b.status==='pending'?'正在生成，点击查看':b.status==='failed'?'生成失败，点击重试':'打开局部分支'})))
         }
@@ -109,12 +114,12 @@ export function useBranches(editor:Editor,id:string) {
     tasks.current.delete(id)
     setJobs([...tasks.current.values()])
   }
-  function begin(scope:Scope,branch:Branch|undefined,input:string,quote:string,excerpt:string) {
+  function begin(scope:Scope,branch:Branch|undefined,question:Question) {
     const {from,to,text}=scope
     const anchor=branch ?? {id:crypto.randomUUID(),from,to,text,...context(scope.snapshot,from,to),turns:[],updated:Date.now()}
     const prior=tasks.current.get(anchor.id)
     if (prior && !prior.error) return
-    const job:Job={anchor,input,quote,excerpt,controller:new AbortController()}
+    const job:Job={...question,anchor,controller:new AbortController()}
     tasks.current.set(anchor.id,job)
     setJobs([...tasks.current.values()])
     return job

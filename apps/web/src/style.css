@@ -179,7 +179,11 @@ main:not(:has(.progress)) .prose:has(>p:only-child>br:only-child)::before { cont
 .compose .stop { background:var(--ink) }
 .compose .stop b { width:11px; height:11px; background:currentColor; border-radius:2px }
 .writing { color:var(--accent); font-size:var(--label-size); white-space:nowrap; padding-left:8px }
-.dock .request-error { margin:8px 10px 0; padding:6px 9px 6px 13px; color:#983b37; background:#fff3ee; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--label-size); border-radius:13px }
+.assist .waiting small { color:inherit; font-size:var(--label-size) }
+.assist .waiting .progress { padding-bottom:4px }
+.assist .request-error span,.dock .request-error span { overflow-wrap:anywhere }
+.assist .request-error button,.dock .request-error button { display:inline-flex; align-items:center; gap:5px; flex:none }
+.assist .request-error,.dock .request-error { margin:8px 10px 0; padding:6px 9px 6px 13px; color:#983b37; background:#fff3ee; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--label-size); border-radius:13px }
 .request-error button { font-weight:600; padding:4px 8px }
 .request-error button:hover:not(:disabled) { color:#8b332e; background:#f9dfd6 }
 .document-body { position:relative }
@@ -267,9 +271,7 @@ main:not(:has(.progress)) .prose:has(>p:only-child>br:only-child)::before { cont
 .assist .answer-actions { flex-wrap:wrap }
 .assist .answer-actions .danger:first-child { margin-right:auto; color:#87869b }
 button.danger:hover:not(:disabled),.assist .answer-actions .danger:first-child:hover { color:#b33344; background:#fff0f2 }
-.branch-empty { text-align:center; margin:32px auto; width:min(310px,95%); color:var(--gray) }
-.branch-empty svg { color:var(--accent) }
-.branch-empty h3 { margin:10px 0 5px; color:var(--ink) }
+.branch-list h3 {margin:22px 0 8px; font-size:var(--ui-size)}
 .branch-list>details { border-top:1px solid var(--rule); margin-top:12px }
 .branch-list summary { display:flex; align-items:center; gap:12px; padding:12px 0 }
 .branch-list summary::before { content:'›'; font-size:18px; color:var(--accent) }

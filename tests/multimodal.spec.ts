@@ -56,6 +56,87 @@ test('selection can ask with an image; local answer supports tables',async({page
   expect(body?.action).toBe('selection')
 })
 
+test('failed question restores files on reopen and releases them when the retried answer arrives',async({page})=>{
+  const calls:AssistInput[]=[]
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/assist',async route=>{
+    calls.push(route.request().postDataJSON())
+    if (calls.length===1) return route.fulfill({status:503,json:{error:'网络中断'}})
+    if (calls.length===2) await gate
+    await route.fulfill({json:{answer:'已收到材料'}})
+  })
+  await page.goto('/#demo')
+  const body=page.getByLabel('文稿正文')
+  await body.click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Shift+End')
+  const popup=page.getByRole('dialog',{name:'选区操作'})
+  const field=popup.getByLabel('指令')
+  const files=popup.locator('.attachment')
+  await popup.getByLabel('选择附件').setInputFiles([image,notes])
+  await expect(files).toHaveCount(2)
+  await field.fill('检查附件')
+  await field.press('Enter')
+  await expect(popup.getByRole('alert')).toContainText('网络中断')
+  const reopen=async()=>{
+    await popup.getByLabel('关闭',{exact:true}).click()
+    await body.locator('.branch-mark').first().click()
+    await expect(files).toHaveCount(2)
+    await expect(field).toHaveValue('检查附件')
+  }
+  try {
+    await reopen()
+    await popup.getByRole('button',{name:'重试'}).click()
+    await expect.poll(()=>calls.length).toBe(2)
+    await reopen()
+    expect(calls[0]?.attachments).toHaveLength(2)
+    expect(calls[1]?.attachments).toEqual(calls[0]?.attachments)
+    expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/本轮专用资料|base64/)
+  } finally {release()}
+  await expect(popup.locator('.response')).toContainText('已收到材料')
+  await expect(files).toHaveCount(0)
+  await expect(field).toHaveValue('')
+  await field.fill('再问一次')
+  await field.press('Enter')
+  await expect.poll(()=>calls.length).toBe(3)
+  expect(JSON.stringify(calls[2])).not.toMatch(/本轮专用资料|base64/)
+})
+
+test('other selections never inherit failed attachments and removing one prevents resending it',async({page})=>{
+  const sent:AssistInput[]=[]
+  await page.route('**/api/assist',route=>{
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({status:503,json:{error:'网络中断'}})
+  })
+  await page.goto('/#demo')
+  const body=page.getByLabel('文稿正文')
+  await body.click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Shift+End')
+  const popup=page.getByRole('dialog',{name:'选区操作'})
+  await popup.getByLabel('选择附件').setInputFiles([notes,image])
+  await expect(popup.locator('.attachment')).toHaveCount(2)
+  await popup.getByLabel('指令').fill('仅用于原句的问题')
+  await popup.getByLabel('指令').press('Enter')
+  await expect(popup.getByRole('alert')).toContainText('网络中断')
+  await popup.getByLabel('关闭',{exact:true}).click()
+  await body.locator('p').first().click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(popup).toBeVisible()
+  await expect(popup.locator('.attachment')).toHaveCount(0)
+  await expect(popup.getByLabel('指令')).toHaveValue('')
+  await popup.getByLabel('关闭',{exact:true}).click()
+  await body.locator('.branch-mark').first().click()
+  await expect(popup.getByLabel('指令')).toHaveValue('仅用于原句的问题')
+  await popup.getByLabel('移除 附件.md').click()
+  await expect(popup.getByRole('alert')).toHaveCount(0)
+  await popup.getByLabel('指令').press('Enter')
+  await expect.poll(()=>sent.length).toBe(2)
+  expect(sent[1]?.attachments?.map(f=>f.name)).toEqual(['截图.png'])
+})
+
 test('microphone cancel stops without uploading; stop submits PCM and only fills the draft',async({page})=>{
   await page.addInitScript(()=>{
     navigator.mediaDevices.getUserMedia=async()=>{

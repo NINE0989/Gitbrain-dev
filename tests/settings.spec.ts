@@ -56,7 +56,7 @@ test('heading marker, math titles, promotion, collapse and original branch survi
   await page.keyboard.press('Enter')
   await page.getByRole('button',{name:'展开为节点'}).click()
   await expect(child.locator('.title-rendered .katex')).toBeVisible()
-  await expect(child.locator('.grip .katex')).toBeVisible()
+  await expect(child.locator('.node-citation .katex')).toBeVisible()
   await expect(child.locator('.prose .katex')).toBeVisible()
   await expect(root.locator('.branch-mark').first()).toBeVisible()
   await page.screenshot({path:test.info().outputPath('promoted.png'),animations:'disabled'})

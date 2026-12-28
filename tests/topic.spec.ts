@@ -1,6 +1,24 @@
 import { arrange } from '../packages/runtime/src/relevance.ts'
 import { test, expect } from '@playwright/test'
 
+test('continuation ignores IME confirmation and repeated Enter while ordinary Enter sends once',async({page})=>{
+  const sent:string[]=[]
+  await page.route('**/api/assist',route=>{
+    sent.push(route.request().postDataJSON().instruction)
+    return route.fulfill({contentType:'application/x-ndjson',body:'{"delta":"写入成功"}\n{"done":true}\n'})
+  })
+  await page.goto('/#demo')
+  const field=page.getByLabel('继续话题')
+  await field.fill('补充计算过程')
+  for(const modifier of [{keyCode:229},{isComposing:true},{repeat:true}]){
+    await field.dispatchEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true,...modifier})
+    await expect(field).toHaveValue('补充计算过程')
+  }
+  await field.press('Enter')
+  await expect(page.getByLabel('文稿正文')).toContainText('写入成功')
+  expect(sent).toEqual(['补充计算过程'])
+})
+
 test('open a topic, write Markdown, continue after reading, and reopen without replay', async ({ page }) => {
   const sent: {action:string;query:{passages:{text:string}[]}}[] = []
   await page.route('**/api/assist',route=>{

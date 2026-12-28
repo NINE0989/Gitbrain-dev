@@ -20,6 +20,24 @@ import { WritingProgress } from './Writer.tsx'
 import {useMedia} from '../media/useMedia.tsx'
 import type { Fork } from '../../Board.tsx'
 
+const hintKey='gitbrain:hint:background-question:1'
+let shownInTab=false
+
+// Mount only while a question is pending. Reopening the same job is not a
+// second first use. Browsers that block storage still get one hint per page.
+function BackgroundHint() {
+  const [show]=useState(()=>{
+    if (shownInTab) return false
+    try { return !localStorage.getItem(hintKey) } catch { return true }
+  })
+  useLayoutEffect(()=>{
+    if (!show) return
+    shownInTab=true
+    try { localStorage.setItem(hintKey,'1') } catch { /* in-memory fallback */ }
+  },[show])
+  return show?<small>收起后继续生成，点击正文高亮可查看。</small>:null
+}
+
 type Props = {
   converge:(instruction:string,turn?:number,quote?:string)=>void
   reviewing:boolean
@@ -37,7 +55,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
   const [excerpt,setExcerpt]=useState(job?.excerpt ?? '')
   const pending=branch?.status==='pending'
   const field=useRef<HTMLTextAreaElement>(null)
-  const media=useMedia(field,setInput,pending,scope)
+  const media=useMedia(field,setInput,pending,scope,discardRetry)
   const asking=!!(quote || input.trim() || media.files.length)
   const [error,setError]=useState('')
   const [index,setIndex]=useState<number>()
@@ -58,29 +76,40 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
     if (branch) tasks.stop(branch.id)
     setError('')
   }
+  function discardRetry() {
+    if (job?.error) stop()
+  }
   function select(i?:number) {
     setQuote('')
+    setExcerpt('')
     setIndex(i)
     setEdit(undefined)
     setDeleting(false)
   }
+  const previousJob=useRef(job)
   useLayoutEffect(()=>{
     visible.current=scope
-    select()
-    if (job || waiting.current) setInput(job?.input ?? '')
+    select(job?.turn)
+    // Let an unsent question follow a corrected selection. A submitted
+    // question and its attachments belong only to the original highlight.
+    if (job || previousJob.current) setInput(job?.input ?? '')
     setQuote(job?.quote ?? '')
     setExcerpt(job?.excerpt ?? '')
+    media.setFiles(job?.files ?? [])
     setError('')
     return ()=>{visible.current=null}
   },[scope])
-  const waiting=useRef(pending)
+  // A response may finish after the original popover was closed and reopened.
+  // Clear the restored fields only on success, not when typing cancels a job.
   useLayoutEffect(()=>{
-    if (waiting.current && !pending && turn && !job?.error) {
+    const prior=previousJob.current
+    previousJob.current=job
+    if (prior && !prior.error && !job && branch?.id===prior.anchor.id && turns.length>prior.anchor.turns.length) {
       select()
       setInput('')
+      media.setFiles([])
     }
-    waiting.current=pending
-  },[pending])
+  },[job,branch?.id,turns.length])
   useEffect(()=>{
     function outside(e:PointerEvent) {
       if (e.target instanceof Element && e.target.closest('dialog[open]')) return
@@ -125,13 +154,13 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
       directions:conversation.slice(-3).map(t=>t.question)}
     fork({quote:scope.text,branch:branch.id,turn:conversation.length-1,content,markdown},visible.current!==scope)
   }
-  async function submit(expand=false) {
+  async function submit(expand=job?.error ? job.expand : false) {
     if (pending || media.busy || editor.state.doc!==scope.snapshot || editor.view.composing) return
     const instruction=input.trim() || (media.files.length?'请结合附件和上下文解释选中的内容。':'请结合上下文，进一步解释选中的内容。')
     const query=currentQuery(editor.state.doc,title,directions,scope)
     const context=quote ? [{label:'回答中选中的文字',text:quote},{label:'原文选区',text:scope.text},
       {label:'所选回答片段',text:excerpt}] : []
-    const task=tasks.begin(scope,branch,input,quote,excerpt)
+    const task=tasks.begin(scope,branch,{input,quote,excerpt,expand,turn:current,files:media.files})
     if (!task) return
     const request=task.controller
     setError('')
@@ -144,11 +173,8 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
       const next={question:instruction,answer,quote:quote || undefined}
       tasks.remember(scope,next,task.anchor.id)
       tasks.finish(task)
-      if (visible.current===scope) media.setFiles([])
       if (expand) { promote([...turns,next]); return }
       if (visible.current===scope) {
-        select()
-        setInput('')
         field.current?.focus({preventScroll:true})
       }
     } catch (error) {
@@ -162,9 +188,9 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
         <Icon name={turn?'branch':'spark'} size={15}/>
         <blockquote><QuotePreview text={scope.text} scope={scope}/></blockquote>
         {turns.length>1 && <>
-          <button disabled={!current || pending} aria-label="上一轮" onClick={()=>select(current-1)}>‹</button>
+          <button disabled={!current || pending} aria-label="上一轮" onClick={()=>{discardRetry();select(current-1)}}>‹</button>
           <small>{current+1} / {turns.length}</small>
-          <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>select(current+1)}>›</button>
+          <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>{discardRetry();select(current+1)}}>›</button>
         </>}
         {inDsh && !pending && <DshDraft text={quote||scope.text} answer={answer}/>}
         <button disabled={reviewing || pending || edit!==undefined} aria-label="关联知识点" title="关联知识点" onClick={()=>{
@@ -173,7 +199,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
         }}><Icon name="links" size={16}/>关联</button>
         <button disabled={pending || edit!==undefined || reviewing || media.busy || !!media.files.length} aria-label="局部收束" title="按下方输入整理选区和截至本轮的问答，先预览再替换"
           onClick={()=>converge(input,turn?current:undefined,quote)}><Icon name="converge" size={15}/>收束</button>
-        <button aria-label="关闭" onClick={close}><Icon name="close" size={15}/></button>
+        <button aria-label="关闭" title={pending ? "收起，继续后台追问" : "关闭 (Esc)"} onClick={close}><Icon name="close" size={15}/></button>
       </div>
       {branch && turn && <>
         <div className="response" key={current}>
@@ -181,6 +207,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           <div className="branch-question"><QuotePreview text={turn.question}/></div>
           {edit===undefined ? <Answer value={turn.answer} quote={(text,nearby)=>{
               if (pending) return
+              if (text!==quote) discardRetry()
               setQuote(text)
               setExcerpt(nearby)
               if (text) field.current?.focus({preventScroll:true})
@@ -201,10 +228,10 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           </>}
         </div>}
       </>}
-      {pending && <div role="status" className="waiting"><WritingProgress writing={false}/></div>}
+      {pending && <div role="status" className="waiting"><WritingProgress writing={false}/><BackgroundHint key={branch.id}/></div>}
       {quote && <div className="line fork-quote">
         <Icon name="branch" size={15}/>追问<span><QuotePreview text={quote}/></span>
-        <button aria-label="取消引用" disabled={pending} onClick={()=>setQuote('')}><Icon name="close" size={14}/></button>
+        <button aria-label="取消引用" disabled={pending} onClick={()=>{discardRetry();setQuote('');setExcerpt('')}}><Icon name="close" size={14}/></button>
       </div>}
       {media.shelf}
       <textarea aria-label="指令" ref={field} rows={1} value={input} onPaste={media.paste}
@@ -220,7 +247,13 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           }
         }}
         onChange={e=>{stop();setInput(e.target.value)}}/>
-      {(error || job?.error) && <p role="alert">{error || job?.error}</p>}
+      {error && <p role="alert">{error}</p>}
+      {job?.error && <div className="request-error" role="alert">
+        <span>追问失败 · {job.error}</span>
+        <button disabled={media.busy} title={job.expand?'重试并展开为节点 (Enter)':'重试 (Enter)'} onClick={()=>void submit()}>
+          <Icon name="retry" size={15}/>重试
+        </button>
+      </div>}
       <div className="line bottom">
         {!pending && media.buttons}
         {!pending && !input.trim() && !media.busy && <small className="explain-tip"><kbd>Enter ↵</kbd> {quote?'解释引用':'直接解释选文'}</small>}
@@ -228,8 +261,8 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           disabled={media.busy} onClick={()=>asking ? void submit(true) : promote(turns)}
           title="将本分支全部问答复制到右侧，保留原文高亮"><Icon name="branch" size={16}/>
           {asking ? '追问并展开' : '展开为节点'}</button>}
-        {pending ? <button onClick={stop}>停止生成</button> :
-          <button className="primary" disabled={media.busy} aria-label="发送" title={input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
+        {pending ? <button onClick={stop}><Icon name="square" size={14}/>停止生成</button> :
+          <button className="primary" disabled={media.busy} aria-label="发送" title={job?.error && job.expand?'重试并展开为节点 (Enter)':input.trim() ? '发送 (Enter)' : '解释选文 (Enter)'}
             onClick={()=>void submit()}><Icon name="arrow" size={17}/></button>}
       </div>
     </div>
