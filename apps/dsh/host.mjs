@@ -1,3 +1,4 @@
+import { updateHandler } from './updates.mjs'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -93,6 +94,8 @@ export function apply(ctx){
     }}))
   }
   registerArchive(ctx,route)
+  const meta=JSON.parse(readFileSync(new URL(/* @vite-ignore */ './package.json',import.meta.url),'utf8'))
+  route('updates','GET',updateHandler(meta.version))
   route('assist','POST',req=>generate(ctx,req))
   route('model','GET',()=>{
     const {provider,model}=ctx.agentDefaultModel.currentSelection()

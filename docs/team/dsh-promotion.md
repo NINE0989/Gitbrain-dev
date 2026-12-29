@@ -8,13 +8,13 @@
 
 ## 安装指引
 
-[打开预发布下载页](https://github.com/NINE0989/Gitbrain-dev/releases/tag/dsh-v0.3.2)。在 dsh「插件 → 添加插件」上方粘贴下行网址，保留内置安装源。核对名称、版本后安装并立即启用。使用真实模型可能计费。网络不便时可提前转发主 ZIP，完整解压后打开 Install.html。
+[打开预发布下载页](https://github.com/NINE0989/Gitbrain-dev/releases/tag/dsh-v0.3.3)。在 dsh「插件 → 添加插件」上方粘贴下行网址，保留内置安装源。核对名称、版本后安装并立即启用。使用真实模型可能计费。网络不便时可提前转发主 ZIP，完整解压后打开 Install.html。
 
-    https://github.com/NINE0989/Gitbrain-dev/releases/download/dsh-v0.3.2/dsh-gitbrain-0.3.2.tgz
+    https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/dsh-dist/dsh-gitbrain.tgz
 
 ## 现场演示　先改一句
 
-在装有 dsh 的 Windows 电脑上完整解压附加试用包 GitBrain-dsh-0.3.2-trial.zip，运行 `start.cmd`。演示使用本地预设回答，适合给全组展示相同的修改。改用 `start-live.cmd` 时需在独立 dsh 配置中设置模型，回复可能不同，生成可能计费。
+在装有 dsh 的 Windows 电脑上完整解压附加试用包 GitBrain-dsh-0.3.3-trial.zip，运行 `start.cmd`。演示使用本地预设回答，适合给全组展示相同的修改。改用 `start-live.cmd` 时需在独立 dsh 配置中设置模型，回复可能不同，生成可能计费。
 
 | 操作 | 请观众检查 |
 | --- | --- |
@@ -36,3 +36,20 @@
 ## 物料复现
 
 按[插件说明](../../apps/dsh/README.md#源码复现)运行构建和深色宿主验证，再执行 `node apps/dsh/promo/build.mjs`。输出的单文件演示页与长图在 `apps/dsh/dist/promo/`。演示页随窗口调整，支持用键盘操作。两条 PR 合入后再构建即可得到图中的新版首页。
+
+## 维护固定安装地址
+
+新版以 `dsh-vX.Y.Z` 独立预发布。先完成宿主实测，再上传带版本的 TGZ、两个 ZIP 与 SHA256SUMS.txt。保持仓库本地 Git 身份为 GitHub 昵称及 noreply 邮箱。发布人员在构建同一 TGZ 的工作树根目录执行以下两步。
+
+```sh
+node apps/dsh/publish-channel.mjs --check
+node apps/dsh/publish-channel.mjs --publish
+```
+
+脚本校验公开附件摘要，单次提交同时更新 `dsh-dist` 的安装包和 `latest.json`，拒绝回退或覆盖同一版本。该分支独立于团队 Web 和其他插件。单独上传 GitHub Release 不会切换固定地址。CDN 可能缓存几分钟，升级提醒里提供版本专属安装链接。旧版保持独立可下载。
+
+使用 `node apps/dsh/verify.mjs --live --test-updates` 在隔离宿主内模拟新版、断网和忽略提醒。对外发布后用以下命令验证真实地址、安装包 SHA-512、版本检查、卸载与重装。
+
+```sh
+node apps/dsh/install-check.mjs --reinstall --url=https://raw.githubusercontent.com/NINE0989/Gitbrain-dev/dsh-dist/dsh-gitbrain.tgz
+```

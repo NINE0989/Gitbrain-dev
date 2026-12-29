@@ -1,7 +1,7 @@
 // Launch only the isolated trial. Never reuse normal dsh sessions or credentials.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,writeFileSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {chromium,expect} from '@playwright/test'
 
@@ -90,6 +90,16 @@ try{
   page.on('pageerror',e=>{errors.push(clean(e.message));console.log('pageerror',clean(e.message))})
   page.on('console',m=>{if(m.type()==='error')console.log(clean(m.text()))})
   page.on('response',r=>{if(r.url().endsWith('/assist'))assists.push(r.status());if(r.url().endsWith('/api/assist'))errors.push('Unexpected Web assist');if(r.status()>=400)console.log(r.status(),clean(r.url()))})
+  const simulateUpdate=live && process.argv.includes('--test-updates')
+  let updateHits=0
+  if(simulateUpdate){
+    await page.route('**/api/gitbrain/updates',async route=>{
+      updateHits++
+      const current=JSON.parse(readFileSync(new URL('./plugin/package.json',import.meta.url),'utf8')).version
+      await route.fulfill({json:updateHits===2?{current,error:'offline'}:
+        {current,available:updateHits===1,latest:updateHits===1?'1.2.10':current}})
+    })
+  }
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await btn('继续',page).click({timeout:15000}).catch(()=>{})
   const input=page.locator('[data-composer-input][contenteditable=true]').first()
@@ -120,6 +130,44 @@ try{
   async function menu(){if(!await btn('收起侧边栏').isVisible())await btn('打开侧边栏').click()}
   async function settings(){await menu();await btn('设置').click()}
   if(live){
+    if(simulateUpdate){
+      const notice=frame.getByLabel('插件更新提醒')
+      await expect(notice).toContainText('1.2.10')
+      await btn('如何升级').click()
+      await expect(notice.getByRole('link')).toHaveAttribute('href','https://github.com/NINE0989/Gitbrain-dev/releases/tag/dsh-v1.2.10')
+      await shot('update-notice')
+      await page.setViewportSize({width:390,height:844})
+      await expect(btn('复制升级链接')).toBeInViewport()
+      await shot('update-narrow')
+      await page.setViewportSize({width:1440,height:900})
+      await btn('忽略此版本').click()
+      await expect(notice).toHaveCount(0)
+      await settings()
+      await btn('插件更新').click()
+      const updates=frame.locator('.gb-updates')
+      await expect(updates).toContainText('发现新版本')
+      await shot('update-settings')
+      await btn('立即检查').click()
+      await expect(updates).toContainText('暂时无法检查')
+      await btn('立即检查').click()
+      await expect(updates).toContainText('当前已是最新版')
+      await frame.getByLabel('自动检查更新').uncheck()
+      await btn('关闭').click()
+      await btn('去聊天选文').click()
+      await open.click()
+      await prompt.waitFor()
+      await settings()
+      await btn('插件更新').click()
+      const auto=frame.getByLabel('自动检查更新')
+      await expect(auto).not.toBeChecked()
+      await page.evaluate(()=>localStorage.setItem('gitbrain:plugin-updates:1:auto','on'))
+      await expect(auto).toBeChecked()
+      await page.evaluate(()=>localStorage.setItem('gitbrain:plugin-updates:1:auto','off'))
+      await expect(auto).not.toBeChecked()
+      await btn('关闭').click()
+      expect(updateHits).toBe(3)
+      console.log('Update notice, mobile, dismiss, offline, retry and opt-out verified')
+    }
     // Never send a paid request in this test.
     await shot('live-home')
     await btn('空白写作').click()

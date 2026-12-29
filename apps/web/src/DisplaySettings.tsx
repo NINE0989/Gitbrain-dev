@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { IntelligenceSettings } from './features/intelligence/Settings.tsx'
 import { ModelSettings } from './ModelSettings.tsx'
 import { inDsh } from './adapters/dsh.ts'
+import { UpdateSettings } from './adapters/Updates.tsx'
 import { DshSettings } from './adapters/DshSettings.tsx'
 import { Archive } from './adapters/Archive.tsx'
 import { Icon } from './icons.tsx'
@@ -37,7 +38,7 @@ function SizeControl({name,value,max,change}:{
 export function DisplaySettings({onOpen}:{onOpen?:()=>void}) {
   const [sizes,setSizes]=useState(readSizes)
   const [open,setOpen]=useState(false)
-  const [tab,setTab]=useState<'display'|'model'|'intelligence'|'archive'>('display')
+  const [tab,setTab]=useState<'display'|'model'|'intelligence'|'archive'|'updates'>('display')
   const [failed,setFailed]=useState(false)
   useLayoutEffect(()=>{
     const style=document.documentElement.style
@@ -67,9 +68,10 @@ export function DisplaySettings({onOpen}:{onOpen?:()=>void}) {
         <button aria-pressed={tab==='display'} onClick={()=>setTab('display')}><Icon name="sliders"/>显示设置</button>
         <button aria-pressed={tab==='model'} onClick={()=>setTab('model')}><Icon name="layers"/>模型配置</button>
         {inDsh && <button aria-pressed={tab==='archive'} onClick={()=>setTab('archive')}><Icon name="save"/>画布备份</button>}
+        {inDsh && <button aria-pressed={tab==='updates'} onClick={()=>setTab('updates')}><Icon name="history"/>插件更新</button>}
         {!inDsh && <button aria-pressed={tab==='intelligence'} onClick={()=>setTab('intelligence')}><Icon name="spark"/>智能辅助</button>}
       </nav>
-      {tab==='archive'?<Archive topic={location.hash.slice(1)} onOpen={close}/> : tab==='intelligence' ? <IntelligenceSettings/> : tab==='model' ? (inDsh?<DshSettings/>:<ModelSettings/>) : <div className="display-settings">
+      {tab==='updates'?<UpdateSettings/>:tab==='archive'?<Archive topic={location.hash.slice(1)} onOpen={close}/> : tab==='intelligence' ? <IntelligenceSettings/> : tab==='model' ? (inDsh?<DshSettings/>:<ModelSettings/>) : <div className="display-settings">
         <div className="type-preview">
           <strong>从一个问题开始</strong>
           <p>选中文字，按 <mark>Enter</mark> 即可查看解释。</p>

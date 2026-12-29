@@ -1,3 +1,4 @@
+import {UpdateCenter} from './adapters/Updates.tsx'
 import type { Version } from './store.ts'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -482,4 +483,4 @@ function NodeEditor({ id, synthesis, parent, origin, citation, inspect, reveal, 
 }
 
 const root = createRoot(document.getElementById('root')!)
-root.render(<Topics>{workspace=><Board key={workspace.id} root={workspace} render={props=><NodeEditor {...props}/>}/>}</Topics>)
+root.render(<UpdateCenter><Topics>{workspace=><Board key={workspace.id} root={workspace} render={props=><NodeEditor {...props}/>}/>}</Topics></UpdateCenter>)

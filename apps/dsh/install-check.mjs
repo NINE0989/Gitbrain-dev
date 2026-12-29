@@ -1,5 +1,5 @@
 // Exercise the normal plugin manager with the local ZIP or a trusted, public
-// --url=https://.../dsh-gitbrain-0.3.2.tgz. Keep the exact release tarball
+// --url=https://.../dsh-gitbrain-0.3.3.tgz. Keep the exact release tarball
 // in dist/ to verify pnpm's integrity record before enabling the plugin.
 // Local HTTP is for tests only.
 // --reinstall moves the local folder or uses the same public tarball again.
@@ -61,7 +61,8 @@ function run(...args){
 }
 const runtime=run('--version').trim()
 console.log('dsh',runtime)
-expect(meta.engines.dsh.split(' || ')).toContain(runtime)
+// Exercise the actual manager's engines.dsh resolver, including prereleases.
+console.log('Plugin requires',meta.engines.dsh)
 run('--profile',profile,'--from-default-profile','web','--dump-config')
 expect(manifest().dependencies?.[meta.name]).toBeUndefined()
 // A Web profile without an account can start without any workspace.
@@ -95,6 +96,7 @@ function confirmPackage(){
   const file=join(config,'node_modules',meta.name,'package.json')
   if(!existsSync(file))throw Error('No installed package with the expected name')
   const found=JSON.parse(readFileSync(file,'utf8'))
+  expect(found.engines?.dsh).toBe(meta.engines.dsh)
   if(found.name!==meta.name || found.version!==meta.version)throw Error('Unexpected installed identity or version')
   if(remote){
     if(manifest().dependencies[meta.name]!==remote)throw Error('Installed source differs from the requested URL')
@@ -187,15 +189,31 @@ try{
   await shot('installed')
   console.log('Install ms',Math.round(performance.now()-start))
   await result.click()
-  await button('GitBrain').waitFor({timeout:45000})
+  async function openPanel(){
+    // 0.4 also lists the plugin in the manager with the same accessible name.
+    const sidebar=page.getByText('GitBrain',{exact:true}).first()
+    await expect.poll(async()=> (await sidebar.boundingBox())?.x??1440,{timeout:35000}).toBeLessThan(280)
+    await sidebar.click()
+    await page.frameLocator('iframe[title=GitBrain]').locator('body').waitFor({timeout:12000})
+  }
   await page.keyboard.press('Escape')
-  await button('GitBrain').click()
+  await openPanel()
   const frame=page.frameLocator('iframe[title=GitBrain]')
   await frame.getByLabel('开启话题').waitFor()
   await shot('home')
   expect(manifest().dsh.profile.bundles).toContain(meta.name)
   expect(existsSync(join(config,'node_modules',meta.name,'package.json'))).toBe(true)
   console.log('Enabled, panel ready:',meta.name,meta.version,remote?'from '+new URL(remote).host:'from extracted folder')
+  if(remote){
+    await frame.getByRole('button',{name:'打开侧边栏'}).first().click()
+    await frame.getByRole('button',{name:'设置',exact:true}).first().click()
+    await frame.getByRole('button',{name:'插件更新'}).click()
+    const updates=frame.locator('.gb-updates')
+    await expect(updates).toContainText('当前已是最新版',{timeout:20000})
+    await shot('updates')
+    await frame.getByRole('button',{name:'关闭',exact:true}).click()
+    console.log('Public version check succeeded')
+  }
   if(process.argv.includes('--reinstall')){
     const saved = '在新目录安装后应能找回这份文稿。'
     await frame.getByRole('button',{name:'空白写作',exact:true}).click()
@@ -204,9 +222,17 @@ try{
     await expect(frame.getByRole('button',{name:'版本历史'}).first()).toContainText('v2')
     await frame.getByRole('button',{name:'返回 dsh 聊天',exact:true}).first().click()
     await button('插件').click()
-    await page.getByText('GitBrain',{exact:true}).last().click()
+    await page.getByText('GitBrain',{exact:true}).nth(1).click()
+    if(runtime.startsWith('0.4.')){
+      const disable=page.getByText('停用插件',{exact:true}).first()
+      await disable.waitFor()
+      const menu=disable.locator('xpath=following::button[1]')
+      console.log('Manager menu:',await menu.getAttribute('aria-label'))
+      await menu.click()
+      await page.getByText(/^卸载/).last().waitFor()
+    }
     await shot('details')
-    await page.getByRole('button',{name:/^卸载/}).last().click()
+    await page.getByText(/^卸载/).last().click()
     await page.getByRole('button',{name:'卸载',exact:true}).last().click()
     await expect.poll(()=>manifest().dependencies?.[meta.name],{timeout:45000}).toBeUndefined()
     await page.keyboard.press('Escape')
@@ -219,7 +245,7 @@ try{
     await button('安装').click()
     const reinstalled=await waitForInstallation()
     await reinstalled.click()
-    await button('GitBrain').click({timeout:45000})
+    await openPanel()
     if(!await frame.locator('.paper.root .prose').isVisible()) {
       await frame.locator('.paper.root .prose,.gb-continue').first().waitFor()
       if(await frame.locator('.gb-continue').isVisible()) await frame.locator('.gb-continue').click()
@@ -230,7 +256,7 @@ try{
   }
 }catch(error){
   if(page){
-    if(!remote)await shot('failure').catch(()=>{})
+    await shot('failure').catch(()=>{})
     const details=await page.locator('body').innerText({timeout:1000}).catch(()=>'')
     const summary=details.match(/插件安装失败|无法连接插件源|未找到相关插件|版本不兼容|插件安装中|已安装|立即启用|未找到插件|正在检查|安装完成|启用失败/g)
     console.error('Last installer state:',summary?.at(-1)??'unknown')

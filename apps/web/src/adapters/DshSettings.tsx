@@ -1,3 +1,4 @@
+import {currentVersion} from './Updates.tsx'
 import {useEffect,useRef,useState} from 'react'
 // Keep primary navigation and save available in a narrow host pane.
 export function ToolbarSwitch(){
@@ -45,7 +46,7 @@ export function DshSettings(){
     {trial?<p>当前为独立试用配置，回答来自预设案例。请勿登录、修改模型或输入个人资料。需要实际写作时，在常用 dsh 中安装插件。</p>:<p>在 dsh 设置中切换默认模型。起稿、续写、追问、收束和主动选择「模型判断」会发送所需文稿片段，可能计费。此面板不使用聊天工具或联网搜索。</p>}
     <p>文稿和版本保存在当前浏览器及 dsh 地址下。换设备、地址或清理站点数据前，请先导出重要文稿。</p>
     <details className="gb-credits">
-      <summary>关于 GitBrain · 0.3.2</summary>
+      <summary>关于 GitBrain · {currentVersion}</summary>
       <p>© GitBrain 项目组 · 网络应用开发第四组<br/>NINE0989 牵头设计与 Web 本体开发。cxy5721 负责节点排布，Reaor 负责 dsh 与首页，Unburnt 负责 ChatGPT 方向与编辑器。</p>
       <p>欢迎学习和演示。引用时请注明作者与原项目，改编分发或商用请先联系项目组。</p>
       <a href="https://github.com/NINE0989/Gitbrain-dev" target="_blank" rel="noopener noreferrer">项目与贡献记录 ↗</a>

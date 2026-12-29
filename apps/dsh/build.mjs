@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 process.chdir(import.meta.dirname)
+const pkg=JSON.parse(await readFile('plugin/package.json','utf8'))
 const out=resolve('dist/package')
 const web=resolve(out,'web')
 const common={configFile:false,envDir:false,publicDir:false,logLevel:'warn'}
@@ -37,7 +38,7 @@ await build({...common,root:resolve('../web'),base:'./',worker:{format:'es'},
       if(imports.length) return "import {"+imports.join(',')+"} from 'gitbrain:panel-storage'\n"+code
     }
   },{name:'dsh-panel',
-    transformIndexHtml(html){return html.replace(/<link\s+rel="icon"[^>]*>/,'').replace('<html ', '<html data-dsh="true" ')}
+    transformIndexHtml(html){return html.replace(/<link\s+rel="icon"[^>]*>/,'').replace('<html ', '<html data-dsh="true" data-gb-version="'+pkg.version+'" ')}
   }],
   build:{license:{fileName:"assets/THIRD-PARTY.txt"},outDir:web,emptyOutDir:true,chunkSizeWarningLimit:1500}})
 await cp('../web/public/fonts',resolve(web,'fonts'),{recursive:true})
@@ -49,7 +50,6 @@ for(const [entry,name,format] of [['host.mjs','index','es'],['client.mjs','clien
     rolldownOptions:{external:/^node:/},
     lib:{name:'GitBrain',entry:resolve(entry),formats:[format],fileName:()=>name+'.js'}}})
 }
-const pkg=JSON.parse(await readFile('plugin/package.json','utf8'))
 const args=['pack','--silent','--ignore-scripts','--pack-destination','..']
 if(process.platform==='win32') execFileSync('cmd.exe',['/d','/c','npm.cmd',...args],{cwd:out})
 else execFileSync('npm',args,{cwd:out})

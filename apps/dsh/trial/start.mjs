@@ -13,7 +13,7 @@ const webPort = live ? 54882 : 54880
 const modelPort = 54881
 const profile = live ? 'gb-live' : 'gb-trial'
 const plugin = 'dsh-gitbrain'
-const version = '0.3.2'
+const version = '0.3.3'
 const archive = plugin + '-' + version + '.tgz'
 const key = randomUUID()
 const mock = live ? null : exampleServer(key)
@@ -49,7 +49,7 @@ function locateDSH() {
       return { exe, bin: join(asar, 'dsh', 'node_modules', '@deepseek-ai', ...pkg) }
     }
   }
-  throw Error('未找到 DeepSeek Harness。请按 README 设置 GITBRAIN_DSH_DIR，指向 0.3.0-rc.5 或 rc.4 安装目录。')
+  throw Error('未找到 DeepSeek Harness。请按 README 设置 GITBRAIN_DSH_DIR，指向兼容的 dsh 安装目录。')
 }
 
 function launch(browserDir, url) {
@@ -61,6 +61,15 @@ function launch(browserDir, url) {
     { detached: true, stdio: 'ignore' })
   browser.once('error', show)
   browser.unref()
+}
+
+// Trial ZIPs have no dependencies. Preflight official stable / RC builds only.
+// The manager also checks the packaged engines.dsh range on installation.
+export function supportsTrial(runtime) {
+  const match = /^0\.([34])\.(0|[1-9]\d*)(?:-rc\.(0|[1-9]\d*))?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$/.exec(runtime)
+  if (!match) return false
+  const [, minor, patch, rc] = match
+  return patch !== '0' || rc === undefined || Number(rc) >= (minor === '3' ? 4 : 1)
 }
 
 async function main() {
@@ -141,8 +150,8 @@ async function main() {
 
   console.log('\nGitBrain × dsh   /   '+(live?'独立工作区 · 真实模型':'本地示例')+'\n' + root)
   const runtime = await run(['--version'])
-  if (!['0.3.0-rc.4','0.3.0-rc.5'].includes(runtime))
-    throw Error('当前 dsh 版本与试用包不匹配。请使用 0.3.0-rc.5 或 rc.4，已停止安装。')
+  if (!supportsTrial(runtime))
+    throw Error('当前 dsh '+runtime+' 与试用包不匹配。请使用 0.3 系列（从 0.3.0-rc.4 起）或 0.4 系列（从 0.4.0-rc.1 起）的正式版或候选版。')
   const manifest = join(home, 'profiles', profile, 'package.json')
   if (!existsSync(dirname(manifest))) {
     console.log('正在初始化独立配置…')
@@ -186,8 +195,10 @@ async function main() {
   console.log('本次运行已结束。再次打开可继续。')
 }
 
-for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) process.once(signal, stop)
-process.once('exit', stop)
-try { await main() }
-catch (error) { console.error(error.message); process.exitCode = 1 }
-finally { stop() }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) process.once(signal, stop)
+  process.once('exit', stop)
+  try { await main() }
+  catch (error) { console.error(error.message); process.exitCode = 1 }
+  finally { stop() }
+}
