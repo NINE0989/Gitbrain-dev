@@ -21,6 +21,8 @@ import {useConvergence} from './features/convergence/Converge.tsx'
 import {NodeId, Surfaces, type Registry} from './features/convergence/surfaces.ts'
 import type {Evidence} from './store.ts'
 import { TopicContext } from './features/intelligence/client.ts'
+import { registerArchiveView } from './adapters/Archive.tsx'
+import { previousView,rememberView,inDsh } from './adapters/dsh.ts'
 
 import {boxBetween,duration,easing,intersecting,motion,renderer,tween,type Point,type Position} from './canvasMotion.ts'
 export type Fork = { evidence?:Evidence[]; quote:string; branch:string; turn:number; content:Manuscript; markdown:string }
@@ -78,7 +80,7 @@ function readCards(prefix:string,id:string) {
 function dimensions() {
   const width=document.getElementById('gb-workspace')?.clientWidth || window.innerWidth
   const height=window.innerHeight-(window.innerWidth<=660?56:64)
-  return {width,height,w:Math.min(940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
+  return {width,height,w:Math.min(inDsh?760:940,width-(width<=660?20:width>=1020?172:68)),h:Math.max(290,Math.min(940,height-88))}
 }
 
 export function Board({root,render}:{root:Workspace;render:Render}) {
@@ -95,10 +97,14 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   const synthesis=useConvergence(layout)
   const {task,locked,choices}=synthesis
   const cards=useMemo(()=>layout.filter(c=>!c.deleted),[layout])
+  useLayoutEffect(()=>{
+    if (inDsh) return registerArchiveView({root:root.id,registry,ids:cards.map(c=>c.id),blocked:!!task})
+  },[root.id,registry,cards,task])
   const trash=layout.filter(c=>c.deleted)
   const [deleting,setDeleting]=useState<Card>()
   const [recycling,setRecycling]=useState(false)
-  const [current,activate]=useState(cards[0]?.id ?? root.id)
+  const [lastView]=useState(()=>previousView(root.id,cards.map(card=>card.id)))
+  const [current,activate]=useState(lastView?.id ?? cards[0]?.id ?? root.id)
   const [metrics,setMetrics]=useState<Record<string,Measure>>({})
   const [focus,setFocus]=useState(false)
   const [failed,setFailed]=useState(false)
@@ -142,7 +148,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
   function center(card:Card,zoom=1) {
     return {x:-centerX(card)*zoom,y:-topOf(card)*zoom,zoom}
   }
-  const [camera,setCamera]=useState(()=>center(cards[0] ?? layout[0]!))
+  const [camera,setCamera]=useState(()=>lastView?.camera ?? center(cards.find(c=>c.id===current) ?? cards[0] ?? layout[0]!))
   const [lens,setLens]=useState<(LensInfo & {camera:Camera;focus:boolean;scroll:number})>()
   function inspect(info:LensInfo) {
     if(lens){leaveLens();return}
@@ -262,7 +268,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     const top=Math.min(...group.map(topOf)),bottom=Math.max(...group.map(c=>topOf(c)+paperHeight(c)))
     const z=Math.min(1,(width-48)/(right-left),reading ? 1 : (height-104)/(bottom-top))
     const zoom=Math.max(.01,z)
-    setCamera({x:-(left+right)*zoom/2,y:-top*zoom,zoom})
+    const offset=inDsh ? Math.max(0,(height-64-(bottom-top)*zoom)*.4) : 0
+    setCamera({x:-(left+right)*zoom/2,y:offset-top*zoom,zoom})
   }
   function scale(factor:number,px=0,py=0) {
     setCamera(old=>{
@@ -394,7 +401,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       setCamera({x:-(left+right)*zoom/2,y:-top*zoom,zoom})
     } else setCamera(center(child))
   },[metrics,focus])
-  const pendingOverview=useRef(cards.length>1 && width>=1080)
+  const pendingOverview=useRef(!lastView && cards.length>1 && width>=1080)
   // Keep the reading position relative to the active node as available width changes.
   const lastLayout=useRef({size,x:centerX(selected),y:topOf(selected)})
   useLayoutEffect(()=>{
@@ -404,6 +411,7 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
       x:c.x+(previous.x-x)*c.zoom,y:c.y+(previous.y-y)*c.zoom}))
     lastLayout.current={size,x,y}
   })
+  useEffect(()=>{if(!route)rememberView(root.id,current,camera)},[root.id,current,camera,route])
   useLayoutEffect(()=>{
     // Restored children load asynchronously. Fit once after measuring their
     // editors so a short loading placeholder cannot determine the camera.
@@ -636,8 +644,8 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     const branch='[data-branch="'+CSS.escape(c.branch!)+'"]'
     const match='.board:not(.solo) .paper[data-id="'+CSS.escape(c.parent!)+'"] .prose '
     const active=hover===c.id||flash===c.id
-    const rule=active?'--linked-ink:#224fc6;--linked-bg:#dce6ff;--linked-decoration:none;':
-      '--linked-default:#fff3b5;'
+    const rule=active?'--linked-ink:var(--linked-active-ink,#224fc6);--linked-bg:var(--linked-active-bg,#dce6ff);--linked-decoration:none;':
+      '--linked-default:var(--linked-resting-bg,#fff3b5);'
     return match+':is(.branch-mark'+branch+',.math-view:has(+ '+branch+')){'+rule+'}'
   }).join('\n')
   return <div ref={stage} tabIndex={-1} className={'board'+(focus?' solo':'')+(hand?' panning':'')+(multi?' selectable':'')} aria-label="话题画布"
@@ -793,9 +801,9 @@ function Canvas({root,render}:{root:Workspace;render:Render}) {
     </div>}
     {showIndex && <TopicIndex initial={root.id} close={()=>setShowIndex(false)}/>}
     <PointLayer hidden={!!route || !!task || !!choices} exitMap={()=>setRoute(undefined)}/>
-    {!route && !!cards.length && !locked.has(selected.id) && <PasteBridge topic={root.id}
+    {!route && (cards.length ? !locked.has(selected.id) : inDsh) && <PasteBridge topic={root.id}
       snapshot={()=>[...registry.values()].flatMap(n=>n.fragments())}
-      create={item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false)}/>}
+      create={cards.length?item=>fork(selected,{...item,quote:item.content.title,branch:'',turn:0},false):undefined}/>}
     {failed && <div className="toast" role="alert">画布位置未能保存，请先导出重要节点。</div>}
     {back && !route && !choices && !task && cards.some(card=>card.id===back.id) &&
       <div className="synth-bar source-back">

@@ -1,3 +1,5 @@
+import {DshDraft} from '../../adapters/DshDraft.tsx'
+import {inDsh} from '../../adapters/dsh.ts'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { TopicContext, useAssist, useLocalContext } from '../intelligence/client.ts'
@@ -110,6 +112,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
   },[job,branch?.id,turns.length])
   useEffect(()=>{
     function outside(e:PointerEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog[open]')) return
       if (!(e.target instanceof Node) || panel.current?.contains(e.target) || editor.view.dom.contains(e.target)) return
       close()
     }
@@ -189,6 +192,7 @@ export function Assistant({converge,reviewing,fork,editor,title,directions,scope
           <small>{current+1} / {turns.length}</small>
           <button disabled={current===turns.length-1 || pending} aria-label="下一轮" onClick={()=>{discardRetry();select(current+1)}}>›</button>
         </>}
+        {inDsh && !pending && <DshDraft text={quote||scope.text} answer={answer}/>}
         <button disabled={reviewing || pending || edit!==undefined} aria-label="关联知识点" title="关联知识点" onClick={()=>{
           try {explore({source:selectedPoint(scope,topic,node)});close()}
           catch {setError('请选取一小段正文（最多 500 个字符）。')}

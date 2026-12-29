@@ -6,7 +6,9 @@ import {TopicIndex} from '../intelligence/TopicIndex.tsx'
 import {recent, type RecentTopic} from './recent.ts'
 import './sidebar.css'
 
-const inDsh=document.documentElement.dataset.dsh==='true'
+import {inDsh,backToChat} from '../../adapters/dsh.ts'
+import {ToolbarSwitch} from '../../adapters/DshSettings.tsx'
+
 const widthKey='gitbrain:sidebar-width'
 const minWidth=220
 function savedWidth() {
@@ -111,6 +113,10 @@ export function Sidebar({active}:{active:string}) {
         <Icon name="panel" size={22}/>
       </button>
       <b>GitBrain</b>
+      {inDsh && !!active && <>
+        <button className="dsh-back" aria-label="返回 dsh 聊天" title="返回 dsh 聊天" onClick={backToChat}><Icon name="chat" size={19}/></button>
+        {!open && <ToolbarSwitch key={active}/>}
+      </>}
     </div>
     <aside id="gb-sidebar" aria-label="侧边栏" className="gb-sidebar" hidden={!open}
       style={{width:viewport>=760?width:undefined}}>
@@ -118,7 +124,7 @@ export function Sidebar({active}:{active:string}) {
         <a href="#" aria-label="返回首页" title="返回首页" aria-current={!active?'page':undefined} onClick={close}>
           <Icon name="home" size={19}/>首页
         </a>
-        {!inDsh && <button onClick={()=>{close();setGraph(true)}}><Icon name="links" size={19}/>知识图谱</button>}
+        <button onClick={()=>{close();setGraph(true)}}><Icon name="links" size={19}/>知识图谱</button>
         {open && <History active={active} close={()=>{if(matchMedia('(max-width:759px)').matches)close()}}/>}
         <DisplaySettings onOpen={close}/>
       </div>

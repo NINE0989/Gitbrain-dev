@@ -35,7 +35,7 @@ export function HomeView({ open, recents }: { open: (prompt: string, files?: Att
     fetch('./model',{signal:controller.signal}).then(async r=>{
       if(!r.ok) throw Error()
       const info=await r.json()
-      setModel(info.trial?'本地试用 · 预设回答':'dsh · '+info.model+' · 可能计费')
+      setModel(info.trial?'试用配置 · 默认预设回答':'dsh · '+info.model+' · 可能计费')
     }).catch(()=>{if(!controller.signal.aborted)setModel('请检查 dsh 配置')})
     return ()=>controller.abort()
   },[])

@@ -6,7 +6,9 @@ import {Icon} from '../../icons.tsx'
 import type {useBranches} from './branches.ts'
 import './marks.css'
 
-const tones=[['rose','珊瑚粉'],['yellow','浅黄'],['mint','薄荷绿'],['blue','天蓝'],['violet','淡紫']] as const
+const tones=typeof document!=='undefined' && document.documentElement.hasAttribute('data-dsh')
+  ? [['rose','灰阶一'],['yellow','灰阶二'],['mint','灰阶三'],['blue','灰阶四'],['violet','灰阶五']] as const
+  : [['rose','珊瑚粉'],['yellow','浅黄'],['mint','薄荷绿'],['blue','天蓝'],['violet','淡紫']] as const
 const styles=[['fill','背景高亮'],['underline','直线下划线'],['wave','波浪下划线']] as const
 const fallback:BranchMark={tone:'yellow',style:'fill'}
 type Target={id:string; x:number; top:number; bottom:number}

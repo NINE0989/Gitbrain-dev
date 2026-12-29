@@ -1,6 +1,7 @@
+import {requestInWorkspace} from '../../adapters/dsh.ts'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {completedAnswer,requestAssist,semanticTopics,topicMatches,topicVerdict,type TopicMatch,type TopicVerdict} from '@gitbrain/runtime'
+import {completedAnswer,semanticTopics,topicMatches,topicVerdict,type TopicMatch,type TopicVerdict} from '@gitbrain/runtime'
 import {Overlay} from '../document/Panels.tsx'
 import {ReadingQuote} from '../document/QuotePreview.tsx'
 import {topicEncoder} from './client.ts'
@@ -131,7 +132,7 @@ function Evidence({base,other,link,match,changed,close}:{
     try {
       await verify()
       if (action==='check') {
-        const response=await requestAssist({action:'relate',webMode:'off',excerpts:match.excerpts},signal)
+        const response=await requestInWorkspace({action:'relate',webMode:'off',excerpts:match.excerpts},signal)
         const suggestion=topicVerdict(await completedAnswer(response))
         await verify()
         setAnswer(suggestion)

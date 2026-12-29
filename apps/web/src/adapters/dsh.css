@@ -1,0 +1,136 @@
+/* Only mounted GitBrain content is styled. The native dsh sidebar stays intact. */
+:root[data-dsh][data-mode=dark]{color-scheme:dark}
+:root[data-dsh][data-mode=light]{color-scheme:light}
+:root[data-dsh] { --selected:light-dark(#d4d4d4,#525252); --highlight:light-dark(#e6e6e6,#404040); accent-color:var(--ink) }
+html[data-dsh] .board {
+  background-color:light-dark(#ededed,#161616);
+  background-image:radial-gradient(circle,light-dark(#0002,#fff2) .8px,transparent 1px);
+  background-size:24px 24px;
+}
+html[data-dsh] .board.solo {background-image:none}
+html[data-dsh] .paper {box-shadow:0 0 0 1px light-dark(#0001,#ffffff12),0 14px 34px #00000008}
+html[data-dsh] .paper.current {box-shadow:0 0 0 1px light-dark(#0003,#ffffff42),0 22px 60px #0001}
+html[data-dsh] .board:not(.solo) .paper.current::before {
+  content:"";position:absolute;top:0;height:1px;left:30%;width:40%;
+  background:linear-gradient(90deg,transparent,light-dark(#1117,#fffb),transparent);
+}
+html[data-dsh] .links path { stroke:light-dark(#888,#888) }
+html[data-dsh] .links circle {fill:light-dark(#444,#ccc);stroke:light-dark(#eee,#161616)}
+html[data-dsh] .links g:last-child path {animation:trace .65s ease-out}
+@keyframes trace {from{stroke-dasharray:1 3000}to{stroke-dasharray:3000 3000}}
+html[data-dsh] body:has(.board) .brand span {background:light-dark(#303030,#eee);color:light-dark(#fff,#171717)}
+html[data-dsh] .assist,html[data-dsh] dialog {box-shadow:0 0 0 1px light-dark(#0002,#fff2),0 18px 54px #0003}
+html[data-dsh] .assist-head {flex-wrap:wrap}
+html[data-dsh] body:has(.assist) .board .tools {visibility:hidden}
+html[data-dsh] dialog::backdrop {background:#0005;backdrop-filter:blur(3px)}
+html[data-dsh] .assist-head blockquote {min-width:52px}
+html[data-dsh] .gb-archive :is(p,small,[role=status],[role=alert]) {color:var(--ink)}
+html[data-dsh] .gb-archive .archive-item button:first-child {background:var(--soft)}
+html[data-dsh] :is(.paper .branch-pending,.paper .math-view:has(+ .branch-pending)) {--tint:light-dark(#ddd,#383838);--pen:light-dark(#888,#999)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=rose],
+html[data-dsh] .paper .math-view:has(+ [data-tone=rose]) {--tint:light-dark(#eee,#383838);--pen:light-dark(#929292,#858585)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=yellow],
+html[data-dsh] .paper .math-view:has(+ [data-tone=yellow]) {--tint:light-dark(#ddd,#444);--pen:light-dark(#787878,#999)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=mint],
+html[data-dsh] .paper .math-view:has(+ [data-tone=mint]) {--tint:light-dark(#ccc,#505050);--pen:light-dark(#606060,#aaa)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=blue],
+html[data-dsh] .paper .math-view:has(+ [data-tone=blue]) {--tint:light-dark(#bbb,#585858);--pen:light-dark(#444,#ccc)}
+html[data-dsh] :is(.mark-palette,.mark-palette button,.paper .branch-mark)[data-tone=violet],
+html[data-dsh] .paper .math-view:has(+ [data-tone=violet]) {--tint:light-dark(#aaa,#606060);--pen:light-dark(#282828,#eee)}
+html[data-dsh] .mark-palette {background:light-dark(white,#292929);box-shadow:0 4px 22px #0002,0 0 0 1px light-dark(#0001,#fff2)}
+html[data-dsh] .mark-palette button {color:var(--ink)}
+html[data-dsh] .mark-palette [data-mark][aria-pressed=true] {box-shadow:inset 0 0 0 1.5px currentColor}
+html[data-dsh] .mark-palette button[data-tone] {color:light-dark(white,#111)}
+html[data-dsh] .mark-palette i {background:light-dark(#ccc,#555)}
+html[data-dsh] ::highlight(assist-target) {background-color:var(--selected)}
+html[data-dsh] dialog[aria-label="带回聊天草稿"] textarea{margin-top:14px;resize:vertical}
+html[data-dsh] dialog[aria-label="带回聊天草稿"] p{margin:14px 0;overflow-wrap:anywhere}
+html[data-dsh] .assist-inner .line button[aria-label="带回 dsh 草稿"]{gap:4px}
+html[data-dsh] .gb-brand :is(.dsh-back,.dsh-more){align-items:center;justify-content:center;padding:0;min-width:32px;min-height:34px;border-radius:9px;color:var(--ink)}
+html[data-dsh] button.dsh-more {display:none}
+html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:224px}
+@media(max-width:1020px){
+  html[data-dsh] #root:has(.board):has(.gb-sidebar[hidden]) .gb-brand b{display:none}
+  html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:100px}
+}
+@media(max-width:720px){
+  html[data-dsh] #root:has(.board) .gb-brand{gap:0;left:6px}
+  html[data-dsh] #root:has(.board) button.dsh-more{display:flex}
+  html[data-dsh] #root:has(.board) .gb-sidebar[hidden] ~ #gb-workspace > header{padding-left:108px;justify-content:space-between;gap:2px}
+  html[data-dsh] body:has(.board) header .switch{flex:none;gap:0}
+  html[data-dsh] body:has(.board) header .switch button{font-size:14px;padding:8px clamp(4px,1.8vw,12px)}
+  html[data-dsh] body:has(.board) header :is(.switch svg,.switch small,.save-state){display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=false]) header .actions button:not(.save){display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .switch{display:none}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .actions{flex:1;gap:0;justify-content:space-around}
+  html[data-dsh] body:has(.dsh-more[aria-expanded=true]) header .actions button:not(.save){display:flex;min-width:28px;min-height:34px;padding-inline:2px}
+  html[data-dsh] .dsh-more[aria-expanded=true]{background:var(--soft)}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-dsh] .links g:last-child path{animation:none}
+}
+.gb-target{display:grid;gap:6px;font-size:14px;font-weight:530;margin-top:16px}
+.gb-format{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:14px;cursor:pointer}
+.gb-format input{width:16px;height:16px;margin:0;accent-color:var(--ink)}
+.gb-target select{min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;color:inherit;background:light-dark(#f3f3f3,#343434);border:1px solid light-dark(#ddd,#555)}
+
+html[data-dsh] .gb-credits {font-size:.88em;line-height:1.65;margin-block:12px}
+html[data-dsh] .gb-credits summary {cursor:pointer;font-weight:550}
+html[data-dsh] .gb-credits a {color:inherit;text-underline-offset:.25em;margin-right:1em;display:inline-block}
+
+html[data-dsh] .paper .review-prose > .diff-add {
+  --tint:light-dark(#dcdcdc,#444);
+  box-shadow:0 0 0 4px var(--tint),-6px 0 0 2px currentColor;
+}
+html[data-dsh] .paper .review-prose > .diff-remove {
+  --tint:light-dark(#f5f5f5,#272727);
+  text-decoration:line-through;
+  text-decoration-color:light-dark(#888,#aaa);
+}
+
+/* The Web canvas emits per-branch rules and SVG attributes at runtime.
+   Use the host contrast scheme for those as well as the reading view. */
+html[data-dsh] .board {
+  --linked-active-ink:light-dark(#fff,#101010);
+  --linked-active-bg:light-dark(#303030,#e6e6e6);
+  --linked-resting-bg:light-dark(#dedede,#494949);
+  --linked-default:var(--linked-resting-bg);
+}
+html[data-dsh] .source-lens :is(rect,circle) {fill:var(--ink)}
+html[data-dsh] .source-lens path {stroke:var(--ink)}
+html[data-dsh] .source-lens text {fill:light-dark(#fff,#111)}
+html[data-dsh] .lens-tools button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-dsh] .reading-divider:focus-visible {outline:2px solid var(--ink);outline-offset:-2px}
+html[data-dsh] .reading-line :is(.reading-limited,.clip-now) {
+  color:light-dark(#fff,#111);background:light-dark(#292929,#eee)
+}
+html[data-dsh] .reading-actions select {color:var(--ink)}
+html[data-dsh] .reading-line > button {flex:none}
+html[data-dsh] .reading-text ::selection {background:var(--selected);color:var(--ink)}
+html[data-dsh] :is(.reading-top span,.reading-closed span,.reading-actions span,.reading-clips div) {
+  color:light-dark(#616161,#c8c8c8)
+}
+
+html[data-dsh] .gb-notice {
+  position:fixed;inset:14px 14px auto auto;z-index:120;max-width:min(390px,calc(100% - 28px));
+  color:light-dark(#202020,#fafafa);background:light-dark(#fff,#272727);
+  border:1px solid light-dark(#ddd,#565656);border-radius:18px;padding:6px 8px 6px 16px;
+  box-shadow:0 8px 36px #0002;font-size:14px;line-height:1.6
+}
+html[data-dsh] .gb-notice>div:first-child,.gb-upgrade>div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gb-notice strong {margin-right:auto}
+html[data-dsh] .gb-notice button {font-size:14px;min-height:34px;border-radius:18px;padding:6px 10px;color:inherit}
+html[data-dsh] .gb-notice [aria-label="忽略此版本"] {font-size:20px;line-height:1}
+html[data-dsh] .gb-updates {gap:14px;font-size:15px;line-height:1.6}
+.gb-updates strong {font-size:19px}
+.gb-updates label {display:flex;align-items:center;gap:9px;cursor:pointer}
+html[data-dsh] .gb-updates input[type=checkbox] {margin:0;width:17px;height:17px}
+.gb-updates small {display:block;margin-top:4px;opacity:.8}
+html[data-dsh] .gb-updates>button,.gb-notice button[aria-expanded] {background:light-dark(#eee,#424242);width:fit-content;padding:9px 16px}
+html[data-dsh] .gb-upgrade {border-top:1px solid light-dark(#ddd,#494949);padding:12px 8px 10px 0;margin-top:6px;min-width:0}
+html[data-dsh] .gb-upgrade p {font-size:14px;margin:0 0 12px}
+html[data-dsh] .gb-upgrade a {color:inherit;font-size:14px;text-underline-offset:3px}
+html[data-dsh] .gb-upgrade button {background:light-dark(#202020,#fff);color:light-dark(#fff,#171717);padding:8px 14px}
+html[data-dsh] .gb-upgrade input {margin-top:10px;max-width:100%;width:100%}
+html[data-dsh] :is(.gb-notice,.gb-updates) button:hover {filter:brightness(.88)}
+@media(max-width:480px){html[data-dsh] .gb-notice {inset:64px 10px auto 10px;max-width:none;padding-left:10px}}

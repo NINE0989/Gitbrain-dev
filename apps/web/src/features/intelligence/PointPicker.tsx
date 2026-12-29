@@ -1,6 +1,7 @@
+import {requestInWorkspace} from '../../adapters/dsh.ts'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {completedAnswer,overlaps,pointAt,requestAssist,resolvePoint,segmentPoint,segments,
+import {completedAnswer,overlaps,pointAt,resolvePoint,segmentPoint,segments,
   topicVerdict,type KnowledgePoint,type TopicVerdict} from '@gitbrain/runtime'
 import {Overlay} from '../document/Panels.tsx'
 import {QuotePreview,ReadingQuote} from '../document/QuotePreview.tsx'
@@ -115,7 +116,7 @@ export function PointPicker({source,target,pin,close,done}:Props) {
     try {
       if (model) {
         await verifyPoints(choice,task.signal)
-        const response=await requestAssist({action:'relate',webMode:'off',excerpts:[source.quote,choice.to.quote]},task.signal)
+        const response=await requestInWorkspace({action:'relate',webMode:'off',excerpts:[source.quote,choice.to.quote]},task.signal)
         const verdict=topicVerdict(await completedAnswer(response))
         await verifyPoints(choice,task.signal)
         show(verdict)
