@@ -438,6 +438,7 @@ test('accepting absorption writes only the draft and never mutates canvas storag
   const before=await layout()
   expect(before.length).toBeGreaterThanOrEqual(2)
   await preview(page).getByText('接受',{exact:true}).click()
+  await expect(preview(page)).toHaveCount(0)
   await expect(root.locator('.prose')).toContainText('整合后的要点')
   await expect(root.locator('h2').first()).toHaveText('用户需求')
   expect(await layout()).toEqual(before)
