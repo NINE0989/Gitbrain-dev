@@ -17,7 +17,7 @@
 | 选择材料、生成、确认 | [runtime](../../packages/runtime/src/) 处理调度、分支历史、收束和决策。[convergence](../../apps/web/src/features/convergence/) 连接编辑器，确认前复核来源、目标和版本。 |
 | 可选摘录导入 | [core/v1](../../packages/core/src/v1/ports.ts) 定义嵌入、检索、搜索、摘录和工作区五类接口。[bridge](../../packages/bridge/src/index.ts) 校验摘录，[PasteBridge](../../apps/web/src/features/bridge/PasteBridge.tsx) 负责预览和确认。 |
 
-dsh 优先复用宿主推理，ChatGPT 优先通过官方插件呈现全屏画布。两端都要在宿主中完成工作。`GitBrain/1` 仅用于可选导入。实施方案见[插件开发与架构适配指南](plugins.md)。
+dsh 侧重宿主模型与会话，ChatGPT / Codex 通过 MCP 工具呈现内联画布，Obsidian 侧重笔记、白板与内部链接。各端的实现和验证范围见[插件分支说明](plugins.md#现有插件)。`GitBrain/1` 仅用于可选导入。
 
 ## 三层分工与生成时机
 

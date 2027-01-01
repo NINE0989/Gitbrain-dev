@@ -91,7 +91,7 @@
 | [bridge](../packages/bridge/src) | 校验版本化摘录，清除 URL 查询和片段，限制标题与选文长度，拒绝外部写入命令 |
 | [Web 功能模块](../apps/web/src/features) | document 负责编辑、锚点和草稿，convergence 管理预览与写入，intelligence 接入检索与生成，bridge 接收摘录 |
 
-**本轮插件目标**　[dsh](team/dsh.md) 在主面板运行画布，复用宿主提供的模型服务。[ChatGPT](team/chatgpt.md) 先验证官方 MCP 工具与全屏组件。两者均待实机联调。以下摘录能力保留作可选输入。
+**宿主插件**　dsh、ChatGPT / Codex 和 Obsidian 的实现分别在独立分支维护，见[各端安装与验证](team/plugins.md#现有插件)。以下摘录能力是主线保留的可选输入，使用范围限于这些早期适配器。
 
 **浏览器**　运行 `npm run build -w @gitbrain/browser-extension`，在 Chrome 或 Edge 开发者模式中选择「加载已解压的扩展程序」，指向 `apps/browser-extension/dist`。在 ChatGPT、Gemini 或普通网页划选可见正文，点击工具栏的 GitBrain 图标，检查预览并复制。扩展通过用户点击获得当前标签页的选文、标题和来源地址，未接入网站私有接口。回到 GitBrain 首页或画布粘贴，确认后新建话题或节点。该实现没有官方 ChatGPT 应用或自动回填能力。
 

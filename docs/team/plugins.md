@@ -1,5 +1,19 @@
 # 插件开发与架构适配指南
 
+## 现有插件
+
+Web 在 `main` 维护。三个插件分支独立验证和发布，按宿主选择对应文档即可。
+
+| 宿主 | 代码与安装 | 验证范围 |
+| --- | --- | --- |
+| dsh | [feat/dsh-plugin](https://github.com/NINE0989/Gitbrain-dev/blob/feat/dsh-plugin/apps/dsh/README.md) | 宿主工作区、模型接入、分支与结论回传 |
+| ChatGPT / Codex | [feat/chatgpt-plugin](https://github.com/NINE0989/Gitbrain-dev/blob/feat/chatgpt-plugin/apps/chatgpt/README.md) | MCP 工具、内联画布及各客户端的接入条件。Codex 的[团队插件市场](https://github.com/NINE0989/Gitbrain-dev/tree/codex/gitbrain-marketplace)单独发布 |
+| Obsidian | [feat/obsidian-plugin](https://github.com/NINE0989/Gitbrain-dev/blob/feat/obsidian-plugin/apps/obsidian/README.md) | 桌面 Vault、Markdown、白板与内部链接 |
+
+下文记录首轮 dsh 与 ChatGPT 的设计取舍和验证步骤。主线中的早期选区原型只覆盖部分接口。当前安装方法和支持范围请以上表中的分支说明为准。
+
+## 最初的适配目标
+
 **插件交付的是 GitBrain 的交互。** 用户留在宿主里完成提问、阅读、修改、分支探索和收束。Web 继续作为独立产品与交互基准。两端都要验证真实工作区，剪贴板往返不计入插件验收。
 
 ## 哪些能力由谁提供

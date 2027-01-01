@@ -4,28 +4,30 @@
 
 ## 从哪里开始，合并到哪里
 
-`main` 保存稳定版本。`codex/m0-foundation` 是本轮集成分支。成员从最新远端集成分支开始，只推送自己的工作分支，通过 PR 交给项目负责人验收。阶段验证通过后，由负责人发起集成分支到 `main` 的 PR。
+- **Web**　`main` 提供稳定版，`codex/m0-foundation` 用于集成。新功能从最新集成分支开始，通过 PR 交给负责人验收。负责人在下一轮集成前同步 `main` 上的文档和测试修正，阶段验证通过后再更新 `main`。
+- **插件**　dsh、ChatGPT / Codex、Obsidian 各自维护长期分支。修改插件时从对应插件分支开工作分支，PR 也回到该插件分支。宿主依赖和安装包跟随插件发布。需要共享的修复单独提交到 Web 集成分支，并附回归用例。
 
 | 负责人 | 建议工作分支 | 主要改动范围 |
 | --- | --- | --- |
 | [01　节点排布](layout.md) | `feat/node-layout` | `Board.tsx`、`canvas.css`，负责节点位置、尺寸和连线。 |
 | [02　dsh](dsh.md) | `feat/dsh-plugin` | `apps/dsh/`，负责主面板和宿主模型接入。 |
 | 02　首页 | `feat/homepage-ui` | `Topics.tsx`、首页样式和过渡。 |
-| [03　ChatGPT](chatgpt.md) | `feat/chatgpt-plugin` | `apps/chatgpt/`（拟新增），负责 MCP 服务与应用内 UI。 |
+| [03　ChatGPT](chatgpt.md) | `feat/chatgpt-plugin` | `apps/chatgpt/`，负责 MCP 服务与应用内 UI。 |
+| [Obsidian](https://github.com/NINE0989/Gitbrain-dev/blob/feat/obsidian-plugin/apps/obsidian/README.md) | `feat/obsidian-plugin` | Obsidian 桌面端、示例库及实机验证。 |
 | 03　编辑器 | `feat/editor-ui` | `icons.tsx`、划词弹窗和节点内反馈。 |
 | 项目负责人 | `feat/convergence` | 收束与决策。协调共享接口和集成。 |
 
 ## 第一次开发与日常同步
 
-以下以节点排布为例。先检查当前工作区，保留已有修改。创建其他功能时替换分支名，始终从最新集成分支起步。
+以下以新的 Web 排布任务为例。先检查当前工作区，保留已有修改。创建其他功能时替换分支名。插件任务请同时替换起点与同步目标。
 
 ~~~sh
 git status -sb
 git fetch origin
-git switch --no-track -c feat/node-layout origin/codex/m0-foundation
+git switch --no-track -c fix/outline-alignment origin/codex/m0-foundation
 ~~~
 
-已创建分支时用 `git switch feat/node-layout` 切回。准备提 PR 前，在自己的功能分支提交完当前改动，再同步集成分支。
+已创建分支时用 `git switch fix/outline-alignment` 切回。准备提 PR 前，在自己的功能分支提交完当前改动，再同步集成分支。
 
 ~~~sh
 git fetch origin
@@ -34,7 +36,7 @@ git merge origin/codex/m0-foundation
 
 有冲突时，和相关维护人核对两边意图。解决后暂存已处理的文件，执行 `git merge --continue`，重新测试。不要强推覆盖队友的提交。
 
-> 表中分支按需创建。将来如果改用 `develop`，由负责人统一通知。当前创建 PR 时请明确选择 `codex/m0-foundation` 作为目标。
+> 例如，修复 Obsidian 白板时从 `origin/feat/obsidian-plugin` 创建工作分支，合回 `feat/obsidian-plugin`。保留三个插件分支及其发布引用。
 
 ---
 
@@ -54,7 +56,7 @@ git merge origin/codex/m0-foundation
 
 ### 提交前只选本次相关文件
 
-以下命令假设已经在 `feat/node-layout`，且改动涉及这两个文件。按实际情况替换路径。核对暂存差异，避免提交密钥、私人聊天、模型权重、构建产物和无关文件。
+以下命令假设已经在 `fix/outline-alignment`，且改动涉及这两个文件。按实际情况替换路径。核对暂存差异，避免提交密钥、私人聊天、模型权重、构建产物和无关文件。
 
 ~~~sh
 git status -sb
@@ -62,10 +64,10 @@ git add -- apps/web/src/Board.tsx tests/outline.spec.ts
 git diff --cached --check
 git diff --cached
 git commit -m "fix(canvas): 折叠后连线跟随所属标题"
-git push -u origin feat/node-layout
+git push -u origin fix/outline-alignment
 ~~~
 
-第一次设置上游后，后续提交用 `git push`。按[测试清单](testing.md)复测并记录结果。提交 PR 时核对 **base** 是 `codex/m0-foundation`，**compare** 是自己的功能分支。
+第一次设置上游后，后续提交用 `git push`。按[测试清单](testing.md)复测并记录结果。提交 PR 时核对 **base** 为 Web 集成分支或对应插件分支，**compare** 为自己的工作分支。
 
 ### PR 说明可直接复制
 
